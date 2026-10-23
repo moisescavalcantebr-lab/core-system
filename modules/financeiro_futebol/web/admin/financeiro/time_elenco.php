@@ -30,8 +30,7 @@ if(!$entryId)$summary['pending']=(float)$summary['pending']+(float)financeTeamOu
     <p><?= $entry['type']==='income'?'De':'Para' ?>: <strong><?= htmlspecialchars((string)$entry['party_name']) ?></strong> · <?= financeMoney((float)$entry['amount']) ?> · <?= financeStatusLabel($entry['status']) ?></p>
     <?php if($entry['charge_id']): ?><p>Quitacao da cobranca de <strong><?= htmlspecialchars($entry['beneficiary_name']) ?></strong> · <a href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php?charge_id=<?= (int)$entry['charge_id'] ?>">Ver cobranca</a></p><?php endif; ?>
     <p>Previsto: <?= htmlspecialchars($entry['due_date']??'—') ?> · Confirmado: <?= htmlspecialchars($entry['paid_at']??'—') ?> · Registrado por: <?= htmlspecialchars($entry['actor_name']??('Responsavel #'.$entry['created_by_user_id'])) ?></p>
-    <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_elenco.php?entry_id=<?= (int)$entry['id'] ?>">Historico</a>
-    <?php if(financeTeamCanEdit($pdo,$entry)): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/edit.php?id=<?= (int)$entry['id'] ?>"><?= $entry['status']==='paid'?'Editar com motivo':'Editar ou confirmar' ?></a><?php endif; ?>
+    <?php if(!$entryId): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_elenco.php?entry_id=<?= (int)$entry['id'] ?>">Historico</a><?php endif; ?>
     <?php if($entryId): ?>
      <?php $history=$pdo->prepare('SELECT h.*,u.name AS actor_name FROM finance_team_history h LEFT JOIN project_users u ON u.id=h.actor_user_id WHERE h.entry_id=? ORDER BY h.id');$history->execute([$entry['id']]); ?>
      <?php $historyCategories=array_column($pdo->query('SELECT id,name FROM finance_categories')->fetchAll(PDO::FETCH_ASSOC),'name','id');$historyAccounts=array_column(financeTeamAccounts($pdo),'name','id'); ?>
@@ -43,10 +42,11 @@ if(!$entryId)$summary['pending']=(float)$summary['pending']+(float)financeTeamOu
      ?><li><p><?= htmlspecialchars($event['created_at']) ?> · <?= htmlspecialchars(['created'=>'Registrado','updated'=>'Atualizado','confirmed'=>'Confirmado','canceled'=>'Cancelado','corrected'=>'Corrigido'][$event['action']]??$event['action']) ?> · <?= htmlspecialchars($event['actor_name']??('Responsavel #'.$event['actor_user_id'])) ?> · <?= financeMoney((float)($snapshot['amount']??0)) ?> · <?= htmlspecialchars((string)($snapshot['party_name']??'')) ?></p>
      <?php if($event['reason']): ?><p><strong>Motivo:</strong> <?= htmlspecialchars($event['reason']) ?></p><?php endif; ?>
      <?php if($previous): ?><details><summary>Antes e depois</summary><dl><?php foreach($labels as $key=>$label): if(str_starts_with($key,'_')&&!array_key_exists($key,$previous))continue;if(($previous[$key]??null)===($snapshot[$key]??null))continue; ?><div><dt><?= htmlspecialchars($label) ?></dt><dd><?= htmlspecialchars($format($key,$previous[$key]??null)) ?> → <?= htmlspecialchars($format($key,$snapshot[$key]??null)) ?></dd></div><?php endforeach; ?></dl></details><?php endif; ?></li><?php endforeach; ?></ul>
-     <style>.finance-entry-history p,.finance-entry-history dd{overflow-wrap:anywhere}.finance-entry-history li{margin:12px 0}.finance-entry-history dd{margin:4px 0 10px}</style>
+     <style>.finance-entry-history p,.finance-entry-history dd{overflow-wrap:anywhere}.finance-entry-history li{margin:12px 0}.finance-entry-history dd{margin:4px 0 10px}.finance-history-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}</style>
      <?php if($entry['status']!=='canceled'&&!in_array($entry['source'],['balance_deposit','balance_usage','wallet_payment'],true)): ?>
       <form method="post" action="<?= PROJECT_URL ?>/admin/financeiro/time_cancel.php" onsubmit="return confirm('Cancelar este lancamento e ajustar o saldo? O historico sera preservado.');">
-       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$entry['id'] ?>"><label>Motivo do cancelamento</label><input class="c-input" name="reason" required maxlength="500"><button class="c-btn-secondary">Cancelar com motivo</button>
+       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$entry['id'] ?>"><label for="financeCancelReason">Motivo do cancelamento</label><input id="financeCancelReason" class="c-input" name="reason" required maxlength="500">
+       <div class="finance-history-actions"><button type="submit" class="c-btn-secondary">Cancelar</button><?php if(financeTeamCanEdit($pdo,$entry)): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/edit.php?id=<?= (int)$entry['id'] ?>">Editar</a><?php endif; ?></div>
       </form>
      <?php endif; ?>
     <?php endif; ?>

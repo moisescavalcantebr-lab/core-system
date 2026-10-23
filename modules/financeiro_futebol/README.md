@@ -86,7 +86,7 @@ Testes cobrem categoria tentando inverter entrada/saida, criacao pendente sem ef
 
 ## Edicao com justificativa (0.6.0)
 
-Editar com motivo fica disponivel na lista de lancamentos e no historico para movimentos manuais, parcelados ou recorrentes acompanhados pelo addon, pendentes ou pagos, sem vinculo de cobranca/credito. O formulario exige motivo de ate 500 caracteres. Somente ADMIN/FINANCE autenticado pode gravar, com CSRF.
+A edicao fica disponivel somente no detalhe do historico, pelo botao Editar ao lado de Cancelar, para movimentos manuais, parcelados ou recorrentes acompanhados pelo addon, pendentes ou pagos, sem vinculo de cobranca/credito. O formulario exige motivo de ate 500 caracteres. Somente ADMIN/FINANCE autenticado pode gravar, com CSRF.
 
 A correcao de um pago mantem id, criado por, estado pago e conta original. Pode corrigir finalidade, descricao, valor, operacao, categoria compativel, identificacao e datas. Valores antigos ficam no snapshot anterior; saldo e consultas passam a refletir o registro corrigido. Para desfazer o pagamento, continua necessario Cancelar com motivo. Trocar conta exige o fluxo de transferencias.
 

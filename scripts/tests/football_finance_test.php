@@ -291,7 +291,7 @@ try{
     $correction['edit_revision']=(string)$event['id'];$pdo->exec("CREATE TRIGGER fail_correction_audit BEFORE INSERT ON finance_team_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic correction failure'");
     ffRoute('update.php',[...$correction,'amount'=>'20.00'],['id'=>$correctionId]);$pdo->exec('DROP TRIGGER fail_correction_audit');
     ffCheck($entry($correctionId)===$corrected&&$cash()===$cashBeforeCorrection+2100,'Falha no historico deixou correcao parcial');
-    ffCheck(str_contains(ffRoute('lancamentos.php'),'Editar com motivo'),'Lista sem acesso de edicao');
+    ffCheck(!str_contains(ffRoute('lancamentos.php'),'Editar com motivo'),'Lista ainda oferece edicao fora do historico');
     $editHtml=ffRoute('edit.php',[],['id'=>$correctionId]);ffCheck(str_contains($editHtml,'name="edit_reason"')&&str_contains($editHtml,'required'),'Formulario sem justificativa');
     file_put_contents($root.'/_deploy/football-finance-edit-preview.html',$editHtml);
     file_put_contents($root.'/_deploy/football-finance-corrected-history-preview.html',ffRoute('time_elenco.php',[],['entry_id'=>$correctionId]));
