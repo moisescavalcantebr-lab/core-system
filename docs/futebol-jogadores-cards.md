@@ -28,8 +28,11 @@ Time e posicao passam a ocupar uma unica faixa horizontal abaixo do nome, retira
 
 Os testes visuais agora usam a largura real solicitada no Playwright. Conferidos 1440, 1024, 640, 360 e 320 pixels, temas dark, light e sunset, mesma linha de time/posicao, duas colunas no celular, foto, menu, confirmacao, teclado e ausencia de overflow. Teste PHP mantem a verificacao de autorizacao, CSRF e preservacao de jogadores e formacoes.
 
-### Proposta para o perfil (ainda sem implementacao)
+### Proposta para o perfil (implementada parcialmente na etapa seguinte)
 
 A rota show.php deve ser a ficha unica, com foto, apelido, camisa, time e posicao no cabecalho. As secoes Dados pessoais, Elenco e Acesso podem oferecer Editar, Salvar e Cancelar dentro da propria ficha, sem abrir o formulario completo atual. Dados pessoais incluem nome, apelido, nascimento, contato e observacoes; Elenco inclui posicao, camisa, pe dominante e estado; Acesso permanece separado e respeita o plano.
 
 Cada salvamento deve aceitar apenas os campos da secao, conferir ADMIN/CSRF, validar as regras existentes e atualizar jogador/participante atomicamente. O fluxo atual update.php espera o formulario completo e interpreta campos de acesso ausentes como desativacao; nao deve ser reutilizado diretamente para edicoes parciais. Alterar apelido ou posicao nao pode modificar credenciais, vinculos de usuario, permissoes, financeiro ou escalação. Novo cadastro pode continuar usando create.php; links de edicao podem apontar para a ficha quando esse fluxo estiver implementado.
+
+
+A ficha integrada e a edicao de Dados pessoais/Elenco foram implementadas em seguida. Foto, credenciais e reativacao mantem os fluxos completos existentes. Detalhes e testes em `docs/futebol-perfil-jogador.md`.

@@ -141,7 +141,7 @@ ob_start();
                                 <details class="c-player-card-options">
                                     <summary class="c-btn-secondary" aria-label="Opções de <?= htmlspecialchars($displayName) ?>" title="Opções do jogador"><span aria-hidden="true">&hellip;</span></summary>
                                     <div class="c-player-card-menu">
-                                        <a href="<?= PROJECT_URL ?>/admin/jogadores/edit.php?id=<?= (int)$player['id'] ?>" class="c-btn-secondary">Editar cadastro</a>
+                                        <a href="<?= PROJECT_URL ?>/admin/jogadores/show.php?id=<?= (int)$player['id'] ?>&amp;edit=personal#profile-personal" class="c-btn-secondary">Editar cadastro</a>
                                         <form action="<?= PROJECT_URL ?>/admin/jogadores/toggle.php?id=<?= (int)$player['id'] ?>" method="POST" data-deactivate-player>
                                             <?= csrf_field(); ?>
                                             <button type="submit" class="c-btn-secondary">Desativar jogador</button>

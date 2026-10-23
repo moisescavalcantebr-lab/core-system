@@ -3,9 +3,9 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') exit(1);
 $root = dirname(__DIR__, 2);
 function cardCheck(bool $ok, string $message): void { if (!$ok) throw new RuntimeException($message); }
-function cardRoute(string $path, array $post = [], int $actor = 1): string
+function cardRoute(string $path, array $post = [], int $actor = 1, array $get = []): string
 {
-    $code = '$_SERVER["REQUEST_METHOD"]='.var_export($post?'POST':'GET',true).';$_POST='.var_export($post,true).';$actor='.$actor.';require '.var_export($path,true).';';
+    $code = '$_GET='.var_export($get,true).';$_SERVER["REQUEST_METHOD"]='.var_export($post?'POST':'GET',true).';$_POST='.var_export($post,true).';$actor='.$actor.';require '.var_export($path,true).';';
     $process = proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);
     $out=stream_get_contents($pipes[1]); $error=stream_get_contents($pipes[2]);
     fclose($pipes[1]); fclose($pipes[2]);
@@ -63,6 +63,56 @@ try {
     file_put_contents($root.'/_deploy/player-cards-standalone-preview.html',$standalone);
     $pdo->exec("UPDATE team_profile SET formations_count=1 WHERE id=1");
     cardCheck(!str_contains(cardRoute($route),'Sabia Dois'),'Time desativado aparece no card');
+    // Profile sections: real route checks on disposable project data only.
+    require $root.'/modules/jogadores/web/admin/jogadores/positions_helper.php';
+    require $root.'/modules/jogadores/web/admin/jogadores/profile_helpers.php';
+    $profile=$fixture.'/web/admin/jogadores/show.php';
+    cardCheck(str_contains(cardRoute($profile,[],2,['id'=>1]),'Acesso negado'),'Cliente acessou perfil administrativo');
+    cardCheck(str_contains(cardRoute($profile,[],1,['id'=>99999]),'nao encontrado'),'Perfil inexistente nao recusado');
+    $secret=password_hash('synthetic-profile-password',PASSWORD_DEFAULT);
+    $pdo->prepare("INSERT INTO project_users(id,name,email,username,password,role,status) VALUES(993,'Atleta de teste','profile@example.invalid','profile-test',?,'PLAYER','active')")->execute([$secret]);
+    $pdo->exec('UPDATE players SET user_id=993 WHERE id=1');
+    $readPlayer=fn()=>$pdo->query('SELECT * FROM players WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+    $readUser=fn()=>$pdo->query('SELECT * FROM project_users WHERE id=993')->fetch(PDO::FETCH_ASSOC);
+    $userBefore=$readUser();$original=$readPlayer();
+    $personal=['_csrf'=>'test','section'=>'personal','version'=>playerProfileVersion($original,'personal'),'name'=>'Atleta atualizado','nickname'=>'Teste','whatsapp'=>'','birth_date'=>'1995-05-10','notes'=>'Observacao <teste>','user_id'=>992,'password'=>'forged-password','promote_finance'=>'1'];
+    cardCheck(str_contains(cardRoute($profile,[...$personal,'_csrf'=>'invalid'],1,['id'=>1]),'CSRF'),'Perfil salvou sem CSRF');
+    cardCheck(str_contains(cardRoute($profile,[...$personal,'birth_date'=>'2026-02-30'],1,['id'=>1]),'nascimento valida'),'Data invalida aceita');
+    cardCheck($readPlayer()===$original,'Validacao alterou cadastro');
+    cardRoute($profile,$personal,1,['id'=>1]);
+    $updated=$readPlayer();$user=$readUser();
+    cardCheck($updated['nickname']==='Teste'&&$updated['user_id']===$original['user_id']&&$updated['position_id']===$original['position_id'],'Edicao pessoal alterou elenco/vinculo');
+    foreach(['username','email','password','role','status'] as $key)cardCheck($user[$key]===$userBefore[$key],'Edicao pessoal alterou acesso: '.$key);
+    cardCheck($user['name']==='Atleta atualizado','Nome vinculado nao sincronizado');
+    $participant=$pdo->query('SELECT * FROM participants WHERE id='.(int)$updated['participant_id'])->fetch(PDO::FETCH_ASSOC);
+    cardCheck($participant['nickname']==='Teste'&&$participant['notes']==='Observacao <teste>','Participante nao sincronizado');
+    cardCheck(str_contains(cardRoute($profile,$personal,1,['id'=>1]),'outra janela'),'Edicao antiga sobrescreveu cadastro');
+    cardCheck($readPlayer()===$updated,'Conflito alterou jogador');
+    $roster=['_csrf'=>'test','section'=>'roster','version'=>playerProfileVersion($original,'roster'),'position_id'=>(string)$positions['ZC1'],'shirt_number'=>'40','dominant_foot'=>'left','roster_status'=>'reserva'];
+    cardCheck(str_contains(cardRoute($profile,[...$roster,'shirt_number'=>'2'],1,['id'=>1]),'ja esta em uso'),'Camisa duplicada aceita');
+    cardCheck(str_contains(cardRoute($profile,[...$roster,'position_id'=>'99999'],1,['id'=>1]),'indisponivel'),'Posicao inexistente aceita');
+    cardRoute($profile,$roster,1,['id'=>1]);$changed=$readPlayer();
+    cardCheck((int)$changed['shirt_number']===40&&(int)$changed['position_id']===(int)$positions['ZC1']&&$changed['dominant_foot']==='left','Elenco nao salvo');
+    foreach(['name','nickname','birth_date','notes','participant_id','user_id','status'] as $key)cardCheck($changed[$key]===$updated[$key],'Elenco alterou dados pessoais: '.$key);
+    cardCheck($readUser()===$user,'Elenco alterou acesso');
+    $pdo->exec("CREATE TRIGGER profile_fail_user BEFORE UPDATE ON project_users FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic audit failure'");
+    cardRoute($profile,[...$personal,'version'=>playerProfileVersion($changed,'personal'),'name'=>'Falha simulada'],1,['id'=>1]);
+    $pdo->exec('DROP TRIGGER profile_fail_user');
+    cardCheck($readPlayer()===$changed&&$readUser()===$user,'Falha deixou atualizacao parcial');
+    cardCheck($participant===$pdo->query('SELECT * FROM participants WHERE id='.(int)$changed['participant_id'])->fetch(PDO::FETCH_ASSOC),'Falha alterou participante');
+    $preview=cardRoute($profile,[],1,['id'=>1]);
+    cardCheck(str_contains($preview,'Observacao &lt;teste&gt;')&&!str_contains($preview,'Observacao <teste>'),'Perfil nao escapa observacoes');
+    cardCheck(!str_contains($preview,'name="password"')&&!str_contains($preview,'name="user_id"'),'Perfil permite alterar credenciais/vinculo');
+    file_put_contents($root.'/_deploy/player-profile-preview.html',$preview);
+    $bootstrapFile=$fixture.'/app/bootstrap/project_bootstrap.php';$bootstrapCode=file_get_contents($bootstrapFile);
+    file_put_contents($bootstrapFile,str_replace(['Plano Start','monthly'],['Plano Gratis','free'],$bootstrapCode));
+    $freePreview=cardRoute($profile,[],1,['id'=>1]);
+    cardCheck(str_contains($freePreview,'Gerenciado pelo administrador.')&&!str_contains($freePreview,'name="password"'),'Perfil gratis exibe acesso incorreto');
+    file_put_contents($root.'/_deploy/player-profile-free-preview.html',$freePreview);file_put_contents($bootstrapFile,$bootstrapCode);
+
+    cardRoute($profile,[...$personal,'version'=>playerProfileVersion($readPlayer(),'personal'),'notes'=>''],1,['id'=>1]);
+    cardCheck($readPlayer()['notes']===null&&$pdo->query('SELECT notes FROM participants WHERE id='.(int)$changed['participant_id'])->fetchColumn()===null,'Limpeza de observacoes nao sincronizada');
+    echo "PASS: perfil, secoes isoladas, CSRF/perfil ADMIN, conflito de edicao, camisa unica, participante, acesso preservado e rollback.\n";
     $toggle=$fixture.'/web/admin/jogadores/toggle.php';
     cardCheck(str_contains(cardRoute($toggle,['_csrf'=>'invalid']),'CSRF'),'Desativacao ignora CSRF');
     echo "PASS: cards, ranking pendente sem pontuacao antiga, formacoes opcionais/validas, escape, acesso, CSRF e dados preservados.\n";
