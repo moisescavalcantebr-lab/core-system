@@ -35,7 +35,7 @@ try{
     $count=fn()=>(int)$pdo->query('SELECT COUNT(*) FROM finance_entries')->fetchColumn();
     $entry=fn(int $id)=>$pdo->query('SELECT * FROM finance_entries WHERE id='.$id)->fetch(PDO::FETCH_ASSOC);
     $history=fn(int $id)=>(int)$pdo->query('SELECT COUNT(*) FROM finance_team_history WHERE entry_id='.$id)->fetchColumn();
-    $input=['_csrf'=>'test','type'=>'income','status'=>'pending','title'=>'Contribuicao do time','amount'=>'50.00','due_date'=>'2026-10-25','team_party_kind'=>'player','team_player_id'=>1];
+    $input=['_csrf'=>'test','edit_reason'=>'Ajuste de teste','type'=>'income','status'=>'pending','title'=>'Contribuicao do time','amount'=>'50.00','due_date'=>'2026-10-25','team_party_kind'=>'player','team_player_id'=>1];
     ffCheck(str_contains(ffRoute('store.php',[...$input,'_csrf'=>'wrong']),'CSRF'),'CSRF ignorado');
     ffCheck(str_contains(ffRoute('store.php',$input,[],992),'Acesso negado'),'Cliente gravou no caixa');
     ffCheck(str_contains(ffRoute('store.php',[...$input,'team_party_kind'=>'']),'Identifique'),'Origem em branco aceita');
@@ -262,6 +262,7 @@ try{
     $directionId=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();
     ffCheck($entry($directionId)['type']==='expense'&&$cash()===$cashBefore,'Pendente movimentou caixa ou mudou direcao');
     $pendingDirection=$entry($directionId);
+    ffCheck(str_contains(ffRoute('update.php',[...$input,'edit_reason'=>''],['id'=>$directionId]),'motivo')&&$entry($directionId)===$pendingDirection,'Pendente editado sem motivo');
     ffCheck(str_contains(ffRoute('update.php',[...$input,'type'=>'income','category_id'=>$expenseCategory,'amount'=>'7.00'],['id'=>$directionId]),'nao corresponde'),'Edicao inverteu direcao via categoria');
     ffCheck($entry($directionId)===$pendingDirection&&$cash()===$cashBefore,'Rejeicao alterou caixa');
     ffRoute('update.php',[...$input,'type'=>'income','category_id'=>$incomeCategory,'amount'=>'7.00','status'=>'paid','paid_at'=>'2026-10-23'],['id'=>$directionId]);
@@ -269,6 +270,33 @@ try{
     ffCheck($direction['type']==='income'&&$direction['status']==='paid'&&$cash()===$cashBefore+700,'Pagamento do jogador nao entrou no caixa');
     ffCheck($direction['party_module']==='jogadores'&&(int)$direction['party_id']===1&&(int)$direction['created_by_user_id']===991&&(int)$direction['updated_by_user_id']===991,'Pagador confundido com responsavel');
     ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$directionId,'reason'=>'Encerrar teste sintetico']);ffCheck($cash()===$cashBefore,'Cancelamento nao ajustou o caixa');
+    // Paid manual correction preserves the id, immutable account, audit and paid state.
+    ffRoute('store.php',[...$input,'type'=>'expense','category_id'=>$expenseCategory,'amount'=>'9.00','status'=>'paid','paid_at'=>'2026-10-23','title'=>'Saida a corrigir']);
+    $correctionId=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();$originalCorrection=$entry($correctionId);$countBeforeCorrection=$count();$cashBeforeCorrection=$cash();
+    $revision=(int)$pdo->query('SELECT MAX(id) FROM finance_team_history WHERE entry_id='.$correctionId)->fetchColumn();
+    $correction=[...$input,'type'=>'income','category_id'=>$incomeCategory,'amount'=>'12.00','status'=>'paid','paid_at'=>'2026-10-23','title'=>'Contribuicao corrigida','edit_reason'=>'Operacao e valor informados incorretamente','edit_revision'=>(string)$revision,'account_id'=>0];
+    $linkedCorrectionId=(int)$pdo->query("SELECT id FROM finance_entries WHERE source='team_payment' ORDER BY id DESC LIMIT 1")->fetchColumn();
+    if($linkedCorrectionId){$linkedBefore=$entry($linkedCorrectionId);ffCheck(str_contains(ffRoute('update.php',$correction,['id'=>$linkedCorrectionId]),'vinculado'),'Recebimento vinculado foi editado livremente');ffCheck($entry($linkedCorrectionId)===$linkedBefore,'Edicao alterou recebimento vinculado');}
+
+    ffCheck(str_contains(ffRoute('update.php',[...$correction,'edit_reason'=>''],['id'=>$correctionId]),'motivo'),'Correcao sem motivo aceita');
+    ffCheck(str_contains(ffRoute('update.php',[...$correction,'edit_revision'=>'0'],['id'=>$correctionId]),'mudou'),'Correcao antiga aceita');
+    ffCheck(str_contains(ffRoute('update.php',[...$correction,'status'=>'pending'],['id'=>$correctionId]),'mantem'),'Correcao desfez pagamento');
+    ffCheck(str_contains(ffRoute('update.php',[...$correction,'account_id'=>9876],['id'=>$correctionId]),'conta'),'Correcao trocou conta');
+    ffCheck($entry($correctionId)===$originalCorrection&&$cash()===$cashBeforeCorrection,'Tentativa invalida alterou dinheiro');
+    ffRoute('update.php',$correction,['id'=>$correctionId]);$corrected=$entry($correctionId);
+    ffCheck($corrected['type']==='income'&&$corrected['amount']==='12.00'&&$count()===$countBeforeCorrection&&$cash()===$cashBeforeCorrection+2100,'Correcao nao ajustou caixa ou duplicou lancamento');
+    $event=$pdo->query("SELECT * FROM finance_team_history WHERE entry_id=$correctionId ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    ffCheck($event['action']==='corrected'&&$event['reason']===$correction['edit_reason']&&json_decode($event['before_json'],true)['type']==='expense'&&json_decode($event['after_json'],true)['type']==='income','Antes/depois ou motivo ausentes');
+    ffCheck(str_contains(ffRoute('update.php',$correction,['id'=>$correctionId]),'mudou'),'Reenvio da correcao nao bloqueado');
+    $correction['edit_revision']=(string)$event['id'];$pdo->exec("CREATE TRIGGER fail_correction_audit BEFORE INSERT ON finance_team_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic correction failure'");
+    ffRoute('update.php',[...$correction,'amount'=>'20.00'],['id'=>$correctionId]);$pdo->exec('DROP TRIGGER fail_correction_audit');
+    ffCheck($entry($correctionId)===$corrected&&$cash()===$cashBeforeCorrection+2100,'Falha no historico deixou correcao parcial');
+    ffCheck(str_contains(ffRoute('lancamentos.php'),'Editar com motivo'),'Lista sem acesso de edicao');
+    $editHtml=ffRoute('edit.php',[],['id'=>$correctionId]);ffCheck(str_contains($editHtml,'name="edit_reason"')&&str_contains($editHtml,'required'),'Formulario sem justificativa');
+    file_put_contents($root.'/_deploy/football-finance-edit-preview.html',$editHtml);
+    file_put_contents($root.'/_deploy/football-finance-corrected-history-preview.html',ffRoute('time_elenco.php',[],['entry_id'=>$correctionId]));
+    ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$correctionId,'reason'=>'Encerrar teste de correcao']);
+    $afterCancel=$entry($correctionId);ffRoute('update.php',$correction,['id'=>$correctionId]);ffCheck($entry($correctionId)===$afterCancel,'Cancelado foi editado');
     $beforeDisabled=$count();
     rename($fixture.'/modules/financeiro_futebol/module.json',$fixture.'/modules/financeiro_futebol/module.disabled');
     ffCheck(!str_contains(ffRoute('create.php'),'team_party_kind'),'Outro projeto recebeu regras esportivas');

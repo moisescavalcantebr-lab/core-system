@@ -8,7 +8,7 @@ Addon vinculado ao Financeiro e Jogadores, instalado inicialmente na base Futebo
 - O administrador/financeiro seleciona jogador do proprio banco do projeto, mesmo sem login ou inativo, ou informa o nome de pessoa/empresa. O addon nao cria um catalogo padrao de patrocinadores, instituicoes ou doadores.
 - Jogador e vinculado por `party_module=jogadores`, `party_id` e `party_type=member`, mantendo o enum geral compativel. `party_name` guarda o nome do momento do registro. Nome digitado e vinculo sao sempre escapados na apresentacao; a selecao e revalidada no servidor.
 - Pendente exige data prevista. Confirmado exige data de recebimento/pagamento. Comprovante continua opcional. Registro e historico sao gravados na mesma transacao.
-- Edicao de novo registro fica disponivel enquanto pendente. Confirmado/cancelado nao pode ser reescrito ou excluido. Cancelamento manual exige motivo e confirmacao; usa bloqueio de linha, preserva dados e registra snapshot. Corrigir um confirmado requer cancelamento e novo registro. Cancelamento nao executa devolucao bancaria.
+- Lancamentos manuais pendentes ou pagos podem ser editados com justificativa obrigatoria e historico de antes/depois. Pagos permanecem pagos e preservam a conta; correcao de valor/operacao ajusta o caixa sem duplicar o registro. Cancelados nao sao editaveis. Recebimentos vinculados a cobrancas ou creditos seguem seu fluxo de cancelamento e novo registro. Exclusao fisica permanece bloqueada. Cancelamento exige motivo e nao executa devolucao bancaria.
 - Confirmacao rapida de registro acompanhado abre a edicao para informar a data efetiva. O usuario CLIENT nao recebe acesso as telas administrativas ou actions.
 - O historico por jogador inclui inativos e distingue registros acompanhados de lancamentos anteriores, que continuam nas telas gerais sem preenchimento retroativo ou migracao de valores.
 - Parcelas e recorrencias ja existentes no Financeiro recebem a mesma identificacao e trilha, de forma atomica; series sao criadas pendentes, e parcelas de valor zero sao rejeitadas.
@@ -82,3 +82,16 @@ O status mostra claramente Pendente (nao movimenta o caixa) e Pago (movimenta o 
 A categoria de entrada Contribuicao para partida foi acrescentada ao modelo esportivo e ao Sabia FC local, separada de Campo e Quadra (saida). O lancamento de teste existente nao foi reclassificado nem cancelado. Codigo e categorias anteriores estao em backup privado financeiro-direcao-*; os digests das demais tabelas financeiras e a contagem de jogadores foram preservados.
 
 Testes cobrem categoria tentando inverter entrada/saida, criacao pendente sem efeito no caixa, alteracao rejeitada sem escrita parcial, recebimento pago identificado como jogador com responsavel ADMIN, cancelamento ajustando o saldo e formulario responsivo com a operacao sempre visivel. Projetos sem o addon preservam o comportamento anterior; nao houve publicacao em producao.
+
+
+## Edicao com justificativa (0.6.0)
+
+Editar com motivo fica disponivel na lista de lancamentos e no historico para movimentos manuais, parcelados ou recorrentes acompanhados pelo addon, pendentes ou pagos, sem vinculo de cobranca/credito. O formulario exige motivo de ate 500 caracteres. Somente ADMIN/FINANCE autenticado pode gravar, com CSRF.
+
+A correcao de um pago mantem id, criado por, estado pago e conta original. Pode corrigir finalidade, descricao, valor, operacao, categoria compativel, identificacao e datas. Valores antigos ficam no snapshot anterior; saldo e consultas passam a refletir o registro corrigido. Para desfazer o pagamento, continua necessario Cancelar com motivo. Trocar conta exige o fluxo de transferencias.
+
+A revisao do historico impede sobrescrever uma correcao mais recente e bloqueia reenvio de formulario antigo. Mutex por projeto e transacao mantem registro, marcadores, conta e auditoria consistentes; falha no historico desfaz a edicao. O evento corrected identifica as correcoes pagas; updated e confirmed tambem passam a guardar a justificativa. O historico apresenta responsavel, data, motivo e campos alterados antes/depois, incluindo marcadores e conta quando ha snapshot conhecido.
+
+Vinculos em finance_team_charge_payments ou finance_team_credit_movements impedem a edicao livre, mesmo se a origem do registro estiver incorreta. Pagamentos de cobrancas, depositos/devolucoes de credito e fontes especiais usam o fluxo de origem. Cancelados permanecem fechados. Nenhum lancamento real foi corrigido automaticamente nesta atualizacao; foram atualizados apenas arquivos, com backup privado financeiro-edicao-* e verificacao dos digests financeiros anteriores/posteriores.
+
+Suite financeira cobre motivo ausente, revisao antiga, tentativa de desfazer pago ou trocar conta, saida de 9 corrigida para entrada de 12 (diferenca de 21 no saldo, mesmo id), snapshot com motivo, reenvio, falha induzida na auditoria e bloqueio de cancelados. A interface foi conferida em 1280/390 pixels. O modulo geral sem addon preserva seu comportamento anterior. Sem mudanca de schema ou publicacao em producao.

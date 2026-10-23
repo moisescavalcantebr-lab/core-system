@@ -33,3 +33,6 @@ Previews sinteticos em `_deploy/football-finance-*.html` e `_deploy/football-fin
 Financeiro 0.2.0 e addon Futebol 0.5.0: um unico acesso administrativo Financeiro, secoes internas fornecidas pelo addon, contexto do time e categorias esportivas para novos projetos. Consulte `modules/financeiro_futebol/README.md` para as responsabilidades, preservacao de dados, validacao local e limites da atualizacao. A instalacao pessoal antiga meu-financeiro-01 foi apenas auditada e permanece preservada.
 
 Direcao explicita do caixa (0.2.1 / addon 0.5.1): operacao Receber/Pagar escolhida antes da categoria, sem inversao automatica no fluxo do time; pagador/destinatario separado do usuario responsavel; pendente fora do saldo e pago dentro do saldo. Modelo esportivo recebe Contribuicao para partida como entrada. O teste confirmado anterior foi preservado. Detalhes em modules/financeiro_futebol/README.md.
+
+
+Edicao com justificativa (0.6.0 / Financeiro 0.2.2): movimentos manuais pendentes e pagos admitem correcao com motivo, antes/depois e responsavel. Pago preserva estado/conta; cancelados e registros vinculados a cobrancas/creditos mantem os fluxos especificos. Nenhum registro real foi alterado automaticamente. Consulte modules/financeiro_futebol/README.md para validacao e limites.

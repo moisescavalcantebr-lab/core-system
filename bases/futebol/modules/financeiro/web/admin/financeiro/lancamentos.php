@@ -526,6 +526,7 @@ ob_start();
                                             </form>
                                         <?php endif; ?>
                                         <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/<?= isset($teamTrackedIds[(int)$entry['id']]) ? 'time_elenco.php?entry_id=' : 'edit.php?id=' ?><?= (int)$entry['id'] ?>"><?= isset($teamTrackedIds[(int)$entry['id']]) ? 'Historico' : 'Editar' ?></a>
+                                        <?php if(isset($teamTrackedIds[(int)$entry['id']])&&financeTeamCanEdit($pdo,$entry)): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/edit.php?id=<?= (int)$entry['id'] ?>">Editar com motivo</a><?php endif; ?>
                                     </div>
                                 </div>
                             </div>
@@ -610,6 +611,7 @@ ob_start();
                                                 </form>
                                             <?php endif; ?>
                                             <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/<?= isset($teamTrackedIds[(int)$entry['id']]) ? 'time_elenco.php?entry_id=' : 'edit.php?id=' ?><?= (int)$entry['id'] ?>"><?= isset($teamTrackedIds[(int)$entry['id']]) ? 'Historico' : 'Editar' ?></a>
+                                        <?php if(isset($teamTrackedIds[(int)$entry['id']])&&financeTeamCanEdit($pdo,$entry)): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/edit.php?id=<?= (int)$entry['id'] ?>">Editar com motivo</a><?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>

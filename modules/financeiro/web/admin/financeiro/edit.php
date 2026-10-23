@@ -25,8 +25,13 @@ if (!$entry) {
 }
 
 $title = 'Editar Lancamento';
-if(financeTeamEnabled()&&financeTeamTracked($pdo,$id)&&$entry['status']!=='pending'){
+if(financeTeamEnabled()&&financeTeamTracked($pdo,$id)&&!financeTeamCanEdit($pdo,$entry)){
     redirect(PROJECT_URL.'/admin/financeiro/time_elenco.php?entry_id='.$id);exit;
+}
+if(financeTeamEnabled()&&financeTeamTracked($pdo,$id)){
+    $entry['account_id']=financeTeamEntryAccount($pdo,$id);
+    $entry['edit_revision']=financeTeamEditRevision($pdo,$id);
+    $title=$entry['status']==='paid'?'Corrigir lancamento pago':'Editar lancamento';
 }
 $entry['tags'] = $advancedCategories ? implode(', ', financeTagNames($pdo, (int)$entry['id'])) : '';
 $categories = financeCategoryOptions($pdo, $advancedCategories);

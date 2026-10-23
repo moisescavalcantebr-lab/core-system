@@ -67,12 +67,30 @@ function financeTeamAudit(PDO $pdo,int $id,string $action,int $actor,?array $bef
     $stmt=$pdo->prepare('SELECT * FROM finance_entries WHERE id=?');$stmt->execute([$id]);$after=$stmt->fetch(PDO::FETCH_ASSOC);
     if(!$after)throw new RuntimeException('Lancamento nao encontrado.');
     if($after['status']==='paid')financeTeamAssignAccount($pdo,$after,$accountId);
+    $after['_tags']=financeTeamEntryTagSnapshot($pdo,$id);$after['_account_id']=financeTeamEntryAccount($pdo,$id);
     $pdo->prepare('INSERT INTO finance_team_history(entry_id,action,actor_user_id,reason,before_json,after_json) VALUES(?,?,?,?,?,?)')->execute([$id,$action,$actor,$reason,$before?json_encode($before,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE):null,json_encode($after,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
+}
+
+function financeTeamCanEdit(PDO $pdo,array $entry): bool
+{
+    if(!in_array($entry['status'],['pending','paid'],true)||!in_array($entry['source']??'manual',['manual','installment','recurring'],true))return false;
+    foreach(['finance_team_charge_payments','finance_team_credit_movements'] as $table){$q=$pdo->prepare('SELECT 1 FROM '.$table.' WHERE entry_id=? LIMIT 1');$q->execute([$entry['id']]);if($q->fetchColumn())return false;}
+    return true;
 }
 
 function financeTeamGuardEditable(PDO $pdo,array $entry): void
 {
-    if(financeTeamTracked($pdo,(int)$entry['id'])&&$entry['status']!=='pending')throw new DomainException('Lancamento confirmado ou cancelado nao pode ser reescrito. Use cancelar com motivo e registre a correcao.');
+    if(financeTeamTracked($pdo,(int)$entry['id'])&&!financeTeamCanEdit($pdo,$entry))throw new DomainException('Lancamento cancelado ou vinculado a cobranca/credito. Use o cancelamento com motivo no fluxo de origem.');
+}
+
+function financeTeamEditRevision(PDO $pdo,int $id): int
+{
+    $q=$pdo->prepare('SELECT COALESCE(MAX(id),0) FROM finance_team_history WHERE entry_id=?');$q->execute([$id]);return (int)$q->fetchColumn();
+}
+
+function financeTeamEntryAccount(PDO $pdo,int $id): int
+{
+    $q=$pdo->prepare('SELECT account_id FROM finance_team_account_entries WHERE entry_id=?');$q->execute([$id]);return (int)($q->fetchColumn()?:0);
 }
 
 function financeTeamFinish(PDO $pdo,array $ids,int $actor,int $accountId=0): void
@@ -105,4 +123,9 @@ function financeTeamValidateCategoryDirection(array|false $category,string $type
 {
     if(!$category || ($category['status']??'')!=='active')throw new DomainException('Selecione uma categoria ativa ou deixe sem categoria.');
     if(!in_array($category['type'],['both',$type],true))throw new DomainException('A categoria nao corresponde a operacao escolhida. Selecione uma categoria de entrada para receber ou de saida para pagar.');
+}
+
+function financeTeamEntryTagSnapshot(PDO $pdo,int $id): array
+{
+    $q=$pdo->prepare('SELECT t.name FROM finance_tags t JOIN finance_entry_tags x ON x.tag_id=t.id WHERE x.entry_id=? ORDER BY t.name,t.id');$q->execute([$id]);return $q->fetchAll(PDO::FETCH_COLUMN);
 }

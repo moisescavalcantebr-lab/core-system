@@ -40,10 +40,20 @@ $existingEntry = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$existingEntry) {
     exit('Lancamento nao encontrado.');
 }
-$teamParty=null;
+$teamParty=null;$editReason=null;
 $teamTracked=financeTeamEnabled()&&financeTeamTracked($pdo,$id);
 if($teamTracked){
-    try{financeTeamGuardEditable($pdo,$existingEntry);financeTeamValidate($_POST);$teamParty=financeTeamParty($pdo,$_POST,$existingEntry);}
+    try{
+        financeTeamGuardEditable($pdo,$existingEntry);
+        $editReason=financeTeamReason(is_string($_POST['edit_reason']??null)?$_POST['edit_reason']:'');
+        if($existingEntry['status']==='paid'){
+            if(($_POST['status']??'')!=='paid')throw new DomainException('A correcao mantem o pagamento. Para desfazer, use cancelar com motivo.');
+            if((string)($_POST['edit_revision']??'')!==(string)financeTeamEditRevision($pdo,$id))throw new DomainException('O registro mudou desde que voce abriu a edicao. Reabra o lancamento.');
+            if((int)($_POST['account_id']??financeTeamEntryAccount($pdo,$id))!==financeTeamEntryAccount($pdo,$id))throw new DomainException('A conta do pagamento nao pode ser trocada na correcao. Use Transferencias.');
+        }elseif(isset($_POST['edit_revision'])&&(string)$_POST['edit_revision']!==(string)financeTeamEditRevision($pdo,$id))throw new DomainException('O registro mudou. Reabra o lancamento.');
+        financeTeamValidate($_POST);$teamParty=financeTeamParty($pdo,$_POST,$existingEntry);
+        $existingEntry['_tags']=financeTeamEntryTagSnapshot($pdo,$id);$existingEntry['_account_id']=financeTeamEntryAccount($pdo,$id);
+    }
     catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code(422);exit($e->getMessage());}
 }
 
@@ -162,12 +172,12 @@ $stmt->execute([
 
 financeSyncEntryTags($pdo, $id, (string)($_POST['tags'] ?? ''));
 if(financeTeamEnabled()){
-    if($teamTracked)financeTeamAudit($pdo,$id,$status==='paid'?'confirmed':'updated',(int)$currentUser['id'],$existingEntry,null,(int)($_POST['account_id']??0));
+    if($teamTracked){$action=$existingEntry['status']==='paid'?'corrected':($status==='paid'?'confirmed':'updated');financeTeamAudit($pdo,$id,$action,(int)$currentUser['id'],$existingEntry,$editReason,(int)($_POST['account_id']??($existingEntry['status']==='paid'?financeTeamEntryAccount($pdo,$id):0)));}
     $pdo->commit();
 }
 
 }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code(422);exit($e->getMessage());}
 catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code(500);exit('Nao foi possivel atualizar o lancamento.');}
-header('Location: ' . PROJECT_URL . '/admin/financeiro/index.php');
+header('Location: ' . PROJECT_URL . (financeTeamEnabled()&&$teamTracked?'/admin/financeiro/time_elenco.php?entry_id='.$id:'/admin/financeiro/index.php'));
 exit;
 

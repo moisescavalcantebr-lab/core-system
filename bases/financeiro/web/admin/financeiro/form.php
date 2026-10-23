@@ -1,4 +1,4 @@
-<?php $teamForm=financeTeamEnabled() && (empty($entry['id']) || financeTeamTracked($pdo,(int)$entry['id'])); ?>
+<?php $teamForm=financeTeamEnabled() && (empty($entry['id']) || financeTeamTracked($pdo,(int)$entry['id'])); $paidCorrection=$teamForm&&!empty($entry['id'])&&($entry['status']??'')==='paid'; ?>
 <div class="c-page">
 <?php financeRenderNavigation($pdo, empty($entry['id']) ? 'create.php' : 'edit.php'); ?>
 
@@ -124,7 +124,7 @@
                 <div class="c-form-group" id="financeStatusGroup">
                     <label>Status</label>
                     <select name="status" class="c-input" id="financeStatus">
-                        <option value="pending" <?= ($entry['status'] ?? '') === 'pending' ? 'selected' : '' ?>><?= $teamForm?'Pendente — não movimenta o caixa':'Pendente' ?></option>
+                        <?php if (!$paidCorrection): ?><option value="pending" <?= ($entry['status'] ?? '') === 'pending' ? 'selected' : '' ?>><?= $teamForm?'Pendente — não movimenta o caixa':'Pendente' ?></option><?php endif; ?>
                         <option value="paid" <?= ($entry['status'] ?? '') === 'paid' ? 'selected' : '' ?>><?= $teamForm?'Pago — movimenta o caixa':'Pago' ?></option>
                         <?php if(!$teamForm): ?><option value="canceled" <?= ($entry['status'] ?? '') === 'canceled' ? 'selected' : '' ?>>Cancelado</option><?php endif; ?>
                     </select>
@@ -198,6 +198,15 @@
                             <input type="number" name="recurrence_count" class="c-input" min="2" max="120" value="12">
                         </div>
                     </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($teamForm && !empty($entry['id'])): ?>
+                <div class="c-form-group finance-edit-reason">
+                    <label for="financeEditReason">Motivo da edição</label>
+                    <textarea id="financeEditReason" name="edit_reason" class="c-input" rows="3" maxlength="500" required></textarea>
+                    <input type="hidden" name="edit_revision" value="<?= (int)($entry['edit_revision']??0) ?>">
+                    <p class="finance-flow-note">A alteração ficará no histórico com responsável, data, motivo e valores antes e depois. <?= $paidCorrection?'O lançamento continua pago; mudanças no valor ou na operação ajustam o caixa. Para desfazer o pagamento, use Cancelar com motivo.':'' ?></p>
                 </div>
             <?php endif; ?>
 
