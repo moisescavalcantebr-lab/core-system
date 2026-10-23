@@ -54,9 +54,10 @@ $type = $requestedType === 'expense' ? 'expense' : 'income';
 $categoryFormModel = 'simple';
 
 if ($categoryId) {
-    $stmt = $pdo->prepare("SELECT type, parent_id, form_model FROM finance_categories WHERE id = ? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT type, parent_id, form_model, status FROM finance_categories WHERE id = ? LIMIT 1");
     $stmt->execute([$categoryId]);
     $category = $stmt->fetch(PDO::FETCH_ASSOC);
+    if(financeTeamEnabled()){try{financeTeamValidateCategoryDirection($category,$type);}catch(DomainException $e){http_response_code(422);exit($e->getMessage());}}
 
     if (!$category) {
         $categoryId = null;
@@ -68,7 +69,7 @@ if ($categoryId) {
         ? financeNormalizeFormModel((string)($category['form_model'] ?? 'simple'))
         : 'simple';
 
-    if ($categoryType === 'income' || $categoryType === 'expense') {
+    if (!financeTeamEnabled() && ($categoryType === 'income' || $categoryType === 'expense')) {
         $type = $categoryType;
     }
 }

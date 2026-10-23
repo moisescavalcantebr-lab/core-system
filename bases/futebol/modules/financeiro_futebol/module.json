@@ -2,7 +2,7 @@
   "name": "financeiro_futebol",
   "label": "Financeiro do Time",
   "description": "Especializa o modulo Financeiro para o time: identificacao, jogadores, cobrancas, rateios e creditos, com um unico caixa.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "project",
   "kind": "addon",
   "attach_to": [

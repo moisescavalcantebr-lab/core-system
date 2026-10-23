@@ -84,7 +84,9 @@ function financeTeamFinish(PDO $pdo,array $ids,int $actor,int $accountId=0): voi
 /** The addon supplies context and sections to the same Financeiro module. */
 function financeTeamCategoryTemplate(): array
 {
-    return ['label'=>'Financeiro do time','description'=>'Categorias para receitas e despesas do time, com origem ou destinatario identificado.','modes'=>['team'],'groups'=>financePlayerCategoryTemplate()];
+    $groups=financePlayerCategoryTemplate();
+    array_splice($groups,1,0,[['Contribuição para partida','income',[]]]);
+    return ['label'=>'Financeiro do time','description'=>'Categorias para receitas e despesas do time, com origem ou destinatario identificado.','modes'=>['team'],'groups'=>$groups];
 }
 
 function financeTeamNavigationItems(): array
@@ -96,4 +98,11 @@ function financeTeamNavigationItems(): array
         'time_caixas.php'=>'Contas e transferencias',
         'time_elenco.php'=>'Historico por jogador',
     ];
+}
+
+/** Categories restrict the selection, never reverse the chosen cash direction. */
+function financeTeamValidateCategoryDirection(array|false $category,string $type): void
+{
+    if(!$category || ($category['status']??'')!=='active')throw new DomainException('Selecione uma categoria ativa ou deixe sem categoria.');
+    if(!in_array($category['type'],['both',$type],true))throw new DomainException('A categoria nao corresponde a operacao escolhida. Selecione uma categoria de entrada para receber ou de saida para pagar.');
 }

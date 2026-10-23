@@ -43,6 +43,11 @@ try{
     ffCheck(str_contains(ffRoute('store.php',[...$input,'due_date'=>'2026-02-30']),'data'),'Data invalida aceita');
     ffCheck(str_contains(ffRoute('store.php',[...$input,'type'=>'balance_deposit']),'Selecione'),'Modo antigo burlou validacao');
     ffCheck(str_contains(ffRoute('store.php',[...$input,'status'=>'paid','paid_at'=>'']),'data'),'Confirmado sem data aceito');
+    $expenseCategory=(int)$pdo->query("SELECT id FROM finance_categories WHERE name='Campo e Quadra'")->fetchColumn();
+    $incomeCategory=(int)$pdo->query("SELECT id FROM finance_categories WHERE name='Contribuição para partida'")->fetchColumn();
+    ffCheck($expenseCategory>0&&$incomeCategory>0,'Categorias da partida ausentes');
+    ffCheck(str_contains(ffRoute('store.php',[...$input,'category_id'=>$expenseCategory]),'nao corresponde'),'Categoria inverteu recebimento para saida');
+    ffCheck(str_contains(ffRoute('store.php',[...$input,'type'=>'expense','category_id'=>$incomeCategory]),'nao corresponde'),'Categoria inverteu pagamento para entrada');
     ffCheck($count()===0,'Tentativa invalida criou lancamento');
     ffRoute('store.php',$input);$id=(int)$pdo->lastInsertId();$id=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();
     ffCheck($entry($id)['party_module']==='jogadores'&&(int)$entry($id)['party_id']===1&&$entry($id)['party_name']==='Jogador sem login','Vinculo ao jogador sem login incorreto');
@@ -250,6 +255,20 @@ try{
     $pdo->exec('UPDATE players SET user_id=992 WHERE id=1');ffCheck(str_contains(ffRoute('meu_saldo.php',[],[],992),'unico jogador'),'Vinculo ambiguo acessou dados');$pdo->exec('UPDATE players SET user_id=NULL WHERE id=1');
     file_put_contents($root.'/_deploy/football-finance-treasury-preview.html',ffRoute('time_caixas.php'));file_put_contents($root.'/_deploy/football-finance-credit-preview.html',ffRoute('time_creditos.php'));
     ffCheck($entry($legacyId)===$legacy,'Novas operacoes alteraram o legado');
+    // Explicit cash direction, identified payer vs actor, and paid-only impact.
+    $cash=fn()=>(int)$pdo->query("SELECT CAST(COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE -amount END),0)*100 AS SIGNED) FROM finance_entries WHERE status='paid'")->fetchColumn();
+    $cashBefore=$cash();
+    ffRoute('store.php',[...$input,'type'=>'expense','category_id'=>$expenseCategory,'amount'=>'7.00','title'=>'Teste direcao pendente']);
+    $directionId=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();
+    ffCheck($entry($directionId)['type']==='expense'&&$cash()===$cashBefore,'Pendente movimentou caixa ou mudou direcao');
+    $pendingDirection=$entry($directionId);
+    ffCheck(str_contains(ffRoute('update.php',[...$input,'type'=>'income','category_id'=>$expenseCategory,'amount'=>'7.00'],['id'=>$directionId]),'nao corresponde'),'Edicao inverteu direcao via categoria');
+    ffCheck($entry($directionId)===$pendingDirection&&$cash()===$cashBefore,'Rejeicao alterou caixa');
+    ffRoute('update.php',[...$input,'type'=>'income','category_id'=>$incomeCategory,'amount'=>'7.00','status'=>'paid','paid_at'=>'2026-10-23'],['id'=>$directionId]);
+    $direction=$entry($directionId);
+    ffCheck($direction['type']==='income'&&$direction['status']==='paid'&&$cash()===$cashBefore+700,'Pagamento do jogador nao entrou no caixa');
+    ffCheck($direction['party_module']==='jogadores'&&(int)$direction['party_id']===1&&(int)$direction['created_by_user_id']===991&&(int)$direction['updated_by_user_id']===991,'Pagador confundido com responsavel');
+    ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$directionId,'reason'=>'Encerrar teste sintetico']);ffCheck($cash()===$cashBefore,'Cancelamento nao ajustou o caixa');
     $beforeDisabled=$count();
     rename($fixture.'/modules/financeiro_futebol/module.json',$fixture.'/modules/financeiro_futebol/module.disabled');
     ffCheck(!str_contains(ffRoute('create.php'),'team_party_kind'),'Outro projeto recebeu regras esportivas');

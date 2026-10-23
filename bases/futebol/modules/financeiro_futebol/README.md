@@ -72,3 +72,13 @@ O catalogo e as copias do modulo geral nas bases Financeiro e Futebol foram conf
 Esta etapa unifica o uso e os contratos de extensao, sem mover tabelas ou regravar valores. Contas e transferencias continuam implementadas no addon por compatibilidade; a extracao futura dessas funcoes para o modulo geral exige uma migracao propria. Nenhuma mudanca em producao foi executada. Projetos existentes no servidor precisam de revisao especifica das categorias antes de qualquer adaptacao; nao aplicar o schema completo da base sobre seus bancos.
 
 Os testes de Financeiro incluem menu unico por leitura do sidebar, modo esportivo com addon, modo pessoal sem addon, dados legados, caixa unico e previsoes de tela em 1280/390 pixels reais. As suites de modulos verificam tambem a sincronizacao do catalogo, schemas idempotentes e preservacao dos dados anteriores.
+
+## Direcao explicita do caixa — 23/10/2026
+
+Financeiro 0.2.1 / addon 0.5.1: no formulario do time, a operacao vem antes da categoria e permanece visivel. Receber no caixa grava income; Pagar pelo caixa grava expense. A categoria apenas classifica a finalidade, e a lista mostra categorias compativeis com a operacao (incluindo as de ambos os tipos). Mudar a operacao limpa uma categoria que deixou de ser compativel. O servidor recusa categoria inexistente, inativa ou incompativel, sem inverter o movimento, tanto na criacao quanto na edicao de registros acompanhados pelo addon.
+
+O status mostra claramente Pendente (nao movimenta o caixa) e Pago (movimenta o caixa). O resumo continua somando apenas registros paid. O responsavel exibido vem do usuario autenticado e continua sendo gravado pelo servidor; o jogador/pessoa selecionado identifica o pagador ou destinatario. Isso nao representa confirmacao feita pelo proprio jogador.
+
+A categoria de entrada Contribuicao para partida foi acrescentada ao modelo esportivo e ao Sabia FC local, separada de Campo e Quadra (saida). O lancamento de teste existente nao foi reclassificado nem cancelado. Codigo e categorias anteriores estao em backup privado financeiro-direcao-*; os digests das demais tabelas financeiras e a contagem de jogadores foram preservados.
+
+Testes cobrem categoria tentando inverter entrada/saida, criacao pendente sem efeito no caixa, alteracao rejeitada sem escrita parcial, recebimento pago identificado como jogador com responsavel ADMIN, cancelamento ajustando o saldo e formulario responsivo com a operacao sempre visivel. Projetos sem o addon preservam o comportamento anterior; nao houve publicacao em producao.

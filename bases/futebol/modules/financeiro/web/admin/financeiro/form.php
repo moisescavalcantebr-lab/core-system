@@ -20,6 +20,8 @@
             <?= csrf_field(); ?>
 
             <div class="c-form-grid">
+                <?php foreach ($teamForm ? ['type','category'] : ['category','type'] as $financeField): ?>
+                <?php if ($financeField === 'category'): ?>
                 <div class="c-form-group" id="financeCategoryGroup">
                     <label>Categoria</label>
                     <select name="category_id" class="c-input" id="financeCategory">
@@ -37,19 +39,22 @@
                     </select>
                 </div>
 
+                <?php else: ?>
                 <div class="c-form-group" id="financeTypeGroup">
-                    <label>Tipo</label>
+                    <label><?= $teamForm?'Operação no caixa':'Tipo' ?></label>
                     <select name="type" class="c-input" id="financeType" <?= $teamForm?'required':'' ?>>
                         <?php
                         $usesParticipants = isset($usesParticipants) ? (bool)$usesParticipants : financeUsesParticipants($pdo);
                         $entryMode = ($entry['source'] ?? '') === 'balance_deposit' ? 'balance_deposit' : ($entry['type'] ?? 'income');
                         ?>
                         <?php if($teamForm): ?><option value="">Selecione</option><?php endif; ?>
-                        <option value="income" <?= $entryMode === 'income' ? 'selected' : '' ?>>Entrada</option>
-                        <option value="expense" <?= ($entry['type'] ?? '') === 'expense' ? 'selected' : '' ?>>Saida</option>
+                        <option value="income" <?= $entryMode === 'income' ? 'selected' : '' ?>><?= $teamForm?'Receber no caixa (entrada)':'Entrada' ?></option>
+                        <option value="expense" <?= ($entry['type'] ?? '') === 'expense' ? 'selected' : '' ?>><?= $teamForm?'Pagar pelo caixa (saída)':'Saida' ?></option>
                     </select>
                 </div>
+                <?php endif; endforeach; ?>
             </div>
+            <?php if ($teamForm): ?><p class="finance-flow-note">Receber aumenta o caixa; pagar diminui. A categoria identifica a finalidade e não muda a operação escolhida.</p><?php endif; ?>
 
             <?php if (empty($entry['id'])): ?>
                 <div class="finance-model-hint" id="financeModelHint" style="display:none;">
@@ -65,6 +70,7 @@
 
             <?php if ($teamForm): ?>
                 <?php require __DIR__.'/time_party_form.php'; require __DIR__.'/time_account_form.php'; ?>
+                <p class="finance-flow-note">Responsável pelo registro: <strong><?= htmlspecialchars((string)(projectUser()['name'] ?? 'Administrador')) ?></strong>. O jogador ou a pessoa selecionada identifica quem paga ou recebe.</p>
             <?php elseif ($usesParticipants): ?>
                 <div class="c-card" style="margin:16px 0;">
                     <h3 id="financePartyTitle">Parte relacionada</h3>
@@ -118,8 +124,8 @@
                 <div class="c-form-group" id="financeStatusGroup">
                     <label>Status</label>
                     <select name="status" class="c-input" id="financeStatus">
-                        <option value="pending" <?= ($entry['status'] ?? '') === 'pending' ? 'selected' : '' ?>>Pendente</option>
-                        <option value="paid" <?= ($entry['status'] ?? '') === 'paid' ? 'selected' : '' ?>><?= $teamForm?'Confirmado':'Pago' ?></option>
+                        <option value="pending" <?= ($entry['status'] ?? '') === 'pending' ? 'selected' : '' ?>><?= $teamForm?'Pendente — não movimenta o caixa':'Pendente' ?></option>
+                        <option value="paid" <?= ($entry['status'] ?? '') === 'paid' ? 'selected' : '' ?>><?= $teamForm?'Pago — movimenta o caixa':'Pago' ?></option>
                         <?php if(!$teamForm): ?><option value="canceled" <?= ($entry['status'] ?? '') === 'canceled' ? 'selected' : '' ?>>Cancelado</option><?php endif; ?>
                     </select>
                 </div>
@@ -217,6 +223,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const usesParticipants = <?= $usesParticipants ? 'true' : 'false' ?>;
+    const teamForm = <?= $teamForm ? 'true' : 'false' ?>;
     const category = document.getElementById('financeCategory');
     const categoryGroup = document.getElementById('financeCategoryGroup');
     const typeGroup = document.getElementById('financeTypeGroup');
@@ -242,6 +249,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!category || !typeGroup || !type) return;
 
     function syncTypeField() {
+        if (teamForm) {
+            typeGroup.style.display = '';
+            const chosen = type.value === 'income' || type.value === 'expense';
+            category.disabled = !chosen;
+            for (const option of category.options) {
+                if (!option.value) { option.textContent = chosen ? 'Sem categoria' : 'Escolha a operação primeiro'; continue; }
+                const compatible = chosen && (option.dataset.type === 'both' || option.dataset.type === type.value);
+                option.disabled = !compatible;
+                option.hidden = !compatible;
+            }
+            if (category.selectedOptions[0]?.disabled) category.value = '';
+            return;
+        }
         const selected = category.options[category.selectedIndex];
         const categoryType = selected ? selected.dataset.type : 'both';
 
@@ -357,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
         syncPartyFields();
     });
 
-    type.addEventListener('change', syncPartyFields);
+    type.addEventListener('change', () => { if (teamForm) syncTypeField(); syncPartyFields(); });
 
     if (statusSelect) {
         statusSelect.addEventListener('change', syncPartyFields);
@@ -373,6 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 <style>
+.finance-flow-note { color: var(--text-secondary); font-size: 12px; line-height: 1.6; margin: 8px 0 16px; }
 .finance-entry-form,
 .finance-entry-form * {
     box-sizing: border-box;

@@ -52,9 +52,10 @@ $categoryId = !empty($_POST['category_id']) ? (int)$_POST['category_id'] : null;
 $type = $requestedType === 'expense' ? 'expense' : 'income';
 
 if ($categoryId) {
-    $stmt = $pdo->prepare("SELECT type, parent_id FROM finance_categories WHERE id = ? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT type, parent_id, status FROM finance_categories WHERE id = ? LIMIT 1");
     $stmt->execute([$categoryId]);
     $category = $stmt->fetch(PDO::FETCH_ASSOC);
+    if($teamTracked)financeTeamValidateCategoryDirection($category,$type);
 
     if (!$category) {
         $categoryId = null;
@@ -62,7 +63,7 @@ if ($categoryId) {
 
     $categoryType = (string)($category['type'] ?? '');
 
-    if ($categoryType === 'income' || $categoryType === 'expense') {
+    if (!$teamTracked && ($categoryType === 'income' || $categoryType === 'expense')) {
         $type = $categoryType;
     }
 }
@@ -165,7 +166,8 @@ if(financeTeamEnabled()){
     $pdo->commit();
 }
 
-}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code(500);exit('Nao foi possivel atualizar o lancamento.');}
+}catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code(422);exit($e->getMessage());}
+catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code(500);exit('Nao foi possivel atualizar o lancamento.');}
 header('Location: ' . PROJECT_URL . '/admin/financeiro/index.php');
 exit;
 

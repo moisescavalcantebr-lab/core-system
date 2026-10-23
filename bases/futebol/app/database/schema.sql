@@ -221,6 +221,7 @@ CREATE TABLE IF NOT EXISTS finance_entry_tags (
 INSERT INTO finance_categories (parent_id, name, type, template_key, is_system, sort_order, status)
 VALUES
  (NULL, 'Mensalidades', 'income', 'financeiro_time', 1, 10, 'active'),
+ (NULL, 'Contribuição para partida', 'income', 'financeiro_time', 1, 60, 'active'),
  (NULL, 'Uniformes', 'expense', 'financeiro_time', 1, 110, 'active'),
  (NULL, 'Campo e Quadra', 'expense', 'financeiro_time', 1, 210, 'active'),
  (NULL, 'Arbitragem', 'expense', 'financeiro_time', 1, 310, 'active'),
