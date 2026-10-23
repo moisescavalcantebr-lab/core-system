@@ -80,3 +80,20 @@ function financeTeamFinish(PDO $pdo,array $ids,int $actor,int $accountId=0): voi
     foreach($ids as$id)financeTeamAudit($pdo,$id,'created',$actor,null,null,$accountId);
     $pdo->commit();
 }
+
+/** The addon supplies context and sections to the same Financeiro module. */
+function financeTeamCategoryTemplate(): array
+{
+    return ['label'=>'Financeiro do time','description'=>'Categorias para receitas e despesas do time, com origem ou destinatario identificado.','modes'=>['team'],'groups'=>financePlayerCategoryTemplate()];
+}
+
+function financeTeamNavigationItems(): array
+{
+    return [
+        'time_cobrancas.php'=>'Cobrancas do elenco',
+        'time_grupo.php'=>'Rateios',
+        'time_creditos.php'=>'Creditos dos jogadores',
+        'time_caixas.php'=>'Contas e transferencias',
+        'time_elenco.php'=>'Historico por jogador',
+    ];
+}

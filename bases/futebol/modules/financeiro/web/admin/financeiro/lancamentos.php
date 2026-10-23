@@ -369,6 +369,7 @@ ob_start();
 </style>
 
 <div class="c-page">
+<?php financeRenderNavigation($pdo, 'lancamentos.php'); ?>
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Lancamentos</h1>

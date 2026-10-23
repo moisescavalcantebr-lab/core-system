@@ -6,6 +6,8 @@ function financeTeamEnabled(): bool
 }
 if (financeTeamEnabled()) require_once __DIR__.'/time_helpers.php';
 
+require_once __DIR__.'/navigation.php';
+
 function financeMoney(float $value): string
 {
     return 'R$ ' . number_format($value, 2, ',', '.');
@@ -316,7 +318,7 @@ function financePlayerCategoryTemplate(): array
 
 function financeCategoryTemplates(): array
 {
-    return [
+    $templates = [
         'financeiro_pessoal' => [
             'label' => 'Financeiro pessoal',
             'description' => 'Categorias para caixa pessoal, casa, trabalho, compras e investimentos.',
@@ -330,10 +332,13 @@ function financeCategoryTemplates(): array
             'groups' => financePlayerCategoryTemplate(),
         ],
     ];
+    if (financeTeamEnabled()) $templates['financeiro_time'] = financeTeamCategoryTemplate();
+    return $templates;
 }
 
 function financeRecommendedCategoryTemplate(PDO $pdo): string
 {
+    if (financeTeamEnabled()) return 'financeiro_time';
     $mode = financeMode($pdo);
 
     foreach (financeCategoryTemplates() as $key => $template) {
@@ -561,6 +566,7 @@ function financePartyTypeLabel(?string $type): string
 
 function financeUserLabel(bool $plural = false): string
 {
+    if (financeTeamEnabled()) return $plural ? 'Jogadores' : 'Jogador';
     global $pdo;
 
     if (isset($pdo) && $pdo instanceof PDO && financeUsesParticipants($pdo) && function_exists('getSetting')) {
@@ -581,6 +587,7 @@ function financeUserLabel(bool $plural = false): string
 
 function financeMode(PDO $pdo): string
 {
+    if (financeTeamEnabled()) return 'team';
     $mode = financeSetting($pdo, 'finance_mode', 'personal');
     $mode = financeSlug($mode);
 
@@ -606,6 +613,7 @@ function financeUsesParticipants(PDO $pdo): bool
 
 function financeModeLabel(PDO $pdo): string
 {
+    if (financeTeamEnabled()) return 'Time';
     if (!financeUsesParticipants($pdo)) {
         return 'Pessoal';
     }

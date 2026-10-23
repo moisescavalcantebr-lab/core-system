@@ -15,7 +15,8 @@ $categories=$pdo->query("SELECT id,name FROM finance_categories WHERE status='ac
 $title='Cobrancas do elenco';ob_start();
 ?>
 <div class="c-page">
- <div class="c-page-header"><h1 class="c-page-title">Cobrancas do elenco</h1><div class="c-page-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_elenco.php">Caixa do time</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_grupo.php">Cobranca em grupo / rateio</a><?php if($chargeId): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php">Todas as cobrancas</a><?php endif; ?></div></div>
+<?php financeRenderNavigation($pdo, 'time_cobrancas.php'); ?>
+ <div class="c-page-header"><h1 class="c-page-title">Cobrancas do elenco</h1><div class="c-page-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/index.php">Visao geral</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_grupo.php">Cobranca em grupo / rateio</a><?php if($chargeId): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php">Todas as cobrancas</a><?php endif; ?></div></div>
  <div class="c-page-content">
  <?php if(!$chargeId): ?>
   <details class="c-card" id="teamNewCharge"><summary>Nova cobranca individual</summary>

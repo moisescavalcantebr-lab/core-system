@@ -27,3 +27,7 @@ Na segunda etapa, os testes cobrem cobranca de R$ 100 recebida em R$ 30 e R$ 70,
 Na terceira etapa, a suite cobre R$ 100/3 distribuido como 33,34 + 33,33 + 33,33; valor por pessoa; selecao vazia, duplicada, inexistente ou acima do limite; alteracao de valores, jogadores e cadastro entre previa e confirmacao; reenvio e duas confirmacoes simultaneas; falha no segundo item sem grupo parcial; trinta cobrancas de um centavo; caixa inalterado na criacao e recebimento posterior vinculado ao grupo. A interface confere os trinta checkboxes, selecao opcional de ativos, limpeza, modos de calculo, confirmacao e resultado em 1280 e 390 pixels.
 
 Previews sinteticos em `_deploy/football-finance-*.html` e `_deploy/football-finance-*.png`. Nenhuma sincronizacao ou publicacao de producao executada nesta etapa.
+
+## Navegacao unificada — 23/10/2026
+
+Financeiro 0.2.0 e addon Futebol 0.5.0: um unico acesso administrativo Financeiro, secoes internas fornecidas pelo addon, contexto do time e categorias esportivas para novos projetos. Consulte `modules/financeiro_futebol/README.md` para as responsabilidades, preservacao de dados, validacao local e limites da atualizacao. A instalacao pessoal antiga meu-financeiro-01 foi apenas auditada e permanece preservada.

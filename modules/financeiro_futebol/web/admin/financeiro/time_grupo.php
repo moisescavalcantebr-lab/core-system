@@ -26,6 +26,7 @@ $recent=$pdo->query('SELECT id,title,total_amount,allocation_mode,created_at FRO
 $title='Cobrancas em grupo';ob_start();
 ?>
 <div class="c-page">
+<?php financeRenderNavigation($pdo, 'time_grupo.php'); ?>
  <div class="c-page-header"><h1 class="c-page-title">Cobrancas em grupo e rateios</h1><div class="c-page-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php">Cobrancas do elenco</a><?php if($batch||$plan): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_grupo.php">Nova selecao</a><?php endif; ?></div></div>
  <div class="c-page-content">
  <?php if($plan): ?>

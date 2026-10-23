@@ -1,5 +1,6 @@
 <?php $teamForm=financeTeamEnabled() && (empty($entry['id']) || financeTeamTracked($pdo,(int)$entry['id'])); ?>
 <div class="c-page">
+<?php financeRenderNavigation($pdo, empty($entry['id']) ? 'create.php' : 'edit.php'); ?>
 
     <div class="c-page-header">
         <div>

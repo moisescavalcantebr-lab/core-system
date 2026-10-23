@@ -5,7 +5,17 @@ const root=path.resolve(__dirname,'../..');
  const browser=await chromium.launch({channel:'msedge',headless:true});
  try{
   for(const width of [1280,390]){
-   const page=await browser.newPage({viewport:{width,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const page=await browser.newPage({viewport:{width,height:850}}),errors=[];await page.setViewportSize({width,height:850});page.on('pageerror',e=>errors.push(e.message));
+
+   await page.setContent(fs.readFileSync(path.join(root,'_deploy/football-finance-overview-preview.html'),'utf8'));
+   assert.equal(await page.locator('h1').innerText(),'Financeiro');
+   assert.equal(await page.locator('.finance-section-nav').count(),1);
+   assert.equal(await page.locator('.finance-section-nav [aria-current="page"]').innerText(),'Visao geral');
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+   await page.screenshot({path:path.join(root,`_deploy/football-finance-unified-${width}.png`),fullPage:true});
+   await page.setContent(fs.readFileSync(path.join(root,'_deploy/finance-general-overview-preview.html'),'utf8'));
+   assert.equal(await page.locator('.finance-section-nav a').count(),4);
+   assert(!(await page.locator('.finance-section-nav').innerText()).includes('jogador'));
    await page.setContent(fs.readFileSync(path.join(root,'_deploy/football-finance-form-preview.html'),'utf8'));
    assert.equal(await page.locator('#financeType').inputValue(),'');assert.equal(await page.locator('#teamPartyKind').inputValue(),'');
    assert.equal(await page.locator('#teamPartyKind option').count(),3);

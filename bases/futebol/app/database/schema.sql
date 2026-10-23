@@ -220,17 +220,18 @@ CREATE TABLE IF NOT EXISTS finance_entry_tags (
 
 INSERT INTO finance_categories (parent_id, name, type, template_key, is_system, sort_order, status)
 VALUES
- (NULL, 'Moradia', 'expense', 'financeiro_pessoal', 1, 10, 'active'),
- (NULL, 'Alimentação', 'expense', 'financeiro_pessoal', 1, 110, 'active'),
- (NULL, 'Transporte', 'expense', 'financeiro_pessoal', 1, 210, 'active'),
- (NULL, 'Saúde', 'expense', 'financeiro_pessoal', 1, 310, 'active'),
- (NULL, 'Educação', 'expense', 'financeiro_pessoal', 1, 410, 'active'),
- (NULL, 'Lazer', 'expense', 'financeiro_pessoal', 1, 510, 'active'),
- (NULL, 'Compras', 'expense', 'financeiro_pessoal', 1, 610, 'active'),
- (NULL, 'Família', 'expense', 'financeiro_pessoal', 1, 710, 'active'),
- (NULL, 'Investimentos', 'income', 'financeiro_pessoal', 1, 810, 'active'),
- (NULL, 'Dívidas', 'expense', 'financeiro_pessoal', 1, 910, 'active'),
- (NULL, 'Trabalho', 'both', 'financeiro_pessoal', 1, 1010, 'active')
+ (NULL, 'Mensalidades', 'income', 'financeiro_time', 1, 10, 'active'),
+ (NULL, 'Uniformes', 'expense', 'financeiro_time', 1, 110, 'active'),
+ (NULL, 'Campo e Quadra', 'expense', 'financeiro_time', 1, 210, 'active'),
+ (NULL, 'Arbitragem', 'expense', 'financeiro_time', 1, 310, 'active'),
+ (NULL, 'Material esportivo', 'expense', 'financeiro_time', 1, 410, 'active'),
+ (NULL, 'Inscrições', 'expense', 'financeiro_time', 1, 510, 'active'),
+ (NULL, 'Patrocínios', 'income', 'financeiro_time', 1, 610, 'active'),
+ (NULL, 'Transporte', 'expense', 'financeiro_time', 1, 710, 'active'),
+ (NULL, 'Eventos', 'both', 'financeiro_time', 1, 810, 'active'),
+ (NULL, 'Premiações', 'expense', 'financeiro_time', 1, 910, 'active'),
+ (NULL, 'Multas e Taxas', 'income', 'financeiro_time', 1, 1010, 'active'),
+ (NULL, 'Outros', 'both', 'financeiro_time', 1, 1110, 'active')
 ON DUPLICATE KEY UPDATE name = name;
 
 INSERT INTO finance_settings (setting_key, setting_value)

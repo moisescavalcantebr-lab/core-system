@@ -10,7 +10,7 @@ requireProjectRole(['ADMIN', 'FINANCE']);
 financeEnsureEntryMetaSchema($pdo);
 financeEnsureCategoryAddonSchema($pdo);
 
-$title = financeTeamEnabled()?'Financeiro do Time':'Financeiro';
+$title = 'Financeiro';
 $usesParticipants = financeUsesParticipants($pdo);
 $simpleAdminMode = financeSimpleAdminMode($pdo);
 $showParticipantFinance = $usesParticipants && !$simpleAdminMode;
@@ -251,34 +251,19 @@ ob_start();
 </style>
 
 <div class="c-page">
+<?php financeRenderNavigation($pdo, 'index.php'); ?>
 
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars($title) ?></h1>
-            <p class="c-page-subtitle"><?= $showParticipantFinance ? 'Entradas, saidas, pendencias e saldo por ' . htmlspecialchars(strtolower($financeUserLabel)) : 'Caixa simples do time: entradas, saidas e pendencias' ?></p>
+            <p class="c-page-subtitle"><?= financeTeamEnabled() ? 'Gestao financeira do time: caixa, elenco, recebimentos e pagamentos' : ($showParticipantFinance ? 'Entradas, saidas, pendencias e saldo por ' . htmlspecialchars(strtolower($financeUserLabel)) : 'Entradas, saidas, saldo e pendencias do projeto') ?></p>
         </div>
 
         <div class="c-page-actions">
-            <?php if(financeTeamEnabled()): ?><a href="<?= PROJECT_URL ?>/admin/financeiro/time_elenco.php" class="c-btn-secondary">Elenco e historico</a><?php endif; ?>
-            <?php if ($showParticipantFinance): ?>
-                <a href="<?= PROJECT_URL ?>/admin/financeiro/settings.php" class="c-btn-secondary">
-                    Configurações
-                </a>
+            <?php if ($showParticipantFinance && !financeTeamEnabled()): ?>
+                <a href="<?= PROJECT_URL ?>/admin/financeiro/meu_saldo.php" class="c-btn-secondary c-btn-balance">Adicionar Saldo</a>
             <?php endif; ?>
-            <?php if ($showParticipantFinance): ?>
-                <a href="<?= PROJECT_URL ?>/admin/financeiro/wallet_requests.php" class="c-btn-secondary">
-                    Solicitações de saldo
-                </a>
-                <a href="<?= PROJECT_URL ?>/admin/financeiro/<?= financeTeamEnabled()?'time_creditos.php':'meu_saldo.php' ?>" class="c-btn-secondary c-btn-balance">
-                    <?= financeTeamEnabled()?'Creditos dos jogadores':'Adicionar Saldo' ?>
-                </a>
-            <?php endif; ?>
-            <a href="<?= PROJECT_URL ?>/admin/financeiro/lancamentos.php" class="c-btn-secondary">
-                Lancamentos
-            </a>
-            <a href="<?= PROJECT_URL ?>/admin/financeiro/create.php" class="c-btn-secondary">
-                Novo Lancamento
-            </a>
+            <a href="<?= PROJECT_URL ?>/admin/financeiro/create.php" class="c-btn-secondary">Novo Lancamento</a>
         </div>
     </div>
 
@@ -294,7 +279,7 @@ ob_start();
 
                     <div class="finance-summary-items">
                         <div class="finance-summary-item">
-                            <span>Entradas pagas</span>
+                            <span>Entradas recebidas</span>
                             <strong class="finance-good"><?= financeMoney($summary['income']) ?></strong>
                         </div>
                         <div class="finance-summary-item">
@@ -306,9 +291,12 @@ ob_start();
             </div>
 
             <div class="finance-summary-card c-card--warning">
-                <h3><?= $showParticipantFinance ? 'Pendencias e saldos de ' . htmlspecialchars(strtolower($financeUserLabelPlural)) : 'Resumo pendente' ?></h3>
+                <h3><?= financeTeamEnabled() ? 'Pendencias do time' : ($showParticipantFinance ? 'Pendencias e saldos de ' . htmlspecialchars(strtolower($financeUserLabelPlural)) : 'Resumo pendente') ?></h3>
                 <div class="finance-summary-alerts" style="margin-top:12px;">
-                    <?php if (!$showParticipantFinance): ?>
+                    <?php if (financeTeamEnabled()): ?>
+                        <a class="finance-summary-alert" style="text-decoration:none;color:inherit" href="<?= PROJECT_URL ?>/admin/financeiro/time_creditos.php"><span>Creditos dos jogadores ja incluidos no caixa</span><strong><?= financeMoney($allocatedBalance) ?></strong></a>
+                    <?php endif; ?>
+                    <?php if (!$showParticipantFinance || financeTeamEnabled()): ?>
                         <div class="finance-summary-alert">
                             <span>A receber</span>
                             <strong class="finance-good"><?= financeMoney($summary['pending_income']) ?></strong>
@@ -325,7 +313,7 @@ ob_start();
                         <strong class="finance-warn"><?= financeMoney($pendingBalance) ?></strong>
                     </div>
 
-                    <?php if ($showParticipantFinance): ?>
+                    <?php if ($showParticipantFinance && !financeTeamEnabled()): ?>
                         <div class="finance-summary-alert">
                             <span>Saldo para pagamentos</span>
                             <strong><?= financeMoney($allocatedBalance) ?></strong>

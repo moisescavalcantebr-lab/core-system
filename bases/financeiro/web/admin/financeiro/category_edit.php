@@ -42,6 +42,7 @@ ob_start();
 ?>
 
 <div class="c-page">
+<?php financeRenderNavigation($pdo, 'category_edit.php'); ?>
 
     <div class="c-page-header">
         <div>

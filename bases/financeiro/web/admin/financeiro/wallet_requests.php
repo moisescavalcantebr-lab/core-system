@@ -28,6 +28,7 @@ ob_start();
 ?>
 
 <div class="c-page">
+<?php financeRenderNavigation($pdo, 'wallet_requests.php'); ?>
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Solicitações de saldo</h1>

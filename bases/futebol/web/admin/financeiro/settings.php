@@ -20,6 +20,7 @@ ob_start();
 ?>
 
 <div class="c-page">
+<?php financeRenderNavigation($pdo, 'settings.php'); ?>
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Configurações Financeiras</h1>

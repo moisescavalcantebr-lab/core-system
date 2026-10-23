@@ -51,6 +51,7 @@ ob_start();
 ?>
 
 <div class="c-page">
+<?php financeRenderNavigation($pdo, 'meu_saldo.php'); ?>
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Saldo para pagamentos</h1>

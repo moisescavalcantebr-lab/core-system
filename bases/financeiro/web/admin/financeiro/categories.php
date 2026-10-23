@@ -102,6 +102,7 @@ ob_start();
 ?>
 
 <div class="c-page">
+<?php financeRenderNavigation($pdo, 'categories.php'); ?>
 
     <div class="c-page-header">
         <div>

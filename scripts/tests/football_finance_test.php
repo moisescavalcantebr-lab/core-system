@@ -158,6 +158,17 @@ try{
     ffCheck($chargeSnapshot($concurrentCharge)['received']==='70.00','Recebimentos concorrentes ultrapassaram saldo');
     $mapping=$pdo->prepare('SELECT COUNT(*) FROM finance_team_charge_payments WHERE charge_id=?');$mapping->execute([$concurrentCharge]);ffCheck((int)$mapping->fetchColumn()===1,'Concorrencia deixou registro duplicado');
     $financeIndex=ffRoute('index.php');
+    ffCheck(str_contains($financeIndex,'>Financeiro</h1>')&&substr_count($financeIndex,'aria-label="Secoes do Financeiro"')===1,'Visao geral nao unificada');
+    ffCheck(str_contains($financeIndex,'Contas e transferencias')&&str_contains($financeIndex,'Cobrancas do elenco'),'Secoes do addon ausentes');
+    ffCheck(!str_contains(ffRoute('settings.php'),'Projeto financeiro pessoal'),'Configuracao do time tratada como pessoal');
+    file_put_contents($root.'/_deploy/football-finance-overview-preview.html',$financeIndex);
+    foreach(['financeiro','jogadores'] as $parent){mkdir($fixture.'/modules/'.$parent,0700,true);copy($root.'/modules/'.$parent.'/module.json',$fixture.'/modules/'.$parent.'/module.json');}
+    file_put_contents($fixture.'/web/admin/financeiro/sidebar_probe.php','<?php require __DIR__."/../../../app/bootstrap/project_bootstrap.php"; ob_start();require '.var_export($root.'/bases/futebol/app/views/partials/sidebar_admin.php',true).';ob_end_clean();echo json_encode(projectModuleMenus());');
+    $menus=json_decode(ffRoute('sidebar_probe.php'),true,32,JSON_THROW_ON_ERROR);
+    ffCheck(count(array_filter($menus,fn($m)=>$m['key']==='financeiro'))===1&&!array_filter($menus,fn($m)=>$m['slug']==='financeiro_futebol'),'Menu financeiro duplicado');
+    file_put_contents($fixture.'/web/admin/financeiro/context_probe.php','<?php require __DIR__."/../../../app/bootstrap/project_bootstrap.php";require __DIR__."/helpers.php";echo json_encode([financeMode($pdo),financeUserLabel(),financeRecommendedCategoryTemplate($pdo)]);');
+    ffCheck(json_decode(ffRoute('context_probe.php'),true)===['team','Jogador','financeiro_time'],'Contexto esportivo incorreto');
+
     ffCheck((bool)preg_match('~<p>Saldo atual</p>\s*<strong>R\$ 57,03</strong>~',$financeIndex),'Resumo do caixa contou cobrancas como dinheiro recebido');
     ffCheck((bool)preg_match('~<span>Pendencias liquidas</span>\s*<strong[^>]*>R\$ 240,00</strong>~',$financeIndex),'Resumo nao inclui o saldo restante das cobrancas');
     file_put_contents($fixture.'/web/admin/financeiro/dashboard_probe.php','<?php require __DIR__."/../../../app/bootstrap/project_bootstrap.php"; $panel=require '.var_export($root.'/modules/financeiro/dashboard.php',true).'; echo $panel["html"];');
@@ -242,6 +253,13 @@ try{
     $beforeDisabled=$count();
     rename($fixture.'/modules/financeiro_futebol/module.json',$fixture.'/modules/financeiro_futebol/module.disabled');
     ffCheck(!str_contains(ffRoute('create.php'),'team_party_kind'),'Outro projeto recebeu regras esportivas');
+    $withoutAddon=json_decode(ffRoute('context_probe.php'),true);ffCheck($withoutAddon[0]!=='team'&&$withoutAddon[2]!=='financeiro_time','Addon desativado continua impondo contexto esportivo');
+    $pdo->exec("UPDATE finance_settings SET setting_value='personal' WHERE setting_key='finance_mode'");
+    $generalIndex=ffRoute('index.php');
+    ffCheck(!str_contains($generalIndex,'Cobrancas do elenco')&&!str_contains($generalIndex,'Caixa simples do time'),'Modulo geral recebeu interface esportiva');
+    $generalContext=json_decode(ffRoute('context_probe.php'),true);ffCheck($generalContext[0]==='personal'&&$generalContext[2]==='financeiro_pessoal','Modo geral alterado sem addon');
+    file_put_contents($root.'/_deploy/finance-general-overview-preview.html',$generalIndex);
+
     ffRoute('store.php',['_csrf'=>'test','type'=>'income','title'=>'Entrada pessoal','amount'=>'5','status'=>'pending']);
     ffCheck($count()===$beforeDisabled+1,'Financeiro sem addon mudou comportamento');
     echo "PASS: regras e legado; recebimentos parciais, caixa e concorrencia; grupos/rateios com previa assinada, trinta jogadores, centavos exatos, confirmacao idempotente e rollback do grupo inteiro.\n";
