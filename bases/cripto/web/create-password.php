@@ -10,19 +10,20 @@ require __DIR__ . '/../app/bootstrap/project_bootstrap.php';
    VALIDAR TOKEN
 ========================= */
 
-$token = (string)($_GET['token'] ?? '');
+$token = is_string($_GET['token'] ?? null) ? $_GET['token'] : '';
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
 if ($token !== '') {
-    require_once APP_PATH . '/helpers/crypto_local_tokens.php';
-    try { $localBridge = cryptoLocalTokenBridge($project); }
+    require_once APP_PATH . '/helpers/project_local_tokens.php';
+    try { $localBridge = projectLocalTokenBridge($project); }
     catch (Throwable $e) { http_response_code(503); exit('Nao foi possivel validar o acesso no Core local. Tente novamente.'); }
     if ($localBridge !== null) {
-        cryptoLocalTokenPage($localBridge, $project, $token);
+        projectLocalTokenPage($localBridge, $project, $token);
         exit;
     }
 }
+
 if ($token === '') {
     require_once APP_PATH . '/helpers/crypto_local_setup.php';
     $localOwner = cryptoLocalSetupContext($pdo, $project);

@@ -15,11 +15,11 @@ ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
 if ($token !== '') {
-    require_once APP_PATH . '/helpers/football_local_tokens.php';
-    try { $localBridge = footballLocalTokenBridge($project); }
+    require_once APP_PATH . '/helpers/project_local_tokens.php';
+    try { $localBridge = projectLocalTokenBridge($project); }
     catch (Throwable $e) { http_response_code(503); exit('Nao foi possivel validar o acesso no Core local. Tente novamente.'); }
     if ($localBridge !== null) {
-        footballLocalTokenPage($localBridge, $project, $token);
+        projectLocalTokenPage($localBridge, $project, $token);
         exit;
     }
 }
