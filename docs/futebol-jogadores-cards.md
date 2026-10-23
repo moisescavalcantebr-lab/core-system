@@ -21,3 +21,15 @@ Depois do deploy, sincronizar o modulo Jogadores no projeto. O layout utiliza as
 - `docker exec app_php php /var/www/html/scripts/tests/football_modules_test.php`
 
 Os testes usam banco temporario, verificam cadastros e formacoes preservados, funcionamento sem Meu Time, identificacao de nomes personalizados, escape, controle de acesso e CSRF. A verificacao visual cobre temas claro, escuro e sunset, largura de 320 a 1440px, carregamento de foto, menu, confirmacao e cancelamento de desativacao.
+
+## Card compacto e analise do perfil — 23/10/2026
+
+Time e posicao passam a ocupar uma unica faixa horizontal abaixo do nome, retirando a linha exclusiva de formacao. A altura minima do card passa de 340 para 300 pixels; avatar, nome, estado, camisa, ranking e acoes permanecem. Nomes longos sao truncados somente na apresentacao da faixa, com descricao completa no title; a sigla da posicao permanece nessa descricao. Catalogo, base Futebol e Sabia FC local foram sincronizados, sem modificar banco ou escalacao.
+
+Os testes visuais agora usam a largura real solicitada no Playwright. Conferidos 1440, 1024, 640, 360 e 320 pixels, temas dark, light e sunset, mesma linha de time/posicao, duas colunas no celular, foto, menu, confirmacao, teclado e ausencia de overflow. Teste PHP mantem a verificacao de autorizacao, CSRF e preservacao de jogadores e formacoes.
+
+### Proposta para o perfil (ainda sem implementacao)
+
+A rota show.php deve ser a ficha unica, com foto, apelido, camisa, time e posicao no cabecalho. As secoes Dados pessoais, Elenco e Acesso podem oferecer Editar, Salvar e Cancelar dentro da propria ficha, sem abrir o formulario completo atual. Dados pessoais incluem nome, apelido, nascimento, contato e observacoes; Elenco inclui posicao, camisa, pe dominante e estado; Acesso permanece separado e respeita o plano.
+
+Cada salvamento deve aceitar apenas os campos da secao, conferir ADMIN/CSRF, validar as regras existentes e atualizar jogador/participante atomicamente. O fluxo atual update.php espera o formulario completo e interpreta campos de acesso ausentes como desativacao; nao deve ser reutilizado diretamente para edicoes parciais. Alterar apelido ou posicao nao pode modificar credenciais, vinculos de usuario, permissoes, financeiro ou escalação. Novo cadastro pode continuar usando create.php; links de edicao podem apontar para a ficha quando esse fluxo estiver implementado.

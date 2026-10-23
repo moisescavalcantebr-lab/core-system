@@ -8,6 +8,7 @@ const root = path.resolve(__dirname,'../..');
     for (const theme of ['dark','sunset','light']) {
       for (const width of [1440,1024,640,360,320]) {
         const page=await browser.newPage({viewport:{width,height:900},isMobile:width<641,hasTouch:width<641});
+        await page.setViewportSize({width,height:900});
         const errors=[];page.on('pageerror',e=>errors.push(e.message));
         await page.route('http://cards-test.local/**',route=>{
           if (route.request().url().endsWith('card-photo.svg')) return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#375b49"/><text x="40" y="48" text-anchor="middle" fill="white" font-size="24">JD</text></svg>'});
@@ -22,6 +23,12 @@ const root = path.resolve(__dirname,'../..');
         if(!await photo.evaluate(el=>el.complete&&el.naturalWidth>0))throw Error('Foto nao carregou');
         if(await cards.locator('[data-ranking-state=pending]').count()!==14)throw Error('Ranking ausente');
         for (const card of await cards.all()) {
+          const meta=card.locator('.c-player-card-meta');
+          if(await meta.count()!==1)throw Error('Time e posicao separados');
+          const team=await meta.locator('.c-player-formation').boundingBox(),position=await meta.locator('.c-player-card-position').boundingBox();
+          if(Math.abs((team.y+team.height/2)-(position.y+position.height/2))>1)throw Error('Time e posicao em linhas diferentes');
+          if(!await meta.getAttribute('title'))throw Error('Descricao completa ausente');
+
           const bounds=await card.boundingBox();
           for(const child of await card.locator('h2,.c-player-card-avatar,.c-player-participation,.c-player-formation').all()){
             const b=await child.boundingBox();

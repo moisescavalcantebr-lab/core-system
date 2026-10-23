@@ -126,9 +126,12 @@ ob_start();
                             <a href="<?= htmlspecialchars($profileUrl) ?>" class="c-player-card-identity" aria-label="Ver perfil de <?= htmlspecialchars($displayName) ?>">
                                 <?= playerIndexAvatar($player['avatar'] ?? null, $displayName) ?>
                                 <h2 title="<?= htmlspecialchars((string)$player['name']) ?>"><?= htmlspecialchars($displayName) ?></h2>
-                                <span class="c-player-card-position"><?= htmlspecialchars(playerCardPosition($player)) ?><?php if ($positionCode !== '-'): ?><span class="c-player-position-code"> · <?= htmlspecialchars($positionCode) ?></span><?php endif; ?></span>
                             </a>
-                            <div class="c-player-formation" title="<?= htmlspecialchars($formation) ?>"><?= htmlspecialchars($formation) ?></div>
+                            <div class="c-player-card-meta" title="<?= htmlspecialchars($formation . ' · ' . playerCardPosition($player) . ($positionCode !== '-' ? ' · ' . $positionCode : '')) ?>">
+                                <span class="c-player-formation"><?= htmlspecialchars($formation) ?></span>
+                                <span class="c-player-meta-separator" aria-hidden="true">·</span>
+                                <span class="c-player-card-position"><?= htmlspecialchars(playerCardPosition($player)) ?></span>
+                            </div>
                             <div class="c-player-participation" data-ranking-state="pending" title="Ranking de participação ainda não calculado">
                                 <span>Ranking de participação</span>
                                 <strong aria-label="Ainda não calculado">—</strong>
@@ -163,7 +166,7 @@ ob_start();
 .c-player-header-actions form { margin: 0; }
 .c-player-list-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
 .c-player-list-section { padding: 0; min-width: 0; }
-.c-player-row-card { position: relative; display: grid; grid-template-rows: auto 1fr minmax(36px, auto) auto auto; min-width: 0; min-height: 340px; padding: 16px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-card); color: var(--text-primary); letter-spacing: 0; }
+.c-player-row-card { position: relative; display: grid; grid-template-rows: auto 1fr auto auto auto; min-width: 0; min-height: 300px; padding: 16px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-card); color: var(--text-primary); letter-spacing: 0; }
 .c-player-row-card.is-menu-open { z-index: 5; }
 .c-player-card-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; min-height: 36px; }
 .c-player-active { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 12px; }
@@ -171,13 +174,14 @@ ob_start();
 .c-player-shirt { display: grid; justify-items: end; line-height: 1.15; }
 .c-player-shirt small { font-size: 11px; color: var(--text-secondary); }
 .c-player-shirt strong { font-size: 21px; font-weight: 600; }
-.c-player-card-identity { display: grid; grid-template-rows: 80px minmax(44px, auto) minmax(36px, auto); align-content: start; justify-items: center; gap: 8px; min-width: 0; padding-top: 12px; color: inherit; text-decoration: none; text-align: center; }
+.c-player-card-identity { display: grid; grid-template-rows: 80px minmax(44px, auto); align-content: start; justify-items: center; gap: 8px; min-width: 0; padding-top: 12px; color: inherit; text-decoration: none; text-align: center; }
 .c-player-card-identity:hover { color: inherit; }
 .c-player-card-avatar { display: grid; place-items: center; width: 80px; height: 80px; border-radius: 50%; background: color-mix(in srgb, var(--color-success) 14%, var(--bg-card)); color: var(--text-primary); object-fit: cover; font-size: 25px; font-weight: 500; }
 .c-player-card-identity h2 { align-self: center; width: 100%; margin: 0; font-size: 18px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
-.c-player-card-position { font-size: 12px; line-height: 1.5; color: var(--text-secondary); overflow-wrap: anywhere; }
-.c-player-position-code { white-space: nowrap; }
-.c-player-formation { display: grid; align-items: center; padding: 6px 0; text-align: center; font-size: 13px; overflow-wrap: anywhere; }
+.c-player-card-meta { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 24px; padding: 4px 0; font-size: 11px; line-height: 1.4; }
+.c-player-card-position { min-width: 0; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-player-meta-separator { flex: none; color: var(--text-secondary); }
+.c-player-formation { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c-player-participation { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; margin-top: 8px; padding: 8px 0; border-top: 1px solid var(--border-color); font-size: 11px; color: var(--text-secondary); }
 .c-player-participation > span { max-width: 124px; overflow-wrap: anywhere; }
 .c-player-participation > strong { font-size: 20px; font-weight: 500; color: var(--text-primary); }
@@ -199,7 +203,7 @@ ob_start();
 @media (max-width: 640px) { .c-player-list-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 @media (max-width: 420px) {
     .c-player-row-card { padding: 12px; }
-    .c-player-card-identity { grid-template-rows: 68px minmax(44px, auto) minmax(36px, auto); }
+    .c-player-card-identity { grid-template-rows: 68px minmax(44px, auto); }
     .c-player-card-avatar { width: 68px; height: 68px; font-size: 22px; }
     .c-player-card-identity h2 { font-size: 16px; }
     .c-player-card-actions { gap: 6px; }
