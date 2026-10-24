@@ -130,3 +130,21 @@ INSERT IGNORE INTO finance_categories(name,type,template_key,is_system)
 INSERT IGNORE INTO finance_categories(name,type,template_key,is_system)
  SELECT 'Créditos dos jogadores','income','team_credit_deposit',1
  WHERE NOT EXISTS(SELECT 1 FROM finance_categories WHERE template_key='team_credit_deposit');
+
+CREATE TABLE IF NOT EXISTS finance_team_credit_transfers (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ from_player_id INT NOT NULL,to_player_id INT NOT NULL,
+ from_player_name VARCHAR(150) NOT NULL,to_player_name VARCHAR(150) NOT NULL,
+ amount DECIMAL(12,2) NOT NULL,movement_date DATE NOT NULL,reason VARCHAR(500) NOT NULL,
+ status ENUM('active','canceled') NOT NULL DEFAULT 'active',actor_user_id INT NOT NULL,
+ request_key CHAR(64) NOT NULL UNIQUE,fingerprint CHAR(64) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(from_player_id,status),INDEX(to_player_id,status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS finance_team_credit_transfer_history (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,transfer_id BIGINT UNSIGNED NOT NULL,
+ action VARCHAR(24) NOT NULL,actor_user_id INT NOT NULL,reason VARCHAR(500) NOT NULL,
+ before_json MEDIUMTEXT NOT NULL,after_json MEDIUMTEXT NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,INDEX(transfer_id),
+ FOREIGN KEY(transfer_id) REFERENCES finance_team_credit_transfers(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

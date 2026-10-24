@@ -5,6 +5,7 @@ require __DIR__.'/helpers.php';
 requireProjectRole(['ADMIN','FINANCE']);
 if(!financeTeamEnabled()){http_response_code(404);exit;}
 financeEnsureEntryMetaSchema($pdo);
+if((int)($_GET['transfer_id']??0)>0){require __DIR__.'/time_credit_transfer_history.php';exit;}
 if((int)($_GET['credit_id']??0)>0){require __DIR__.'/time_credit_history.php';exit;}
 $playerId=max(0,(int)($_GET['player_id']??0));$entryId=max(0,(int)($_GET['entry_id']??0));
 $players=financeTeamPlayers($pdo);$where='EXISTS(SELECT 1 FROM finance_team_history h WHERE h.entry_id=e.id)';$params=[];
@@ -17,7 +18,7 @@ if(!$entryId)$summary['pending']=(float)$summary['pending']+(float)financeTeamOu
 ?>
 <div class="c-page">
 <?php financeRenderNavigation($pdo, 'time_elenco.php'); ?>
- <div class="c-page-header"><h1 class="c-page-title">Historico por jogador</h1><div class="c-page-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_caixas.php">Caixas e transferencias</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_creditos.php">Creditos dos jogadores</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php">Cobrancas do elenco</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/create.php">Novo lancamento</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/lancamentos.php">Todos os lancamentos</a></div></div>
+ <div class="c-page-header"><h1 class="c-page-title">Historico por jogador</h1><div class="c-page-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_caixas.php">Transferencias entre jogadores</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_creditos.php">Creditos dos jogadores</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php">Cobrancas do elenco</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/create.php">Novo lancamento</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/lancamentos.php">Todos os lancamentos</a></div></div>
  <div class="c-page-content">
   <form method="get" class="c-card"><label for="teamPlayerFilter">Historico por jogador</label><select id="teamPlayerFilter" name="player_id" class="c-input"><option value="">Todas as identificacoes</option><?php foreach($players as$player): ?><option value="<?= (int)$player['id'] ?>" <?= $playerId===(int)$player['id']?'selected':'' ?>><?= htmlspecialchars($player['name']) ?><?= $player['status']!=='active'?' (inativo)':'' ?></option><?php endforeach; ?></select><button class="c-btn-secondary">Filtrar</button></form>
   <?php if($playerId): ?><p class="c-muted">Movimentacoes em que o jogador e pagador ou beneficiario. As cobrancas em aberto pertencem ao jogador selecionado.</p><?php endif; ?>

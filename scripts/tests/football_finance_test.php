@@ -184,7 +184,7 @@ try{
     $mapping=$pdo->prepare('SELECT COUNT(*) FROM finance_team_charge_payments WHERE charge_id=?');$mapping->execute([$concurrentCharge]);ffCheck((int)$mapping->fetchColumn()===1,'Concorrencia deixou registro duplicado');
     $financeIndex=ffRoute('index.php');
     ffCheck(str_contains($financeIndex,'>Financeiro</h1>')&&substr_count($financeIndex,'aria-label="Secoes do Financeiro"')===1,'Visao geral nao unificada');
-    ffCheck(str_contains($financeIndex,'Contas e transferencias')&&str_contains($financeIndex,'Cobrancas do elenco'),'Secoes do addon ausentes');
+    ffCheck(str_contains($financeIndex,'Transferencias entre jogadores')&&str_contains($financeIndex,'Cobrancas do elenco'),'Secoes do addon ausentes');
     ffCheck(!str_contains(ffRoute('settings.php'),'Projeto financeiro pessoal'),'Configuracao do time tratada como pessoal');
     file_put_contents($root.'/_deploy/football-finance-overview-preview.html',$financeIndex);
     foreach(['financeiro','jogadores'] as $parent){mkdir($fixture.'/modules/'.$parent,0700,true);copy($root.'/modules/'.$parent.'/module.json',$fixture.'/modules/'.$parent.'/module.json');}
@@ -364,6 +364,42 @@ try{
     ffRoute('store.php',[...$paymentRefund,'amount'=>'1.00','request_key'=>hash('sha256','renamed refund category')]);ffCheck(financeTeamPaymentRefunded($pdo,$originalRefundId)===2800,'Renomear categoria quebrou o vinculo de devolucao');
     $pdo->prepare('UPDATE finance_categories SET name=? WHERE id=?')->execute(['Devolução de pagamento',$paymentRefundCategory]);
     $creditPage=ffRoute('time_creditos.php');ffCheck(!str_contains($creditPage,'id="creditForm"')&&!str_contains($creditPage,'cancel_use'),'Pagina de creditos ainda contem formulario ou cancelamento');
+    // Player transfers redistribute credit atomically; they never move cash.
+    ffUploadRoute([...$ownerCredit,'credit_player_id'=>6,'amount'=>'50.00','request_key'=>hash('sha256','player transfer seed')],$png);$transferDeposit=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();
+    $playerTransfer=['_csrf'=>'test','section'=>'credit_transfer','action'=>'transfer','from_player_id'=>6,'to_player_id'=>7,'amount'=>'20.00','movement_date'=>'2026-10-24','reason'=>'Credito cedido ao colega','request_key'=>hash('sha256','player credit transfer')];
+    $playerTransferCash=financeTeamCashSummary($pdo);$transferEntryCount=$count();$creditTransferCount=fn()=>(int)$pdo->query('SELECT COUNT(*) FROM finance_team_credit_transfers')->fetchColumn();
+    foreach([['from_player_id'=>0],['to_player_id'=>6],['to_player_id'=>99999],['amount'=>'51'],['amount'=>'0'],['amount'=>'-1'],['movement_date'=>'2026-02-30'],['reason'=>''],['request_key'=>'']] as $invalid){ffRoute('time_manage_action.php',[...$playerTransfer,...$invalid]);ffCheck($creditTransferCount()===0&&financeTeamCashSummary($pdo)===$playerTransferCash&&financeTeamCreditBalance($pdo,6)===5000,'Transferencia invalida alterou saldos');}
+    ffCheck(str_contains(ffRoute('time_manage_action.php',[...$playerTransfer,'_csrf'=>'wrong']),'CSRF'),'Transferencia sem CSRF');
+    ffCheck(str_contains(ffRoute('time_manage_action.php',$playerTransfer,[],992),'Acesso negado'),'Cliente transferiu credito de outro jogador');
+    $transferResponse=ffRoute('time_manage_action.php',$playerTransfer);$playerTransferId=(int)$pdo->query('SELECT MAX(id) FROM finance_team_credit_transfers')->fetchColumn();
+    ffCheck(financeTeamCreditBalance($pdo,6)===3000&&financeTeamCreditBalance($pdo,7)===2000&&$count()===$transferEntryCount&&financeTeamCashSummary($pdo)===$playerTransferCash,'Transferencia nao redistribuiu credito ou movimentou caixa: '.$transferResponse.' '.json_encode([financeTeamCreditBalance($pdo,6),financeTeamCreditBalance($pdo,7),$count(),$transferEntryCount,financeTeamCashSummary($pdo),$playerTransferCash]));
+    $transferEvent=$pdo->query('SELECT * FROM finance_team_credit_transfer_history ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+    ffCheck((int)$transferEvent['actor_user_id']===991&&$transferEvent['reason']===$playerTransfer['reason']&&json_decode($transferEvent['before_json'],true)['from_balance']==='50.00'&&json_decode($transferEvent['after_json'],true)['to_balance']==='20.00','Transferencia sem responsavel ou antes/depois');
+    ffRoute('time_manage_action.php',$playerTransfer);ffCheck($creditTransferCount()===1&&financeTeamCreditBalance($pdo,6)===3000,'Reenvio duplicou transferencia');
+    ffCheck(str_contains(ffRoute('time_manage_action.php',[...$playerTransfer,'amount'=>'21.00']),'utilizado'),'Chave de transferencia reutilizada com outro valor');
+    $pdo->exec("CREATE TRIGGER fail_transfer_history BEFORE INSERT ON finance_team_credit_transfer_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic transfer failure'");
+    ffRoute('time_manage_action.php',[...$playerTransfer,'amount'=>'1.00','request_key'=>hash('sha256','failed transfer')]);
+    ffRoute('time_manage_action.php',['_csrf'=>'test','section'=>'credit_transfer','action'=>'cancel','id'=>$playerTransferId,'reason'=>'Cancelamento de teste']);$pdo->exec('DROP TRIGGER fail_transfer_history');
+    ffCheck($creditTransferCount()===1&&financeTeamCreditBalance($pdo,6)===3000&&financeTeamCreditBalance($pdo,7)===2000,'Falha de auditoria deixou criacao ou cancelamento parcial');
+    file_put_contents($root.'/_deploy/football-finance-player-transfers-preview.html',ffRoute('time_caixas.php'));
+    file_put_contents($root.'/_deploy/football-finance-player-transfer-history-preview.html',ffRoute('time_elenco.php',[],['transfer_id'=>$playerTransferId]));
+    $transferCheckout=[...$checkout,'paid_at'=>'2026-10-24','team_player_id'=>7,'amount'=>'15.00','request_key'=>hash('sha256','spend transferred credit')];ffRoute('store.php',$transferCheckout);$transferUseId=(int)$pdo->query("SELECT MAX(id) FROM finance_team_credit_movements WHERE kind='use'")->fetchColumn();
+    ffCheck(financeTeamCreditBalance($pdo,7)===500,'Destino nao conseguiu utilizar credito transferido');
+    ffCheck(str_contains(ffRoute('time_manage_action.php',['_csrf'=>'test','section'=>'credit_transfer','action'=>'cancel','id'=>$playerTransferId,'reason'=>'Tentar desfazer credito utilizado']),'utilizou'),'Cancelou transferencia cujo saldo foi utilizado');
+    $requests=[];foreach([8,9] as $target){$post=[...$playerTransfer,'to_player_id'=>$target,'request_key'=>hash('sha256','parallel player transfer '.$target)];$code='$actor=991;$_POST='.var_export($post,true).';$_GET=[];$_FILES=[];$_SERVER["REQUEST_METHOD"]="POST";usleep(100000);require '.var_export($fixture.'/web/admin/financeiro/time_manage_action.php',true).';';$process=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);$requests[]=[$process,$pipes];}
+    $transferSuccesses=0;foreach($requests as [$process,$pipes]){$out=stream_get_contents($pipes[1]);$errors=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);ffCheck(proc_close($process)===0&&$errors==='','Erro na concorrencia de transferencia');if(str_contains($out,'REDIRECT:'))$transferSuccesses++;}
+    ffCheck($transferSuccesses===1&&$creditTransferCount()===2&&financeTeamCreditBalance($pdo,6)===1000&&$count()===$transferEntryCount,'Transferencias concorrentes gastaram credito duas vezes ou criaram dinheiro');
+    $pdo->exec('UPDATE players SET user_id=NULL WHERE id=2');$pdo->exec('UPDATE players SET user_id=992 WHERE id=7');
+    $ownTransfer=ffRoute('meu_saldo.php',[],['player_id'=>6],992);ffCheck(str_contains($ownTransfer,'Recebido de Jogador 6')&&!str_contains($ownTransfer,'Jogador 8')&&!str_contains($ownTransfer,'Jogador 9'),'Consulta propria nao isolou transferencias do jogador');
+    $pdo->exec('UPDATE players SET user_id=NULL WHERE id=7');$pdo->exec('UPDATE players SET user_id=992 WHERE id=2');
+    ffRoute('time_manage_action.php',['_csrf'=>'test','section'=>'credit','action'=>'cancel_use','id'=>$transferUseId,'reason'=>'Restaurar credito de teste']);
+    $cancelPlayerTransfer=['_csrf'=>'test','section'=>'credit_transfer','action'=>'cancel','id'=>$playerTransferId,'reason'=>'Corrigir transferencia'];
+    ffRoute('time_manage_action.php',$cancelPlayerTransfer);ffRoute('time_manage_action.php',$cancelPlayerTransfer);
+    ffCheck(financeTeamCreditBalance($pdo,6)===3000&&financeTeamCreditBalance($pdo,7)===0&&financeTeamCashSummary($pdo)===$playerTransferCash,'Cancelamento nao devolveu credito ou alterou caixa');
+    ffCheck(str_contains(ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$transferDeposit,'reason'=>'Deposito ainda transferido']),'utilizado'),'Cancelou deposito cujo credito esta com outro jogador');
+    $remainingTransfer=(int)$pdo->query("SELECT id FROM finance_team_credit_transfers WHERE status='active' ORDER BY id DESC LIMIT 1")->fetchColumn();ffRoute('time_manage_action.php',[...$cancelPlayerTransfer,'id'=>$remainingTransfer]);
+    ffCheck(financeTeamCreditBalance($pdo,6)===5000&&financeTeamCashSummary($pdo)===$playerTransferCash&&$count()===$transferEntryCount,'Cancelar transferencias nao restaurou o total original');
+    $transferPage=ffRoute('time_caixas.php');ffCheck(!str_contains($transferPage,'from_account_id')&&!str_contains($transferPage,'Adicionar caixa')&&!str_contains($transferPage,'Saldo inicial'),'Pagina ainda contem operacoes de contas do caixa');
     file_put_contents($root.'/_deploy/football-finance-treasury-preview.html',ffRoute('time_caixas.php'));file_put_contents($root.'/_deploy/football-finance-credit-preview.html',ffRoute('time_creditos.php'));
     // Backfill only linked deposits; preserve all money, metadata and manual classifications.
     $depositCategory=financeTeamCreditCategoryId($pdo);

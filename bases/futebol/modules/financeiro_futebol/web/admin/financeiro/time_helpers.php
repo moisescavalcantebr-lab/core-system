@@ -5,6 +5,7 @@ require_once __DIR__.'/time_group_helpers.php';
 require_once __DIR__.'/time_treasury_helpers.php';
 require_once __DIR__.'/time_credit_helpers.php';
 require_once __DIR__.'/time_refund_helpers.php';
+require_once __DIR__.'/time_credit_transfer_helpers.php';
 
 function financeTeamEnsureSchema(PDO $pdo): void
 {
@@ -116,7 +117,7 @@ function financeTeamNavigationItems(): array
         'time_cobrancas.php'=>'Cobrancas do elenco',
         'time_grupo.php'=>'Rateios',
         'time_creditos.php'=>'Creditos dos jogadores',
-        'time_caixas.php'=>'Contas e transferencias',
+        'time_caixas.php'=>'Transferencias entre jogadores',
         'time_elenco.php'=>'Historico por jogador',
     ];
 }

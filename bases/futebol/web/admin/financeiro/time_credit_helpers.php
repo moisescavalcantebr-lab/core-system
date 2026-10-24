@@ -21,7 +21,7 @@ function financeTeamCategorizeCreditDeposits(PDO $pdo):int{
   $pdo->commit();return $count;
  }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
-function financeTeamCreditBalance(PDO $pdo,int $player):int{$s=$pdo->prepare("SELECT COALESCE(SUM(CASE WHEN m.kind='deposit' THEN m.amount ELSE -m.amount END),0) FROM finance_team_credit_movements m LEFT JOIN finance_entries e ON e.id=m.entry_id WHERE m.player_id=? AND m.status='active' AND (m.entry_id IS NULL OR e.status='paid')");$s->execute([$player]);return financeTeamSignedCents((string)$s->fetchColumn());}
+function financeTeamCreditBalance(PDO $pdo,int $player):int{$s=$pdo->prepare("SELECT COALESCE(SUM(CASE WHEN m.kind='deposit' THEN m.amount ELSE -m.amount END),0) FROM finance_team_credit_movements m LEFT JOIN finance_entries e ON e.id=m.entry_id WHERE m.player_id=? AND m.status='active' AND (m.entry_id IS NULL OR e.status='paid')");$s->execute([$player]);return financeTeamSignedCents((string)$s->fetchColumn())+financeTeamCreditTransferBalance($pdo,$player);}
 function financeTeamCashSummary(PDO $pdo):array{
  $cash=0;foreach(financeTeamAccounts($pdo) as $account)$cash+=financeTeamAccountBalance($pdo,(int)$account['id']);
  $reserved=financeTeamSignedCents((string)$pdo->query("SELECT COALESCE(SUM(CASE WHEN m.kind='deposit' THEN m.amount ELSE -m.amount END),0) FROM finance_team_credit_movements m LEFT JOIN finance_entries e ON e.id=m.entry_id WHERE m.status='active' AND (m.entry_id IS NULL OR e.status='paid')")->fetchColumn());
