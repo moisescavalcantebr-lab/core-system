@@ -276,6 +276,7 @@ try {
     trackingRoute($routes.'partidas/free_match_action.php',[...$liveInput,'score_a'=>'7','revision'=>'2']);
     trackingCheck($pdo->query('SELECT score_a FROM matches WHERE id='.$nextAgenda)->fetchColumn()===2,'Reenvio ou placar tardio alterou jogo encerrado');
     file_put_contents($root.'/_deploy/football-closed-review-preview.html',trackingRoute($routes.'partidas/review.php',[],['id'=>$nextAgenda]));
+    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_attendance WHERE match_id='.$nextAgenda)->fetchColumn()===0,'Abrir conferencia gravou presencas antes de confirmar');
     $pendingDashboard=trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);trackingCheck(str_contains($pendingDashboard,'Aguardando conferencia')&&!str_contains($pendingDashboard,'class="friendly-result"'),'Jogo encerrado entrou no historico antes da conferencia');
     file_put_contents($root.'/_deploy/football-pending-results-preview.html',$pendingDashboard);
     // Parallel preparation requests serialize on a project-wide row lock.
