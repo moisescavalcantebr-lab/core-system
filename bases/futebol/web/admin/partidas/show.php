@@ -28,6 +28,7 @@ if (!$match) {
 
 if(matchAgendaApplies($match)&&in_array($match['status'],['scheduled','live'],true))redirect(PROJECT_URL.'/admin/partidas/lineup.php?id='.$id);
 
+if(matchAgendaApplies($match)&&($match['status']==='review'||matchAgendaReview($match)))redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
 $statusLabels = [
     'scheduled' => 'Agendada',
     'live' => 'Em andamento',

@@ -37,7 +37,8 @@ $currentLineupMode = (string)($match['lineup_mode'] ?? 'team_roster');
 $liveEnabled = projectPlanAllows('live_match_enabled', false);
 $financeEnabled = projectPlanAllows('finance_enabled', true);
 
-if(matchAgendaApplies($match)&&$match['status']==='scheduled'&&!matchAgendaReview($match)){
+if(matchAgendaApplies($match)&&($match['status']==='review'||(matchAgendaReview($match)&&($_GET['mode']??'')!=='schedule')))redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
+if(matchAgendaApplies($match)&&$match['status']==='scheduled'&&(!matchAgendaReview($match)||($_GET['mode']??'')==='schedule')){
     $title='Editar agendamento';ob_start();require __DIR__.'/schedule_edit_form.php';$content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
 }
 

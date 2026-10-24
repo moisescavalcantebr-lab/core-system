@@ -189,7 +189,12 @@ if (!$match) {
 }
 
 $agendaMatch=matchAgendaGet($pdo,$id);
-if(matchAgendaApplies($agendaMatch)&&$agendaMatch['status']!=='live'){http_response_code(422);exit('Use a agenda para escalar e iniciar. Jogos em revisao devem ser finalizados pela revisao.');}
+if(matchAgendaApplies($agendaMatch)){
+ try{$input=$_POST;$input['action']=['score'=>'save','finish'=>'close'][$action]??'';$updated=freeMatchAction($pdo,$id,$input,(int)projectUser()['id']);}
+ catch(Throwable $e){$message=$e instanceof DomainException?$e->getMessage():'Falha ao atualizar a partida.';if(liveUpdateWantsJson())liveUpdateJson(['ok'=>false,'message'=>$message],409);flash('error',$message);redirect(PROJECT_URL.'/admin/partidas/index.php');}
+ if(liveUpdateWantsJson())liveUpdateJson(['ok'=>true,'revision'=>(int)$updated['live_revision'],'status'=>$updated['status']]);
+ redirect($updated['status']==='review'?PROJECT_URL.'/admin/partidas/review.php?id='.$id:PROJECT_URL.'/admin/partidas/index.php');
+}
 
 $returnUrl = !empty($match['competition_id'])
     ? PROJECT_URL . '/admin/competicoes/view.php?id=' . (int)$match['competition_id']

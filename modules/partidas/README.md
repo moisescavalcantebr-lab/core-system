@@ -29,3 +29,16 @@ Campo de preparacao usa o mesmo padrao visual de Meu Time: gramado em faixas, co
 
 
 Partidas conserva o cartao original com adversarios, competicao, data/hora, local e Iniciar partida quando ha amistoso agendado com escalacao confirmada e sem revisao pendente. Rascunhos e jogos vencidos nao sao oferecidos para inicio. A tela de escalacao confirmada encaminha para Partidas; o acompanhamento em andamento permanece no mesmo lugar. Nenhum dado ou schema alterado neste ajuste.
+
+
+## Placar gratis e conferencia final (0.4.0)
+
+Amistoso Gratis usa somente placar no acompanhamento: controles grandes de gols, salvamento automatico e Encerrar jogo. Sem campo, cartoes ou painel reservado ao Start nessa tela. No celular, o cabecalho/rodape geral fica oculto apenas durante o acompanhamento; Menu oferece links rapidos e acesso ao menu completo existente, com opcao de fechar. Demais paginas e Start preservam sua navegacao.
+
+Encerrar salva o placar provisorio, muda status de live para review, grava closed_at e libera imediatamente outra preparacao. Nao cria presencas, nao pontua jogadores e nao altera resultados definitivos ou classificacao. O Amistoso lista Aguardando conferencia separadamente de Revisao pendente por data vencida (scheduled e dia anterior). Jogo review nunca e tratado como agendamento vencido.
+
+A conferencia permite corrigir o placar e selecionar os jogadores que realmente participaram, sem marcar escalados automaticamente. Exige confirmacao explicita da lista, inclusive se nenhum participante puder ser informado. Finalizar grava presencas selecionadas como present/1.0 e demais como no_response/0.0, sem penalidade inferida. Somente entao status finished entra no historico e resumo. Guarda reviewed_at e reviewed_by_user_id. Datas vencidas podem ser reagendadas para hoje/em diante, excluidas sem resultado (se nao houver vinculos financeiros) ou conferidas/finalizadas se o jogo ocorreu. Jogo encerrado deve ser conferido e nao pode ser excluido como agendamento. Historico exibe no maximo quatro resultados, mantendo total e acesso a todas as finalizadas.
+
+live_revision protege placares contra abas antigas. Salvamento, encerramento e conferencia compartilham a trava global da agenda; cliente serializa salvamentos e conclui o ultimo antes de encerrar. Falha de rede mostra erro e tentativa manual; conflito oferece reabrir a partida. Reenvio de encerramento/conferencia nao duplica participacao nem altera resultado ja finalizado. Falha de qualquer gravacao reverte toda a conferencia. Os controladores antigos do Gratis nao podem finalizar diretamente nem inferir presencas. Start conserva seu fluxo anterior nesta etapa.
+
+Migracao: acrescentar valor review ao enum de matches.status e colunas live_revision (0), closed_at/reviewed_at/reviewed_by_user_id (NULL), sem converter jogos existentes ou recalcular participacoes historicas. Aplicar com backup privado completo e comparar todas as linhas anteriores. Codigo/schema devem permanecer compativeis com review no rollback; nao retirar o valor do enum enquanto houver jogos pendentes. Nenhuma publicacao em producao nesta etapa. Atualizar a pagina do placar depois da instalacao para carregar o novo controle de versao.

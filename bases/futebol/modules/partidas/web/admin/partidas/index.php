@@ -111,6 +111,10 @@ if (!$currentMatch) {
     $nextMatch=$nextQuery->fetch(PDO::FETCH_ASSOC)?:null;
 }
 
+if($currentMatch&&matchAgendaApplies($currentMatch)){
+    $title='Partida em andamento';$rightSidebarEnabled=false;ob_start();require __DIR__.'/free_live.php';$content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
+}
+
 $currentIsFriendlyExternal = $currentMatch
     && ($currentMatch['competition_context'] ?? '') === 'external'
     && ($currentMatch['competition_type'] ?? '') === 'friendly';

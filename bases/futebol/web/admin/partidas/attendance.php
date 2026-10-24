@@ -6,6 +6,7 @@ error_reporting(E_ALL);
 require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
 
 requireProjectAdmin();
+require_once __DIR__.'/lineup_helpers.php';
 
 $id = (int)($_GET['id'] ?? 0);
 
@@ -23,6 +24,8 @@ if (!$match) {
     http_response_code(404);
     exit('Partida nao encontrada.');
 }
+
+if(matchAgendaApplies(matchAgendaGet($pdo,$id)))redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
 
 $pdo->exec("
     CREATE TABLE IF NOT EXISTS match_attendance (

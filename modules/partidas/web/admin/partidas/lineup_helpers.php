@@ -2,10 +2,15 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/agenda_helpers.php';
+require_once __DIR__.'/free_match_helpers.php';
 
 function matchLineupEnsureSchema(PDO $pdo): void
 {
     $columns = $pdo->query("SHOW COLUMNS FROM matches")->fetchAll(PDO::FETCH_COLUMN);
+    $statusType=$pdo->query("SHOW COLUMNS FROM matches LIKE 'status'")->fetch(PDO::FETCH_ASSOC)['Type'];
+    if(!str_contains($statusType,"'review'"))$pdo->exec("ALTER TABLE matches MODIFY status ENUM('scheduled','live','review','finished','canceled') DEFAULT 'scheduled'");
+    foreach(['live_revision'=>'INT UNSIGNED NOT NULL DEFAULT 0','closed_at'=>'DATETIME NULL','reviewed_at'=>'DATETIME NULL','reviewed_by_user_id'=>'INT NULL'] as $column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE matches ADD COLUMN '.$column.' '.$definition);
+
     if(!in_array('preparation_state',$columns,true))$pdo->exec("ALTER TABLE matches ADD COLUMN preparation_state ENUM('none','draft','confirmed') NOT NULL DEFAULT 'none'");
     $pdo->exec('CREATE TABLE IF NOT EXISTS match_agenda_mutex(id TINYINT UNSIGNED PRIMARY KEY) ENGINE=InnoDB');
     $pdo->exec('INSERT IGNORE INTO match_agenda_mutex(id) VALUES(1)');

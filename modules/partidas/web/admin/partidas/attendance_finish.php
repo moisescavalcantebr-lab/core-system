@@ -37,7 +37,7 @@ if (!$match) {
 }
 
 $agendaMatch=matchAgendaGet($pdo,$id);
-if(matchAgendaApplies($agendaMatch)&&$agendaMatch['status']!=='live'){http_response_code(422);exit('Use a agenda para escalar e iniciar. Jogos em revisao devem ser finalizados pela revisao.');}
+if(matchAgendaApplies($agendaMatch)){flash('error','Use a conferencia da partida para confirmar resultado e participantes.');redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);}
 
 $pdo->exec("
     CREATE TABLE IF NOT EXISTS match_attendance (

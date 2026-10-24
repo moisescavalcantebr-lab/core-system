@@ -136,7 +136,7 @@ $isClosed = in_array($competition['status'] ?? '', ['finished', 'canceled'], tru
 $isFriendlyExternal = ($competition['context'] ?? '') === 'external' && ($competition['type'] ?? '') === 'friendly';
 $isChampionshipExternal = ($competition['context'] ?? '') === 'external' && ($competition['type'] ?? '') === 'championship';
 $isDefaultFriendly = competitionIsDefaultFriendly($competition);
-$showCardsMetric = !$isDefaultFriendly || $friendlyCardsEnabled;
+$showCardsMetric = !($isFriendlyExternal&&matchAgendaFree()) && (!$isDefaultFriendly || $friendlyCardsEnabled);
 $hasLiveMatch = false;
 try {
     $hasLiveMatch = (int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status = 'live'")->fetchColumn() > 0;
@@ -148,6 +148,7 @@ $scheduledMatches = [];
 $reviewMatches = [];
 $finishedMatchesList = [];
 foreach ($matches as $match) {
+    if(($match['status']??'')==='review')$reviewMatches[]=$match;
     if (($match['status'] ?? '') === 'scheduled') {
         $scheduledMatchesCount++;
         if($isFriendlyExternal&&matchAgendaFree()&&matchAgendaReview($match))$reviewMatches[]=$match;else $scheduledMatches[] = $match;
@@ -442,7 +443,7 @@ ob_start();
 
             <div class="c-card c-upcoming-card">
                 <h3>Próximas na agenda</h3>
-                <?php if($reviewMatches): ?><section class="competition-reviews"><h4>Revisoes pendentes</h4><?php foreach($reviewMatches as $review): ?><p><?= htmlspecialchars($review['participant_a'].' x '.($review['participant_b']??'-')) ?> · <?= htmlspecialchars($review['match_date']??'') ?> <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= (int)$review['id'] ?>">Revisar</a></p><?php endforeach; ?></section><?php endif; ?>
+                <?php if($reviewMatches): ?><section class="competition-reviews"><h4>Revisoes pendentes</h4><?php foreach($reviewMatches as $review): ?><p><?= htmlspecialchars($review['participant_a'].' x '.($review['participant_b']??'-')) ?> · <?= htmlspecialchars($review['match_date']??'') ?> · <strong><?= htmlspecialchars(matchAgendaLabel($review)) ?></strong> <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/review.php?id=<?= (int)$review['id'] ?>">Conferir</a></p><?php endforeach; ?></section><?php endif; ?>
 
                 <?php if (empty($upcomingMatches)): ?>
                     <p>Nenhuma outra partida agendada.</p>

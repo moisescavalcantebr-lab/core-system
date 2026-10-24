@@ -45,7 +45,7 @@ if (!$match) {
     redirect(PROJECT_URL . '/admin/partidas/index.php');
 }
 
-$agendaMatch=matchAgendaGet($pdo,$id);if(matchAgendaApplies($agendaMatch)&&(matchAgendaReview($agendaMatch)||$agendaMatch['status']!=='scheduled')){flash('error','Revise e finalize esta partida. Jogos em andamento ou encerrados ficam preservados.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
+$agendaMatch=matchAgendaGet($pdo,$id);if(matchAgendaApplies($agendaMatch)&&($agendaMatch['status']!=='scheduled')){flash('error','Revise e finalize esta partida. Jogos em andamento ou encerrados ficam preservados.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
 $competitionId = (int)($match['competition_id'] ?? 0);
 $redirectUrl = $competitionId > 0
     ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId
@@ -65,11 +65,12 @@ try {
 
 if(matchAgendaApplies($agendaMatch)){
     matchAgendaLock($pdo);$fresh=matchAgendaGet($pdo,$id,true);
-    if(!$fresh||matchAgendaReview($fresh)||$fresh['status']!=='scheduled'){$pdo->rollBack();flash('error','A partida mudou. Reabra a agenda antes de excluir.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
+    if(!$fresh||$fresh['status']!=='scheduled'){$pdo->rollBack();flash('error','A partida mudou. Reabra a agenda antes de excluir.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
 }else $pdo->beginTransaction();
 
 try {
     foreach ([
+        'match_attendance',
         'match_lineup',
         'match_confirmation_logs',
         'match_confirmations',
