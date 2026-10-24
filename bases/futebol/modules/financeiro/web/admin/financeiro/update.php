@@ -18,6 +18,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 
 $currentUser = projectUser();
+if(financeTeamEnabled()&&financeTeamRefundKind($pdo,(int)($_POST['category_id']??0))!==null){http_response_code(422);exit('Registre devolucoes em Novo lancamento, com vinculo e justificativa.');}
+
 $id = (int)($_GET['id'] ?? 0);
 $title = trim((string)($_POST['title'] ?? ''));
 $requestedType = (string)($_POST['type'] ?? 'income');

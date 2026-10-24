@@ -34,7 +34,7 @@ $title='Creditos dos jogadores';ob_start();
    <?php if(!$players): ?><p class="credit-muted">Nenhum jogador cadastrado.</p><?php endif; ?>
    <p class="credit-footnote">Devolucoes movimentam o caixa depois de realizadas pelo responsavel. Creditos anteriores a esta atualizacao nao sao conciliados automaticamente.</p>
   </section>
-  <?php $creditDepositOnly=false;require __DIR__.'/time_credit_form.php'; ?>
+
   <section class="c-card credit-movements">
    <div class="credit-section-heading"><div><h2>Movimentos recentes</h2><p class="credit-muted">Recebimentos, utilizacoes e devolucoes</p></div></div>
    <?php $movements=$pdo->query('SELECT * FROM finance_team_credit_movements ORDER BY id DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC); ?>
@@ -42,16 +42,7 @@ $title='Creditos dos jogadores';ob_start();
    <?php foreach($movements as $row): ?>
     <article class="credit-movement <?= $row['status']==='active'?'':'is-canceled' ?>">
      <div class="credit-movement-top"><div><strong class="credit-movement-name"><?= htmlspecialchars($row['player_name']) ?></strong><div class="credit-movement-meta"><span class="credit-kind credit-kind-<?= htmlspecialchars($row['kind']) ?>"><?= ['deposit'=>'Credito recebido','use'=>'Credito utilizado','refund'=>'Credito devolvido'][$row['kind']] ?></span><time><?= htmlspecialchars($row['movement_date']) ?></time><span class="credit-status"><?= $row['status']==='active'?'Confirmado':'Cancelado' ?></span></div></div><strong class="credit-movement-amount"><?= financeMoney((float)$row['amount']) ?></strong></div>
-     <div class="credit-movement-actions">
-      <?php if($row['entry_id']): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_elenco.php?entry_id=<?= (int)$row['entry_id'] ?>">Registro e cancelamento</a>
-      <?php else: ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php?charge_id=<?= (int)$row['charge_id'] ?>">Cobranca #<?= (int)$row['charge_id'] ?></a>
-       <?php if($row['status']==='active'): ?>
-        <details class="credit-cancel"><summary class="c-btn-secondary">Cancelar uso</summary><form method="post" action="<?= PROJECT_URL ?>/admin/financeiro/time_manage_action.php" onsubmit="return confirm('Desfazer a quitacao e devolver o credito ao jogador?');">
-         <?= csrf_field() ?><input type="hidden" name="section" value="credit"><input type="hidden" name="action" value="cancel_use"><input type="hidden" name="id" value="<?= (int)$row['id'] ?>"><label for="creditCancel<?= (int)$row['id'] ?>">Motivo do cancelamento</label><input id="creditCancel<?= (int)$row['id'] ?>" name="reason" class="c-input" required maxlength="500"><button class="c-btn-secondary">Cancelar uso do credito</button>
-        </form></details>
-       <?php endif; ?>
-      <?php endif; ?>
-     </div>
+     <div class="credit-movement-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_elenco.php?<?= $row['entry_id']?'entry_id='.(int)$row['entry_id']:'credit_id='.(int)$row['id'] ?>">Ver registro</a></div>
     </article>
    <?php endforeach; ?>
   </section>

@@ -109,3 +109,20 @@ CREATE TABLE IF NOT EXISTS finance_team_credit_movements(
 CREATE TABLE IF NOT EXISTS finance_team_credit_history(
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,movement_id BIGINT UNSIGNED NOT NULL,action VARCHAR(30) NOT NULL,actor_user_id INT NOT NULL,reason VARCHAR(500) NULL,snapshot_json MEDIUMTEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,INDEX(movement_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Refunds preserve the original receipt; canceled refund entries release its limit.
+CREATE TABLE IF NOT EXISTS finance_team_payment_refunds (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ original_entry_id INT NOT NULL,refund_entry_id INT NOT NULL UNIQUE,
+ amount DECIMAL(12,2) NOT NULL,reason VARCHAR(500) NOT NULL,actor_user_id INT NOT NULL,
+ request_key CHAR(64) NOT NULL UNIQUE,fingerprint CHAR(64) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,INDEX(original_entry_id),
+ FOREIGN KEY(original_entry_id) REFERENCES finance_entries(id) ON DELETE RESTRICT,
+ FOREIGN KEY(refund_entry_id) REFERENCES finance_entries(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT IGNORE INTO finance_categories(name,type,template_key,is_system)
+ SELECT 'Devolução de crédito','expense','team_refund_credit',1
+ WHERE NOT EXISTS(SELECT 1 FROM finance_categories WHERE template_key='team_refund_credit');
+INSERT IGNORE INTO finance_categories(name,type,template_key,is_system)
+ SELECT 'Devolução de pagamento','expense','team_refund_payment',1
+ WHERE NOT EXISTS(SELECT 1 FROM finance_categories WHERE template_key='team_refund_payment');

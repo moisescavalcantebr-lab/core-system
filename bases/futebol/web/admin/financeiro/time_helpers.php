@@ -4,6 +4,7 @@ require_once __DIR__.'/time_charge_helpers.php';
 require_once __DIR__.'/time_group_helpers.php';
 require_once __DIR__.'/time_treasury_helpers.php';
 require_once __DIR__.'/time_credit_helpers.php';
+require_once __DIR__.'/time_refund_helpers.php';
 
 function financeTeamEnsureSchema(PDO $pdo): void
 {
@@ -67,6 +68,7 @@ function financeTeamAudit(PDO $pdo,int $id,string $action,int $actor,?array $bef
     $stmt=$pdo->prepare('SELECT * FROM finance_entries WHERE id=?');$stmt->execute([$id]);$after=$stmt->fetch(PDO::FETCH_ASSOC);
     if(!$after)throw new RuntimeException('Lancamento nao encontrado.');
     if($after['status']==='paid')financeTeamAssignAccount($pdo,$after,$accountId);
+    $after['_refunded_amount']=financeTeamDecimal(financeTeamPaymentRefunded($pdo,$id));
     $after['_tags']=financeTeamEntryTagSnapshot($pdo,$id);$after['_account_id']=financeTeamEntryAccount($pdo,$id);
     $pdo->prepare('INSERT INTO finance_team_history(entry_id,action,actor_user_id,reason,before_json,after_json) VALUES(?,?,?,?,?,?)')->execute([$id,$action,$actor,$reason,$before?json_encode($before,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE):null,json_encode($after,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
 }
@@ -75,12 +77,13 @@ function financeTeamCanEdit(PDO $pdo,array $entry): bool
 {
     if(!in_array($entry['status'],['pending','paid'],true)||!in_array($entry['source']??'manual',['manual','installment','recurring'],true))return false;
     foreach(['finance_team_charge_payments','finance_team_credit_movements'] as $table){$q=$pdo->prepare('SELECT 1 FROM '.$table.' WHERE entry_id=? LIMIT 1');$q->execute([$entry['id']]);if($q->fetchColumn())return false;}
+    if(financeTeamPaymentRefunded($pdo,(int)$entry['id'])>0)return false;
     return true;
 }
 
 function financeTeamGuardEditable(PDO $pdo,array $entry): void
 {
-    if(financeTeamTracked($pdo,(int)$entry['id'])&&!financeTeamCanEdit($pdo,$entry))throw new DomainException('Lancamento cancelado ou vinculado a cobranca/credito. Use o cancelamento com motivo no fluxo de origem.');
+    if(financeTeamTracked($pdo,(int)$entry['id'])&&!financeTeamCanEdit($pdo,$entry))throw new DomainException('Lancamento cancelado ou vinculado a cobranca, credito ou devolucao. Use o cancelamento com motivo no fluxo de origem.');
 }
 
 function financeTeamEditRevision(PDO $pdo,int $id): int

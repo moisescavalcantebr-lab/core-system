@@ -31,6 +31,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 
 $currentUser = projectUser();
+if(financeTeamEnabled()&&financeTeamRefundKind($pdo,(int)($_POST['category_id']??0))!==null){
+    try{$refundId=financeTeamRefundRecord($pdo,$_POST,(int)$currentUser['id'],$_FILES['receipt']??[]);}
+    catch(Throwable $e){http_response_code($e instanceof DomainException?422:500);exit($e instanceof DomainException?htmlspecialchars($e->getMessage()):'Devolucao nao concluida. Confira o historico antes de repetir.');}
+    redirect(PROJECT_URL.'/admin/financeiro/time_elenco.php?entry_id='.$refundId);exit;
+}
+
 if(($_POST['payment_method']??'')==='player_credit'){
     if(!financeTeamEnabled()){http_response_code(422);exit('Forma de pagamento indisponivel.');}
     try{$chargeId=financeTeamCreditCheckout($pdo,$_POST,(int)$currentUser['id']);}

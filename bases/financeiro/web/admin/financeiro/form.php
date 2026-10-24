@@ -28,10 +28,11 @@
                     <label>Categoria</label>
                     <select name="category_id" class="c-input" id="financeCategory">
                         <option value="" data-type="both" data-model="simple">Sem categoria</option>
-                        <?php foreach ($categories as $category): ?>
+                        <?php foreach ($categories as $category): if($teamForm&&!empty($entry['id'])&&in_array($category['template_key']??'',['team_refund_credit','team_refund_payment'],true))continue; ?>
                             <option
                                 value="<?= (int)$category['id'] ?>"
                                 data-type="<?= htmlspecialchars($category['type']) ?>"
+                                data-refund="<?= htmlspecialchars(['team_refund_credit'=>'credit','team_refund_payment'=>'payment'][$category['template_key']??'']??'') ?>"
                                 data-model="<?= htmlspecialchars(!empty($advancedCategories) ? (string)($category['form_model'] ?? 'simple') : 'simple') ?>"
                                 <?= (string)($entry['category_id'] ?? '') === (string)$category['id'] ? 'selected' : '' ?>
                             >
@@ -203,6 +204,8 @@
                     </div>
                 </div>
             <?php endif; ?>
+
+            <?php if($teamForm && empty($entry['id']))require __DIR__.'/time_refund_form.php'; ?>
 
             <?php if ($teamForm && !empty($entry['id'])): ?>
                 <div class="c-form-group finance-edit-reason">

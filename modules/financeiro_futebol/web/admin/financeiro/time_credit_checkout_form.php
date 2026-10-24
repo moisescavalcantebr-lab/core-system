@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   amount.setCustomValidity(using&&Math.round(Number(amount.value||0)*100)>available?'O valor ultrapassa o credito disponivel do jogador.':'');
   flow.textContent=using?'Este pagamento utiliza credito ja recebido: reduz a reserva do jogador e aumenta o saldo livre do time. O caixa total permanece igual.':flowText;
   submit.textContent=using?'Confirmar pagamento com credito':submitText;
-  syncing=false;
+  syncing=false;form.dispatchEvent(new Event('finance:updated'));
  }
  for(const field of [type,kind,player,category,method,status])field.addEventListener('change',sync);
  amount.addEventListener('input',sync);sync();

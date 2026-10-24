@@ -11,17 +11,17 @@ function ffRoute(string $route,array $post=[],array $get=[],int $actor=991):stri
     $code='$actor='.(int)$actor.';$_POST='.var_export($post,true).';$_GET='.var_export($get,true).';$_FILES=[];$_SERVER["REQUEST_METHOD"]='.var_export($post?'POST':'GET',true).';require '.var_export($fixture.'/web/admin/financeiro/'.$route,true).';';
     $process=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);
     $output=stream_get_contents($pipes[1]);$errors=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);$status=proc_close($process);
-    if($status!==0||$errors!=='')throw new RuntimeException('Falha na rota '.$route.': '.$errors);
+    if($status!==0||$errors!=='')throw new RuntimeException('Falha na rota '.$route.': '.$errors.' '.substr($output,0,1500));
     return $output;
 }
 // Real multipart uploads through an isolated server bound only to loopback.
 $uploadServer=null;
-function ffUploadRoute(array $post,string $contents='',string $filename='comprovante.png'):string{
+function ffUploadRoute(array $post,string $contents='',string $filename='comprovante.png',bool $entryRoute=false):string{
     global $fixture,$uploadServer,$uploadPort;
     if($uploadServer===null){
         $socket=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);if(!$socket)throw new RuntimeException('Porta de teste indisponivel');
         $uploadPort=(int)substr(strrchr(stream_socket_get_name($socket,false),':'),1);fclose($socket);
-        file_put_contents($fixture.'/upload-router.php','<?php $actor=991;require __DIR__."/web/admin/financeiro/time_manage_action.php";');
+        file_put_contents($fixture.'/upload-router.php','<?php $actor=991;require __DIR__.($_SERVER["REQUEST_URI"]==="/refund"?"/web/admin/financeiro/store.php":"/web/admin/financeiro/time_manage_action.php");');
         $uploadServer=proc_open([PHP_BINARY,'-S','127.0.0.1:'.$uploadPort,$fixture.'/upload-router.php'],[0=>['pipe','r'],1=>['file',$fixture.'/upload-server.log','a'],2=>['file',$fixture.'/upload-server.log','a']],$pipes);
         if(!is_resource($uploadServer))throw new RuntimeException('Servidor de teste indisponivel');fclose($pipes[0]);
         $ready=false;for($i=0;$i<40;$i++){if($conn=@fsockopen('127.0.0.1',$uploadPort,$errno,$error,0.1)){fclose($conn);$ready=true;break;}usleep(50000);}if(!$ready)throw new RuntimeException('Servidor de teste nao iniciou');
@@ -30,7 +30,7 @@ function ffUploadRoute(array $post,string $contents='',string $filename='comprov
     foreach($post as $name=>$value)$body.="--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";
     $body.="--$boundary\r\nContent-Disposition: form-data; name=\"receipt\"; filename=\"$filename\"\r\nContent-Type: application/octet-stream\r\n\r\n".$contents."\r\n--$boundary--\r\n";
     $context=stream_context_create(['http'=>['method'=>'POST','header'=>"Content-Type: multipart/form-data; boundary=$boundary\r\n",'content'=>$body,'ignore_errors'=>true,'timeout'=>15]]);
-    $result=file_get_contents('http://127.0.0.1:'.$uploadPort.'/credit',false,$context);if($result===false)throw new RuntimeException('Falha no upload de teste');
+    $result=file_get_contents('http://127.0.0.1:'.$uploadPort.($entryRoute?'/refund':'/credit'),false,$context);if($result===false)throw new RuntimeException('Falha no upload de teste');
     ffCheck(!str_contains($result,'Warning:')&&!str_contains($result,'Fatal error:'),'Erro PHP no upload');return $result;
 }
 $server->exec('CREATE DATABASE `'.$database.'`');
@@ -272,7 +272,7 @@ try{
     ffCheck(financeTeamCreditBalance($pdo,1)===500&&financeTeamChargeSnapshot($pdo,$useCharge)['remaining_amount']==='5.00'&&$count()===$beforeCash+1,'Uso de credito duplicou caixa ou nao quitou a cobranca');
     ffCheck(str_contains(ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$depositEntry,'reason'=>'Cancelar credito usado']),'utilizado'),'Cancelou credito ja utilizado');
     ffCheck(str_contains(ffRoute('time_manage_action.php',[...$use,'amount'=>'6.00','request_key'=>hash('sha256','over credit')]),'insuficiente'),'Usou credito inexistente');
-    $refund=[...$credit,'kind'=>'refund','amount'=>'5.00','request_key'=>hash('sha256','credit refund')];ffRoute('time_manage_action.php',$refund);$refundEntry=(int)$pdo->query('SELECT MAX(entry_id) FROM finance_team_credit_movements')->fetchColumn();ffCheck(financeTeamCreditBalance($pdo,1)===0&&financeTeamAccountBalance($pdo,$account)===11500&&$count()===$beforeCash+2,'Devolucao nao reduziu credito e caixa');
+    $refund=[...$credit,'reason'=>'Devolucao realizada em teste','kind'=>'refund','amount'=>'5.00','request_key'=>hash('sha256','credit refund')];ffRoute('time_manage_action.php',$refund);$refundEntry=(int)$pdo->query('SELECT MAX(entry_id) FROM finance_team_credit_movements')->fetchColumn();ffCheck(financeTeamCreditBalance($pdo,1)===0&&financeTeamAccountBalance($pdo,$account)===11500&&$count()===$beforeCash+2,'Devolucao nao reduziu credito e caixa');
     ffRoute('time_manage_action.php',['_csrf'=>'test','section'=>'credit','action'=>'cancel_use','id'=>$useId,'reason'=>'Quitacao incorreta']);ffCheck(financeTeamCreditBalance($pdo,1)===1500&&financeTeamChargeSnapshot($pdo,$useCharge)['remaining_amount']==='20.00','Cancelamento de credito nao reabriu cobranca');
     ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$refundEntry,'reason'=>'Devolucao registrada em duplicidade']);ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$depositEntry,'reason'=>'Credito registrado em duplicidade']);ffCheck(financeTeamCreditBalance($pdo,1)===0&&financeTeamAccountBalance($pdo,$account)===10000,'Cancelamento de credito e devolucao inconsistente');
     $parallelCredit=[...$credit,'credit_player_id'=>3,'request_key'=>hash('sha256','parallel deposit')];ffUploadRoute($parallelCredit,$png);$beforeCreditUse=$count();$requests=[];
@@ -304,6 +304,7 @@ try{
     $checkoutResult=ffRoute('store.php',$checkout);$checkoutCharge=(int)$pdo->query('SELECT MAX(id) FROM finance_team_charges')->fetchColumn();
     $checkoutMovement=$pdo->query('SELECT * FROM finance_team_credit_movements ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
     $checkoutAfter=financeTeamCashSummary($pdo);
+    file_put_contents($root.'/_deploy/football-finance-credit-detail-preview.html',ffRoute('time_elenco.php',[],['credit_id'=>$checkoutMovement['id']]));
     ffCheck(str_contains($checkoutResult,'time_cobrancas.php?charge_id='.$checkoutCharge)&&$count()===$checkoutCount&&$chargeCount()===$checkoutCharges+1,'Checkout duplicou dinheiro ou nao abriu registro');
     ffCheck(financeTeamCreditBalance($pdo,4)===$checkoutCredit-1500&&financeTeamChargeSnapshot($pdo,$checkoutCharge)['remaining_amount']==='0.00'&&$checkoutMovement['entry_id']===null&&(int)$checkoutMovement['actor_user_id']===991,'Checkout nao vinculou jogador, cobranca e responsavel');
     ffCheck($checkoutAfter['cash']===$checkoutCash['cash']&&$checkoutAfter['reserved']===$checkoutCash['reserved']-1500&&$checkoutAfter['free']===$checkoutCash['free']+1500,'Checkout alterou caixa ou reserva incorretamente');
@@ -318,6 +319,49 @@ try{
     ffCheck($checkoutSuccesses===1&&$chargeCount()===$checkoutCharges+2&&financeTeamCreditBalance($pdo,4)===1000&&$count()===$checkoutCount,'Concorrencia gastou credito duas vezes ou deixou cobranca pendente');
     ffRoute('time_manage_action.php',['_csrf'=>'test','section'=>'credit','action'=>'cancel_use','id'=>$checkoutMovement['id'],'reason'=>'Cancelar pagamento de teste']);
     ffCheck(financeTeamCreditBalance($pdo,4)===2500&&financeTeamChargeSnapshot($pdo,$checkoutCharge)['remaining_amount']==='15.00'&&$count()===$checkoutCount,'Cancelamento do checkout nao devolveu credito ou movimentou caixa');
+    // Both refunds are paid cash outflows, with distinct credit effects and strict origins.
+    $creditRefundCategory=(int)$pdo->query("SELECT id FROM finance_categories WHERE template_key='team_refund_credit'")->fetchColumn();
+    $paymentRefundCategory=(int)$pdo->query("SELECT id FROM finance_categories WHERE template_key='team_refund_payment'")->fetchColumn();
+    ffCheck($creditRefundCategory>0&&$paymentRefundCategory>0,'Categorias de devolucao ausentes');
+    ffUploadRoute([...$ownerCredit,'credit_player_id'=>5,'amount'=>'20.00','request_key'=>hash('sha256','refund seed credit')],$png);
+    $seedDeposit=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();
+    $creditRefund=['_csrf'=>'test','type'=>'expense','status'=>'paid','payment_method'=>'pix','team_party_kind'=>'player','team_player_id'=>5,'title'=>'Devolucao de credito de teste','category_id'=>$creditRefundCategory,'amount'=>'5.00','paid_at'=>'2026-10-23','account_id'=>$account,'refund_reason'=>'Saldo devolvido a pedido do jogador','request_key'=>hash('sha256','credit refund via entry')];
+    $beforeRefund=financeTeamCashSummary($pdo);$beforeRefundCount=$count();
+    foreach([['refund_reason'=>''],['amount'=>'25'],['team_player_id'=>6],['status'=>'pending'],['type'=>'income'],['payment_method'=>'player_credit'],['account_id'=>99999]] as $invalid){ffRoute('store.php',[...$creditRefund,...$invalid]);ffCheck($count()===$beforeRefundCount&&financeTeamCashSummary($pdo)===$beforeRefund,'Devolucao de credito invalida alterou saldo');}
+    ffCheck(str_contains(ffRoute('store.php',[...$creditRefund,'_csrf'=>'wrong']),'CSRF'),'Devolucao sem CSRF');
+    ffCheck(str_contains(ffRoute('store.php',$creditRefund,[],992),'Acesso negado'),'Cliente registrou devolucao');
+    ffRoute('store.php',$creditRefund);$creditRefundEntry=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();$creditRefundCash=financeTeamCashSummary($pdo);
+    ffCheck($creditRefundCash['cash']===$beforeRefund['cash']-500&&$creditRefundCash['reserved']===$beforeRefund['reserved']-500&&$creditRefundCash['free']===$beforeRefund['free']&&financeTeamCreditBalance($pdo,5)===1500,'Devolucao de credito incorreta');
+    ffCheck((int)$entry($creditRefundEntry)['category_id']===$creditRefundCategory&&$entry($creditRefundEntry)['source']==='team_credit_refund','Devolucao sem categoria ou fonte');
+    ffRoute('store.php',$creditRefund);ffCheck($count()===$beforeRefundCount+1&&financeTeamCashSummary($pdo)===$creditRefundCash,'Reenvio duplicou devolucao de credito');
+    ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$creditRefundEntry,'reason'=>'Corrigir devolucao de teste']);ffCheck(financeTeamCashSummary($pdo)===$beforeRefund&&financeTeamCreditBalance($pdo,5)===2000,'Cancelar devolucao de credito nao restaurou saldo');
+    ffRoute('store.php',[...$input,'type'=>'income','status'=>'paid','paid_at'=>'2026-10-20','amount'=>'30.00','title'=>'Pagamento para devolver','team_player_id'=>5,'category_id'=>$incomeCategory,'account_id'=>$account]);$originalRefundId=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();$originalRefundEntry=$entry($originalRefundId);
+    $paymentRefund=[...$creditRefund,'category_id'=>$paymentRefundCategory,'title'=>'Devolucao de pagamento de teste','amount'=>'10.00','refund_original_id'=>$originalRefundId,'request_key'=>hash('sha256','payment refund entry')];
+    $beforePaymentRefund=financeTeamCashSummary($pdo);$beforePaymentRefundCount=$count();
+    file_put_contents($root.'/_deploy/football-finance-refund-form-preview.html',ffRoute('create.php'));
+    foreach([['refund_original_id'=>0],['refund_original_id'=>$seedDeposit],['team_player_id'=>6],['amount'=>'31.00'],['paid_at'=>'2026-10-19'],['refund_reason'=>''],['status'=>'pending'],['payment_method'=>'player_credit']] as $invalid){ffRoute('store.php',[...$paymentRefund,...$invalid]);ffCheck($count()===$beforePaymentRefundCount&&financeTeamCashSummary($pdo)===$beforePaymentRefund,'Devolucao de pagamento invalida alterou saldo');}
+    ffUploadRoute($paymentRefund,$png,'devolucao.png',true);$paymentRefundEntry=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();$afterPaymentRefund=financeTeamCashSummary($pdo);
+    ffCheck($afterPaymentRefund['cash']===$beforePaymentRefund['cash']-1000&&$afterPaymentRefund['reserved']===$beforePaymentRefund['reserved']&&$afterPaymentRefund['free']===$beforePaymentRefund['free']-1000&&financeTeamCreditBalance($pdo,5)===2000,'Devolucao de pagamento mexeu no credito ou nao saiu do caixa');
+    ffCheck(is_file($fixture.'/web/'.$entry($paymentRefundEntry)['receipt_path']),'Comprovante opcional da devolucao nao foi preservado');
+    ffCheck($entry($originalRefundId)===$originalRefundEntry&&financeTeamPaymentRefunded($pdo,$originalRefundId)===1000,'Devolucao alterou recebimento original ou perdeu vinculo');
+    ffRoute('store.php',$paymentRefund);ffCheck($count()===$beforePaymentRefundCount+1&&financeTeamCashSummary($pdo)===$afterPaymentRefund,'Reenvio duplicou devolucao de pagamento');
+    ffCheck(str_contains(ffRoute('store.php',[...$paymentRefund,'amount'=>'11.00']),'utilizado'),'Chave de devolucao reutilizada com outro valor');
+    ffCheck(str_contains(ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$originalRefundId,'reason'=>'Cancelar original devolvido']),'devolucoes'),'Cancelou original com devolucao ativa');
+    ffRoute('update.php',[...$input,'title'=>'Alteracao proibida','status'=>'paid','paid_at'=>'2026-10-20','edit_revision'=>(string)financeTeamEditRevision($pdo,$originalRefundId)],['id'=>$originalRefundId]);ffCheck($entry($originalRefundId)===$originalRefundEntry,'Editou original com devolucao ativa');
+    ffRoute('store.php',[...$paymentRefund,'amount'=>'20.00','request_key'=>hash('sha256','second partial refund')]);ffCheck(financeTeamPaymentRefunded($pdo,$originalRefundId)===3000,'Segunda devolucao parcial incorreta');
+    $afterFullRefund=financeTeamCashSummary($pdo);ffRoute('store.php',[...$paymentRefund,'amount'=>'0.01','request_key'=>hash('sha256','excess refund')]);ffCheck(financeTeamCashSummary($pdo)===$afterFullRefund,'Devolveu acima do recebimento original');
+    file_put_contents($root.'/_deploy/football-finance-refund-history-preview.html',ffRoute('time_elenco.php',[],['entry_id'=>$originalRefundId]));
+    ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$paymentRefundEntry,'reason'=>'Corrigir devolucao parcial']);ffCheck(financeTeamPaymentRefunded($pdo,$originalRefundId)===2000&&financeTeamCreditBalance($pdo,5)===2000,'Cancelar devolucao nao liberou limite do pagamento');
+    $requests=[];$beforeConcurrentRefund=$count();foreach([1,2] as $n){$post=[...$paymentRefund,'amount'=>'7.00','request_key'=>hash('sha256','parallel refund '.$n)];$code='$actor=991;$_POST='.var_export($post,true).';$_GET=[];$_FILES=[];$_SERVER["REQUEST_METHOD"]="POST";usleep(100000);require '.var_export($fixture.'/web/admin/financeiro/store.php',true).';';$process=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);$requests[]=[$process,$pipes];}
+    $refundSuccesses=0;foreach($requests as [$process,$pipes]){$out=stream_get_contents($pipes[1]);$errors=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);ffCheck(proc_close($process)===0&&$errors==='','Erro na concorrencia da devolucao');if(str_contains($out,'REDIRECT:'))$refundSuccesses++;}
+    ffCheck($refundSuccesses===1&&$count()===$beforeConcurrentRefund+1&&financeTeamPaymentRefunded($pdo,$originalRefundId)===2700,'Devolucoes concorrentes excederam o limite');
+    $beforeFailedRefund=financeTeamCashSummary($pdo);$failedRefundCount=$count();$refundFiles=glob($fixture.'/web/storage/uploads/finance_receipts/*');
+    $pdo->exec("CREATE TRIGGER fail_refund_history BEFORE INSERT ON finance_team_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic refund failure'");ffUploadRoute([...$paymentRefund,'amount'=>'1.00','request_key'=>hash('sha256','failed payment refund')],$png,'devolucao.png',true);$pdo->exec('DROP TRIGGER fail_refund_history');
+    ffCheck(glob($fixture.'/web/storage/uploads/finance_receipts/*')===$refundFiles&&$count()===$failedRefundCount&&financeTeamCashSummary($pdo)===$beforeFailedRefund&&financeTeamPaymentRefunded($pdo,$originalRefundId)===2700,'Falha de historico deixou devolucao parcial');
+    $pdo->prepare('UPDATE finance_categories SET name=? WHERE id=?')->execute(['Reembolso de pagamento',$paymentRefundCategory]);
+    ffRoute('store.php',[...$paymentRefund,'amount'=>'1.00','request_key'=>hash('sha256','renamed refund category')]);ffCheck(financeTeamPaymentRefunded($pdo,$originalRefundId)===2800,'Renomear categoria quebrou o vinculo de devolucao');
+    $pdo->prepare('UPDATE finance_categories SET name=? WHERE id=?')->execute(['Devolução de pagamento',$paymentRefundCategory]);
+    $creditPage=ffRoute('time_creditos.php');ffCheck(!str_contains($creditPage,'id="creditForm"')&&!str_contains($creditPage,'cancel_use'),'Pagina de creditos ainda contem formulario ou cancelamento');
     file_put_contents($root.'/_deploy/football-finance-treasury-preview.html',ffRoute('time_caixas.php'));file_put_contents($root.'/_deploy/football-finance-credit-preview.html',ffRoute('time_creditos.php'));
     ffCheck($entry($legacyId)===$legacy,'Novas operacoes alteraram o legado');
     // Explicit cash direction, identified payer vs actor, and paid-only impact.

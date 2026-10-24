@@ -14,4 +14,5 @@ try{
   else financeTeamCreditRecord($pdo,$_POST,$actor,null,$_FILES['receipt']??[]);
  }else throw new DomainException('Acao invalida.');
 }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code($e instanceof DomainException?422:500);exit($e instanceof DomainException?htmlspecialchars($e->getMessage()):'Operacao nao concluida. Reabra o formulario e confira o historico antes de repetir.');}
+if($section==='credit'&&($_POST['action']??'')==='cancel_use'){redirect(PROJECT_URL.'/admin/financeiro/time_elenco.php?credit_id='.(int)$_POST['id']);exit;}
 redirect(PROJECT_URL.'/admin/financeiro/'.($section==='treasury'?'time_caixas.php':'time_creditos.php'));
