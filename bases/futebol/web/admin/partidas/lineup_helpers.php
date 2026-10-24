@@ -735,7 +735,15 @@ function matchLineupCopyOwnFormations(PDO $pdo, int $matchId, bool $training, bo
             }
         }
         if (!$training) {
-            foreach (array_slice($resolved['available'], 0, max(0, min(8, (int)($team['reserves_count'] ?? 8)))) as $member) {
+            // Available roster members come first; registered players without a roster row
+            // can also fill the bench. Keep players assigned to either formation out.
+            $reservePool = $resolved['available'];
+            $known = $resolved['assigned'];
+            foreach ($reservePool as $member) $known[(int)$member['player_id']] = true;
+            foreach ($pdo->query("SELECT id AS player_id FROM players WHERE status='active' ORDER BY name,id")->fetchAll(PDO::FETCH_ASSOC) as $member) {
+                if (!isset($known[(int)$member['player_id']])) $reservePool[] = $member;
+            }
+            foreach (array_slice($reservePool, 0, max(0, min(8, (int)($team['reserves_count'] ?? 7)))) as $member) {
                 $selected[] = [$member, 'reserve', 'team_1'];
             }
         }

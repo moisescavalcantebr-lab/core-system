@@ -184,7 +184,8 @@ try {
     $readyPage=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($readyPage,'Partida preparada')&&str_contains($readyPage,'/partidas/start.php?id='.$friendlyMatchId)&&str_contains($readyPage,'Visitante'),'Partidas nao exibiu o jogo confirmado com inicio');file_put_contents($root.'/_deploy/football-prepared-match-preview.html',$readyPage);
     trackingCheck(str_contains(trackingRoute($routes.'player/partidas_confirm.php',['_csrf'=>'test','status'=>'declined'],['id'=>$friendlyMatchId],2),'administracao'),'Confirmacao antiga alterou escala administrativa');
     $friendlyRows = $pdo->query('SELECT * FROM match_lineup WHERE match_id='.$friendlyMatchId.' ORDER BY player_id')->fetchAll(PDO::FETCH_ASSOC);
-    trackingCheck(array_map('intval',array_column($friendlyRows,'player_id'))===[1,2], 'Amistoso incluiu jogadores do segundo time');
+    trackingCheck(array_map('intval',array_column($friendlyRows,'player_id'))===[1,2,5], 'Amistoso incluiu jogadores do segundo time');
+    trackingCheck($friendlyRows[2]['status']==='reserve','Jogador sem vinculo em Meu Time nao preencheu reserva');
     $chosen = array_values(array_filter($friendlyRows, static fn($row) => (int)$row['player_id'] === 2));
     trackingCheck(count($chosen)===1 && $chosen[0]['status']==='starter' && $chosen[0]['slot_group']==='atacante' && (int)$chosen[0]['slot_index']===0, 'Amistoso nao copiou posicao escolhida');
     trackingCheck((int)$pdo->query('SELECT position_id FROM players WHERE id=2')->fetchColumn()===$winger, 'Amistoso alterou posicao principal');
@@ -321,6 +322,18 @@ try {
     file_put_contents($fixture.'/test-plan', 'Plano Start');
     trackingCheck(str_contains(trackingRoute($routes.'test-menu.php'),'/admin/classificacao/'),'Classificacao desapareceu no Start');
     foreach (['championship'=>$champView,'training'=>$trainingView,'tracking-edit'=>trackingRoute($routes.'competicoes/edit.php',[],['id'=>$champId]),'tracking-index'=>trackingRoute($routes.'competicoes/index.php')] as $key=>$html) file_put_contents($root.'/_deploy/football-'.$key.'-preview.html',$html);
+    // Bench capacity must include registered players who have no team_roster row.
+    for($playerId=6;$playerId<=15;$playerId++)$pdo->prepare("INSERT INTO players(id,name,status) VALUES(?,?,'active')")->execute([$playerId,'Disponivel '.$playerId]);
+    $pdo->exec('UPDATE team_profile SET formations_count=1 WHERE id=1');
+    foreach([0,2,7,8] as $benchLimit){
+        $pdo->exec('UPDATE team_profile SET reserves_count='.$benchLimit.' WHERE id=1');
+        $pdo->prepare("INSERT INTO matches(competition_id,participant_a,participant_b,status,lineup_mode,preparation_state) VALUES(?,'Meu Time','Teste de reservas','scheduled','team_roster','draft')")->execute([$friendlyId]);
+        $benchMatch=(int)$pdo->lastInsertId();matchLineupSyncTeamRosterSnapshot($pdo,$benchMatch,true);
+        trackingCheck((int)$pdo->query("SELECT COUNT(*) FROM match_lineup WHERE match_id=$benchMatch AND status='reserve'")->fetchColumn()===$benchLimit,'Reservas nao respeitaram quantidade configurada: '.$benchLimit);
+        $savedBench=$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$benchMatch.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+        $pdo->exec('UPDATE team_profile SET reserves_count=1 WHERE id=1');matchLineupSyncTeamRosterSnapshot($pdo,$benchMatch,true);
+        trackingCheck($savedBench===$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$benchMatch.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),'Configuracao posterior alterou escala salva');
+    }
     echo "PASS: amistoso com posicao alternativa, Ver Partida/Escalacao sem fatal, vagas vazias, avatares, snapshots preservados, campeonato, treino, classificacao 3/1/0, rollback e permissoes.\n";
 } finally {
     $pdo->exec('DROP DATABASE IF EXISTS `'.$database.'`');
