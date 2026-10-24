@@ -8,7 +8,7 @@
 .c-team-page .c-page-content { gap: 8px; }
 .c-team-view-tabs { display: none; }
 .c-team-page .c-team-layout { height: var(--team-board-height, 640px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "time1 available" "info info"; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; align-items: stretch; }
-.c-team-page .c-team-layout[data-team-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "time1 time2" "available available" "info info"; grid-template-rows: minmax(0, 1fr) var(--team-pool-height, 190px) auto; }
+.c-team-page .c-team-layout[data-team-count="2"] { grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(220px,.9fr); grid-template-areas: "time1 time2 available" "info info info"; grid-template-rows: minmax(0,1fr) auto; }
 .c-team-page .c-team-field-card { display: grid; grid-template-rows: auto minmax(0, 1fr); align-content: start; gap: 8px; min-height: 0; }
 .c-team-page .c-team-field-card h3, .c-team-page .c-team-available-header h3 { margin: 0; font-size: 13px; line-height: 20px; }
 .c-team-page .c-team-field-card h3 { display: flex; justify-content: space-between; gap: 8px; }
@@ -33,7 +33,7 @@
 .c-team-penalty-arc--bottom { bottom: calc(16% - 9px); clip-path: inset(0 0 50%); }
 .c-team-page .c-team-token { width: clamp(46px, 19cqw, 76px); transform: translate(-50%, -50%); gap: 1px; }
 .c-team-page .c-team-token-avatar, .c-team-page .c-team-available-player .c-team-avatar-initial { width: var(--team-avatar-size); height: var(--team-avatar-size); max-width: none; border: 2px solid #e1ffea; color: #174a32; background: linear-gradient(145deg, #edfff3, #9fd9b8); box-shadow: 0 2px 7px #001b2670; font-size: 12px !important; margin: 0; }
-.c-team-page .c-team-token strong { width: 100%; max-width: 100%; margin-top: 2px; padding: 2px 4px; background: #082b23d9; border-radius: 4px; font-size: clamp(9px, 3cqw, 12px); line-height: 1.1; }
+.c-team-page .c-team-token strong { box-sizing: border-box; width: 100%; max-width: 100%; margin-top: 2px; padding: 2px 4px; background: #082b23d9; border-radius: 4px; font-size: clamp(9px, 3cqw, 12px); line-height: 1.1; }
 .c-team-page .c-team-token > span:not(.c-team-token-avatar) { position: absolute; top: calc(var(--team-avatar-size) - 8px); left: calc(50% + var(--team-avatar-size) / 2 - 4px); transform: translateX(-50%); padding: 1px 3px; margin: 0; border: 1px solid #a9e4ba88; background: #082b23f2; border-radius: 3px; color: #ddf9e5; font-size: 8px; line-height: 1.1; opacity: 1; }
 .c-team-page .c-team-position-slot { width: var(--team-avatar-size); height: var(--team-avatar-size); font-size: 10px; color: #e5ffedaa; border-color: #e5ffed66; background: #09362633; box-shadow: none; }
 .c-team-page .c-team-token:focus-within form { opacity: 1; }
@@ -100,17 +100,11 @@ document.addEventListener('DOMContentLoaded',()=>{
    const bottom=(footer?.getBoundingClientRect().height||0)+(main?parseFloat(getComputedStyle(main).paddingBottom)||0:0)+(parseFloat(getComputedStyle(document.body).paddingBottom)||0)+8;
    const height=Math.max(280,(window.visualViewport?.height||innerHeight)-layout.getBoundingClientRect().top-bottom);
    layout.style.setProperty('--team-board-height',height+'px');
-   if(!mobile&&fields.length===2){
-     const columns=Math.max(1,Math.min(12,Math.floor(layout.clientWidth/64)));
-     const needed=36+Math.max(1,Math.ceil(Math.min(players.length,30)/columns))*76;
-     const maximum=Math.max(100,height-page.querySelector('.c-team-info-card').getBoundingClientRect().height-24-288);
-     layout.style.setProperty('--team-pool-height',Math.min(height*.4,maximum,Math.max(120,needed))+'px');
-   }
    let pitch=0;
    fields.forEach(field=>{if(!field.getClientRects().length)return;const heading=field.querySelector('h3');const h=Math.max(180,Math.min(field.clientHeight-heading.offsetHeight-8,field.clientWidth/.75));field.style.setProperty('--team-pitch-height',h+'px');pitch=h;});
    page.style.setProperty('--team-avatar-size',Math.min(44,Math.max(28,Math.floor((pitch||400)*.085)))+'px');
    if(!mobile||active==='available'){
-     const columns=Math.max(1,Math.min(mobile?6:(fields.length===2?12:6),Math.floor(stage.clientWidth/64)));
+     const columns=Math.max(1,Math.min(6,Math.floor(stage.clientWidth/64)));
      const cellHeight=parseFloat(page.style.getPropertyValue('--team-avatar-size'))+38;
      const rows=Math.max(1,Math.floor(stage.clientHeight/cellHeight));const updated=Math.max(1,Math.min(30,columns*rows));
      if(capacity!==updated){capacity=updated;index=0;}

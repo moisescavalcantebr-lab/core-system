@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, '../..');
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
-    for (const [width,height] of [[1280,900],[1024,768],[1194,634],[360,800],[390,667]]) {
+    for (const [width,height] of [[1280,900],[1024,768],[1194,634],[1183,553],[360,800],[390,667]]) {
       if(process.env.TEAM_VIEWPORTS&&!process.env.TEAM_VIEWPORTS.split(',').includes(String(width)))continue;
       const page = await browser.newPage({ viewport: { width, height } });
       const errors = [];
@@ -30,7 +30,7 @@ const root = path.resolve(__dirname, '../..');
         if (width > 900) {
           if (expected === 2) {
             const second = await page.locator('[data-team-key=time_2]').boundingBox();
-            if(first.x+first.width>second.x+1||Math.abs(first.y-second.y)>1||available.y<first.y+first.height-1)throw new Error('Dois campos devem ficar lado a lado, com disponiveis abaixo');
+            if(first.x+first.width>second.x+1||Math.abs(first.y-second.y)>1||available.x<second.x+second.width-1||Math.abs(available.y-first.y)>1)throw new Error('Dois campos e disponiveis devem ficar lado a lado');
           }else if (first.x + first.width > available.x + 1 || Math.abs(first.y - available.y) > 1) throw new Error('Disponiveis nao estao a direita do Time 1');
         } else {
           if(available!==null)throw new Error('Disponiveis devem usar aba propria no celular');
@@ -45,6 +45,13 @@ const root = path.resolve(__dirname, '../..');
         for (const field of await page.locator('.c-team-field:visible').all()) {
           const box = await field.boundingBox();
           if (!box || box.width < 160 || box.height < 220) throw new Error('Campo mal dimensionado');
+        }
+        if (count === 'full-roster') {
+          const overlap = await page.locator('.c-team-field:visible').evaluateAll(fields => fields.some(field => {
+            const names = [...field.querySelectorAll('.c-team-token strong')].map(el => el.getBoundingClientRect());
+            return names.some((a,i) => names.slice(i+1).some(b => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
+          }));
+          if (overlap) throw new Error(`Nomes sobrepostos no campo ${width}`);
         }
         await page.locator('[data-team-hide-x]').first().uncheck();
         await page.locator('[data-team-hide-x]').first().check();
