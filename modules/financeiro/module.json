@@ -2,7 +2,7 @@
   "name": "financeiro",
   "label": "Financeiro",
   "description": "Controle financeiro simples com entradas, saidas, categorias e status.",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "type": "project",
   "kind": "main",
   "access_scope": "free",

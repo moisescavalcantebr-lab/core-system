@@ -1,5 +1,26 @@
 <?php
 declare(strict_types=1);
+function financeTeamCreditCategoryId(PDO $pdo):int{
+ $q=$pdo->query("SELECT id FROM finance_categories WHERE template_key='team_credit_deposit' AND type='income' AND status='active' ORDER BY id LIMIT 1");$id=(int)$q->fetchColumn();
+ if(!$id)throw new DomainException('Categoria de creditos indisponivel. Confira as categorias do time.');return $id;
+}
+function financeTeamIsCreditCategory(PDO $pdo,int $id):bool{
+ if($id<=0)return false;$q=$pdo->prepare('SELECT template_key FROM finance_categories WHERE id=?');$q->execute([$id]);return $q->fetchColumn()==='team_credit_deposit';
+}
+/** System migration: classify only proven, uncategorized deposits. Never replay money. */
+function financeTeamCategorizeCreditDeposits(PDO $pdo):int{
+ $categoryId=financeTeamCreditCategoryId($pdo);$count=0;financeTeamTransaction($pdo);
+ try{
+  $entries=$pdo->query("SELECT e.* FROM finance_entries e JOIN finance_team_credit_movements m ON m.entry_id=e.id WHERE e.category_id IS NULL AND e.type='income' AND e.source='team_credit_deposit' AND m.kind='deposit' AND m.amount=e.amount AND ((e.status='paid' AND m.status='active') OR (e.status='canceled' AND m.status='canceled')) AND EXISTS(SELECT 1 FROM finance_team_history h WHERE h.entry_id=e.id) ORDER BY e.id FOR UPDATE")->fetchAll(PDO::FETCH_ASSOC);
+  foreach($entries as $before){
+   $id=(int)$before['id'];$pdo->prepare('UPDATE finance_entries SET category_id=?,updated_at=updated_at WHERE id=? AND category_id IS NULL')->execute([$categoryId,$id]);
+   $q=$pdo->prepare('SELECT * FROM finance_entries WHERE id=?');$q->execute([$id]);$after=$q->fetch(PDO::FETCH_ASSOC);
+   foreach(['_tags'=>financeTeamEntryTagSnapshot($pdo,$id),'_account_id'=>financeTeamEntryAccount($pdo,$id),'_refunded_amount'=>financeTeamDecimal(financeTeamPaymentRefunded($pdo,$id))] as $key=>$value){$before[$key]=$value;$after[$key]=$value;}
+   $pdo->prepare("INSERT INTO finance_team_history(entry_id,action,actor_user_id,reason,before_json,after_json) VALUES(?,'categorized',0,?,?,?)")->execute([$id,'Classificacao automatica de deposito de credito identificado, sem alterar valores ou saldos.',json_encode($before,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),json_encode($after,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);$count++;
+  }
+  $pdo->commit();return $count;
+ }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
 function financeTeamCreditBalance(PDO $pdo,int $player):int{$s=$pdo->prepare("SELECT COALESCE(SUM(CASE WHEN m.kind='deposit' THEN m.amount ELSE -m.amount END),0) FROM finance_team_credit_movements m LEFT JOIN finance_entries e ON e.id=m.entry_id WHERE m.player_id=? AND m.status='active' AND (m.entry_id IS NULL OR e.status='paid')");$s->execute([$player]);return financeTeamSignedCents((string)$s->fetchColumn());}
 function financeTeamCashSummary(PDO $pdo):array{
  $cash=0;foreach(financeTeamAccounts($pdo) as $account)$cash+=financeTeamAccountBalance($pdo,(int)$account['id']);
@@ -32,7 +53,7 @@ function financeTeamCreditRecord(PDO $pdo,array $input,int $actor,?array $reques
   if($kind==='refund'){financeTeamAccountValid($pdo,$accountId);financeTeamAccountDate($pdo,$accountId,$date);if(financeTeamAccountBalance($pdo,$accountId)<$amount)throw new DomainException('Saldo insuficiente no caixa selecionado.');$uploadedReceipt=financeTeamRefundReceipt($receiptFile);}
   $entryId=null;$before=null;
   if($kind==='use'){$s=$pdo->prepare('SELECT id FROM finance_team_charges WHERE id=? FOR UPDATE');$s->execute([$chargeId]);$before=financeTeamChargeSnapshot($pdo,(int)$chargeId);if($before['status']!=='open'||$amount>financeTeamCents($before['remaining_amount']))throw new DomainException('Valor maior que a cobranca em aberto.');}
-  else{$pdo->prepare("INSERT INTO finance_entries(category_id,type,title,description,amount,party_type,party_module,party_id,party_name,paid_at,status,source,payment_method,receipt_path,created_by_user_id,updated_by_user_id) VALUES(?,?,?,?,?,?,?,?,?,?,'paid',?,?,?,?,?)")->execute([$kind==='refund'?financeTeamRefundCategoryId($pdo,'credit'):null,$kind==='deposit'?'income':'expense',$kind==='deposit'?'Credito antecipado':$refundTitle,'Credito de '.$owner['party_name'].($description!==''?' · '.$description:''),financeTeamDecimal($amount),$payer['party_type'],$payer['party_module'],$payer['party_id'],$payer['party_name'],$date,$kind==='deposit'?'team_credit_deposit':'team_credit_refund',$method?:null,$uploadedReceipt??$request['receipt_path']??null,$actor,$actor]);$entryId=(int)$pdo->lastInsertId();financeTeamAudit($pdo,$entryId,'created',$actor,null,$reason,$accountId);}
+  else{$pdo->prepare("INSERT INTO finance_entries(category_id,type,title,description,amount,party_type,party_module,party_id,party_name,paid_at,status,source,payment_method,receipt_path,created_by_user_id,updated_by_user_id) VALUES(?,?,?,?,?,?,?,?,?,?,'paid',?,?,?,?,?)")->execute([$kind==='refund'?financeTeamRefundCategoryId($pdo,'credit'):financeTeamCreditCategoryId($pdo),$kind==='deposit'?'income':'expense',$kind==='deposit'?'Credito antecipado':$refundTitle,'Credito de '.$owner['party_name'].($description!==''?' · '.$description:''),financeTeamDecimal($amount),$payer['party_type'],$payer['party_module'],$payer['party_id'],$payer['party_name'],$date,$kind==='deposit'?'team_credit_deposit':'team_credit_refund',$method?:null,$uploadedReceipt??$request['receipt_path']??null,$actor,$actor]);$entryId=(int)$pdo->lastInsertId();financeTeamAudit($pdo,$entryId,'created',$actor,null,$reason,$accountId);}
   $pdo->prepare('INSERT INTO finance_team_credit_movements(player_id,player_name,kind,amount,entry_id,charge_id,movement_date,actor_user_id,request_key,fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?)')->execute([$player,$owner['party_name'],$kind,financeTeamDecimal($amount),$entryId,$chargeId,$date,$actor,$key,$fp]);$id=(int)$pdo->lastInsertId();financeTeamCreditAudit($pdo,$id,'created',$actor,$reason??($description?:null));
   if($before)financeTeamChargeAudit($pdo,(int)$chargeId,'credit_applied',$actor,$before);
   if($request)$pdo->prepare("UPDATE finance_wallet_requests SET status='approved',reviewed_by_user_id=?,reviewed_at=NOW() WHERE id=?")->execute([$actor,$request['id']]);

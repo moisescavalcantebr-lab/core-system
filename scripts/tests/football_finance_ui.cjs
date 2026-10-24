@@ -178,6 +178,7 @@ const root=path.resolve(__dirname,'../..');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
    await page.setContent(fs.readFileSync(path.join(root,'_deploy/football-finance-credit-deposit-preview.html'),'utf8'));
    assert.equal(await page.locator('#creditForm [name=kind]').inputValue(),'deposit');
+   assert((await page.locator('#creditForm').innerText()).includes('Créditos dos jogadores'));
    assert.equal(await page.locator('#creditForm [name=payer_is_owner]').inputValue(),'1');
    assert(await page.locator('#creditForm [name=credit_player_id]').evaluate(e=>e.required));
    assert(await page.locator('#creditForm [name=receipt]').evaluate(e=>e.required&&!e.disabled));

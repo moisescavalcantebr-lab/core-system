@@ -126,3 +126,7 @@ INSERT IGNORE INTO finance_categories(name,type,template_key,is_system)
 INSERT IGNORE INTO finance_categories(name,type,template_key,is_system)
  SELECT 'Devolução de pagamento','expense','team_refund_payment',1
  WHERE NOT EXISTS(SELECT 1 FROM finance_categories WHERE template_key='team_refund_payment');
+
+INSERT IGNORE INTO finance_categories(name,type,template_key,is_system)
+ SELECT 'Créditos dos jogadores','income','team_credit_deposit',1
+ WHERE NOT EXISTS(SELECT 1 FROM finance_categories WHERE template_key='team_credit_deposit');

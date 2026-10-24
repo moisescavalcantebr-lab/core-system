@@ -101,6 +101,7 @@ try{
     $pdo->exec('UPDATE players SET user_id=992 WHERE id=2');
     ffRoute('wallet_request_review.php',['_csrf'=>'test','action'=>'approve','paid_at'=>'2026-10-20'],['id'=>$requestId]);
     $walletId=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();
+    ffCheck((int)$entry($walletId)['category_id']===(int)$pdo->query("SELECT id FROM finance_categories WHERE template_key='team_credit_deposit'")->fetchColumn(),'Credito aprovado sem categoria automatica');
     ffCheck($entry($walletId)['party_module']==='jogadores'&&(int)$entry($walletId)['party_id']===2&&$history($walletId)===1,'Credito aprovado sem origem ou trilha');
     $afterWalletCount=$count();ffRoute('wallet_request_review.php',['_csrf'=>'test','action'=>'approve','paid_at'=>'2026-10-20'],['id'=>$requestId]);ffCheck($count()===$afterWalletCount,'Credito aprovado em duplicidade');
     file_put_contents($fixture.'/project.json',json_encode(['plan_name'=>'Plano Start','billing_cycle'=>'monthly']));
@@ -262,6 +263,7 @@ try{
     ffCheck($count()===$beforeCash,'Falha de anexo alterou o caixa');
     $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFuoAAAAASUVORK5CYII=');
     $reservedBefore=financeTeamCashSummary($pdo);ffUploadRoute($credit,$png);$depositEntry=(int)$pdo->query('SELECT MAX(entry_id) FROM finance_team_credit_movements')->fetchColumn();ffRoute('time_manage_action.php',$credit);ffCheck($count()===$beforeCash+1&&financeTeamCreditBalance($pdo,1)===2000&&financeTeamAccountBalance($pdo,$account)===12000,'Deposito nao entrou uma unica vez no caixa');
+    ffCheck((int)$entry($depositEntry)['category_id']===(int)$pdo->query("SELECT id FROM finance_categories WHERE template_key='team_credit_deposit'")->fetchColumn(),'Deposito administrativo sem categoria automatica');
     $creditReceipt=$entry($depositEntry)['receipt_path'];ffCheck(is_file($fixture.'/web/'.$creditReceipt),'Comprovante nao persistiu junto ao credito');
     ffCheck(str_contains(ffRoute('time_elenco.php',[],['entry_id'=>$depositEntry]),'Ver comprovante'),'Historico sem comprovante');
     $reservedAfter=financeTeamCashSummary($pdo);ffCheck($reservedAfter['cash']===$reservedBefore['cash']+2000&&$reservedAfter['reserved']===$reservedBefore['reserved']+2000&&$reservedAfter['free']===$reservedBefore['free'],'Credito aumentou saldo livre ou nao reservou caixa');
@@ -363,6 +365,22 @@ try{
     $pdo->prepare('UPDATE finance_categories SET name=? WHERE id=?')->execute(['Devolução de pagamento',$paymentRefundCategory]);
     $creditPage=ffRoute('time_creditos.php');ffCheck(!str_contains($creditPage,'id="creditForm"')&&!str_contains($creditPage,'cancel_use'),'Pagina de creditos ainda contem formulario ou cancelamento');
     file_put_contents($root.'/_deploy/football-finance-treasury-preview.html',ffRoute('time_caixas.php'));file_put_contents($root.'/_deploy/football-finance-credit-preview.html',ffRoute('time_creditos.php'));
+    // Backfill only linked deposits; preserve all money, metadata and manual classifications.
+    $depositCategory=financeTeamCreditCategoryId($pdo);
+    $pdo->exec('UPDATE finance_entries SET category_id=NULL,updated_at=updated_at WHERE id IN ('.$depositEntry.','.$ownerEntry.')');
+    $pdo->prepare('UPDATE finance_entries SET category_id=?,updated_at=updated_at WHERE id=?')->execute([$incomeCategory,$seedDeposit]);$manualCategoryEntry=$entry($seedDeposit);
+    $pdo->exec("INSERT INTO finance_entries(type,title,amount,status,source) VALUES('income','Origem sem movimento de credito',2,'paid','team_credit_deposit')");$unlinkedDeposit=(int)$pdo->lastInsertId();$unlinkedBefore=$entry($unlinkedDeposit);
+    $beforeCategorization=[$entry($depositEntry),$entry($ownerEntry)];$categoryCash=financeTeamCashSummary($pdo);$creditRows=$pdo->query('SELECT * FROM finance_team_credit_movements ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);$categoryHistory=(int)$pdo->query('SELECT COUNT(*) FROM finance_team_history')->fetchColumn();
+    $pdo->exec("CREATE TRIGGER fail_credit_category BEFORE INSERT ON finance_team_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic categorization failure'");
+    $categoryFailed=false;try{financeTeamCategorizeCreditDeposits($pdo);}catch(Throwable $e){$categoryFailed=true;}$pdo->exec('DROP TRIGGER fail_credit_category');
+    ffCheck($categoryFailed&&[$entry($depositEntry),$entry($ownerEntry)]===$beforeCategorization,'Falha na auditoria deixou categoria parcialmente aplicada');
+    ffCheck(financeTeamCategorizeCreditDeposits($pdo)===2,'Classificacao nao encontrou exatamente os depositos vinculados sem categoria');
+    foreach($beforeCategorization as $previous){$expected=[...$previous,'category_id'=>$depositCategory];$actual=$entry((int)$previous['id']);ffCheck((int)$actual['category_id']===$depositCategory,'Categoria nao preenchida');unset($expected['category_id'],$actual['category_id']);ffCheck($actual===$expected,'Classificacao alterou valor, datas, estado ou responsaveis');}
+    ffCheck(financeTeamCashSummary($pdo)===$categoryCash&&$pdo->query('SELECT * FROM finance_team_credit_movements ORDER BY id')->fetchAll(PDO::FETCH_ASSOC)===$creditRows,'Classificacao movimentou caixa ou credito');
+    ffCheck($entry($seedDeposit)===$manualCategoryEntry&&$entry($unlinkedDeposit)===$unlinkedBefore,'Classificacao sobrescreveu categoria ou presumiu credito sem vinculo');
+    ffCheck(financeTeamCategorizeCreditDeposits($pdo)===0&&(int)$pdo->query('SELECT COUNT(*) FROM finance_team_history')->fetchColumn()===$categoryHistory+2,'Repetir classificacao duplicou historico');
+    $classifiedHtml=ffRoute('time_elenco.php',[],['entry_id'=>$ownerEntry]);ffCheck(str_contains($classifiedHtml,'Categoria definida')&&str_contains($classifiedHtml,'Sistema')&&str_contains($classifiedHtml,'Antes e depois'),'Classificacao sem trilha de auditoria legivel');
+    ffCheck(str_contains(ffRoute('store.php',[...$input,'category_id'=>$depositCategory]),'Adicionar credito'),'Lancamento comum usou categoria de credito sem saldo vinculado');
     ffCheck($entry($legacyId)===$legacy,'Novas operacoes alteraram o legado');
     // Explicit cash direction, identified payer vs actor, and paid-only impact.
     $cash=fn()=>(int)$pdo->query("SELECT CAST(COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE -amount END),0)*100 AS SIGNED) FROM finance_entries WHERE status='paid'")->fetchColumn();
