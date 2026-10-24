@@ -73,8 +73,10 @@ function ensureMatchAttendanceSchema(PDO $pdo): void
 ensureMatchCardColumns($pdo);
 ensureMatchAttendanceSchema($pdo);
 
-if(matchAgendaFree()&&!(int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status='live'")->fetchColumn()){
-    ob_start(); ?><div class="c-page"><div class="c-page-header"><h1 class="c-page-title">Partida em andamento</h1></div><div class="c-page-content"><?php flash_show(); ?><section class="c-card"><p>Nenhuma partida em andamento.</p><p>Os agendamentos e a preparacao do time ficam dentro de Amistoso.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Abrir competicoes</a></section></div></div><?php $content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
+$readyMatchCount=0;
+if(matchAgendaFree()){$readyQuery=$pdo->prepare("SELECT COUNT(*) FROM matches m JOIN competitions c ON c.id=m.competition_id WHERE m.status='scheduled' AND m.preparation_state='confirmed' AND m.match_date>=? AND c.context='external' AND c.type='friendly'");$readyQuery->execute([matchAgendaToday().' 00:00:00']);$readyMatchCount=(int)$readyQuery->fetchColumn();}
+if(matchAgendaFree()&&!$readyMatchCount&&!(int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status='live'")->fetchColumn()){
+    ob_start(); ?><div class="c-page"><div class="c-page-header"><h1 class="c-page-title">Partida em andamento</h1></div><div class="c-page-content"><?php flash_show(); ?><section class="c-card"><p>Nenhuma partida em andamento.</p><p>A partida aparecera aqui quando a escalacao estiver confirmada, com os detalhes e o botao Iniciar partida.</p><p>Os agendamentos e a preparacao do time ficam dentro de Amistoso.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Abrir competicoes</a></section></div></div><?php $content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
 }
 
 
@@ -95,15 +97,18 @@ if (!$currentMatch) {
 
 $nextMatch = null;
 if (!$currentMatch) {
-    $nextMatch = $pdo->query("
+    $nextFilter=matchAgendaFree()?" AND m.preparation_state='confirmed' AND m.match_date>=? AND c.context='external' AND c.type='friendly'":'';
+    $nextQuery = $pdo->prepare("
         SELECT m.*, e.name AS event_name, c.name AS competition_name, c.type AS competition_type, c.context AS competition_context
         FROM matches m
         LEFT JOIN match_events e ON e.id = m.event_id
         LEFT JOIN competitions c ON c.id = m.competition_id
-        WHERE m.status = 'scheduled'
+        WHERE m.status = 'scheduled' {$nextFilter}
         ORDER BY COALESCE(m.match_date, m.created_at) ASC
         LIMIT 1
-    ")->fetch(PDO::FETCH_ASSOC) ?: null;
+    ");
+    $nextQuery->execute(matchAgendaFree()?[matchAgendaToday().' 00:00:00']:[]);
+    $nextMatch=$nextQuery->fetch(PDO::FETCH_ASSOC)?:null;
 }
 
 $currentIsFriendlyExternal = $currentMatch
@@ -147,8 +152,8 @@ ob_start();
             </span>
         <?php elseif ($nextMatch): ?>
             <span class="c-live-pill">
-                <span>Proxima</span>
-                <b>Agendada</b>
+                <span><?= matchAgendaFree()?'Preparada':'Proxima' ?></span>
+                <b><?= matchAgendaFree()?'Escalacao confirmada':'Agendada' ?></b>
                 <strong><?= htmlspecialchars($nextMatch['participant_a']) ?></strong>
                 <em>x</em>
                 <strong><?= htmlspecialchars($nextMatch['participant_b'] ?? '-') ?></strong>
@@ -173,7 +178,7 @@ ob_start();
                 <?php if ($nextMatch): ?>
                     <div class="c-next-match-card">
                         <div class="c-next-match-main">
-                            <span>Proxima partida</span>
+                            <span><?= matchAgendaFree()?'Partida preparada':'Proxima partida' ?></span>
                             <strong><?= htmlspecialchars($nextMatch['participant_a']) ?> <small>x</small> <?= htmlspecialchars($nextMatch['participant_b'] ?? '-') ?></strong>
                         </div>
                         <div class="c-next-match-info">

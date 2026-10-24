@@ -177,9 +177,11 @@ try {
     trackingCheck(str_contains(trackingRoute($routes.'partidas/start.php',['_csrf'=>'test'],['id'=>$friendlyMatchId]),'Confirme'),'Iniciou sem confirmar');
     trackingRoute($routes.'partidas/agenda_action.php',$agendaPost);
     trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='draft','Nao iniciou preparacao');
+    trackingCheck(!str_contains(trackingRoute($routes.'partidas/index.php'),'action="'.PROJECT_URL.'/admin/partidas/start.php'),'Rascunho apareceu para iniciar em Partidas');
     $pdo->exec('UPDATE players SET status="inactive" WHERE id=1');trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'action'=>'confirm']),'inativos'),'Confirmou jogador inativo');$pdo->exec('UPDATE players SET status="active" WHERE id=1');
     trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'action'=>'confirm']);
     trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='confirmed','Nao confirmou escalacao');
+    $readyPage=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($readyPage,'Partida preparada')&&str_contains($readyPage,'/partidas/start.php?id='.$friendlyMatchId)&&str_contains($readyPage,'Visitante'),'Partidas nao exibiu o jogo confirmado com inicio');file_put_contents($root.'/_deploy/football-prepared-match-preview.html',$readyPage);
     trackingCheck(str_contains(trackingRoute($routes.'player/partidas_confirm.php',['_csrf'=>'test','status'=>'declined'],['id'=>$friendlyMatchId],2),'administracao'),'Confirmacao antiga alterou escala administrativa');
     $friendlyRows = $pdo->query('SELECT * FROM match_lineup WHERE match_id='.$friendlyMatchId.' ORDER BY player_id')->fetchAll(PDO::FETCH_ASSOC);
     trackingCheck(array_map('intval',array_column($friendlyRows,'player_id'))===[1,2], 'Amistoso incluiu jogadores do segundo time');
