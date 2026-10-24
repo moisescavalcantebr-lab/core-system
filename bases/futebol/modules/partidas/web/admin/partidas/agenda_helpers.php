@@ -1,0 +1,49 @@
+<?php
+declare(strict_types=1);
+function matchAgendaFree():bool{return function_exists('footballPlanIsFree')&&footballPlanIsFree();}
+function matchAgendaApplies(array $match):bool{return matchAgendaFree()&&($match['competition_context']??$match['context']??'')==='external'&&($match['competition_type']??$match['type']??'')==='friendly';}
+function matchAgendaToday():string{return (new DateTimeImmutable('now',new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');}
+function matchAgendaReview(array $match):bool{return ($match['status']??'')==='scheduled'&&!empty($match['match_date'])&&substr($match['match_date'],0,10)<matchAgendaToday();}
+function matchAgendaGet(PDO $pdo,int $id,bool $lock=false):array{$q=$pdo->prepare('SELECT m.*,c.context AS competition_context,c.type AS competition_type,c.name AS competition_name FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.id=?'.($lock?' FOR UPDATE':''));$q->execute([$id]);return $q->fetch(PDO::FETCH_ASSOC)?:[];}
+function matchAgendaBusy(PDO $pdo,int $except=0):bool{$q=$pdo->prepare("SELECT id FROM matches WHERE id<>? AND (status='live' OR (status='scheduled' AND preparation_state IN ('draft','confirmed') AND (match_date IS NULL OR match_date>=?))) LIMIT 1");$q->execute([$except,matchAgendaToday().' 00:00:00']);return (bool)$q->fetchColumn();}
+function matchAgendaLabel(array $match):string{if(matchAgendaReview($match))return 'Revisao pendente';return ['live'=>'Em andamento','finished'=>'Finalizada','canceled'=>'Cancelada'][$match['status']]??(['draft'=>'Em preparacao','confirmed'=>'Escalacao confirmada'][$match['preparation_state']??'none']??'Agendada · aguardando escalacao');}
+function matchAgendaLock(PDO $pdo):void{if($pdo->inTransaction())throw new LogicException('Transacao de agenda ja aberta.');$pdo->beginTransaction();$pdo->query('SELECT id FROM match_agenda_mutex WHERE id=1 FOR UPDATE')->fetchColumn();}
+function matchAgendaReady(PDO $pdo,array $match):void{
+ $q=$pdo->prepare("SELECT COUNT(*) FROM match_lineup WHERE match_id=? AND status='starter'");$q->execute([$match['id']]);if(!(int)$q->fetchColumn()||empty($match['lineup_snapshot_at']))throw new DomainException('Escale pelo menos um titular antes de confirmar.');
+ $q=$pdo->prepare("SELECT COUNT(*) FROM match_lineup l LEFT JOIN players p ON p.id=l.player_id WHERE l.match_id=? AND (p.id IS NULL OR p.status<>'active')");$q->execute([$match['id']]);if((int)$q->fetchColumn())throw new DomainException('Revise os jogadores inativos antes de confirmar ou iniciar.');
+}
+function matchAgendaAction(PDO $pdo,int $id,string $action):void{
+ if(!in_array($action,['prepare','refresh','confirm','release','start'],true))throw new DomainException('Acao invalida.');
+ // Formation migrations must finish before opening the atomic agenda transaction.
+ matchLineupOwnTeam($pdo);matchAgendaLock($pdo);
+ try{
+  $match=matchAgendaGet($pdo,$id,true);if(!$match||!matchAgendaApplies($match))throw new DomainException('Partida indisponivel neste fluxo.');
+  if($action==='start'&&$match['status']==='live'){$pdo->commit();return;}
+  if($match['status']!=='scheduled')throw new DomainException('Esta partida nao permite preparar a escalacao.');
+  if($action!=='release'&&matchAgendaReview($match))throw new DomainException('Partida em revisao. Reagende ou registre o resultado e finalize.');
+  if($action!=='release'&&matchAgendaBusy($pdo,$id))throw new DomainException('Conclua ou desfaça a preparacao da outra partida antes de continuar.');
+  if($action==='release'){$pdo->prepare("UPDATE matches SET preparation_state='none' WHERE id=?")->execute([$id]);}
+  elseif($action==='prepare'||$action==='refresh'){
+   if($action==='refresh'){
+    $q=$pdo->prepare("SELECT COUNT(*) FROM match_confirmations WHERE match_id=? AND (finance_entry_id IS NOT NULL OR payment_status='paid')");$q->execute([$id]);if((int)$q->fetchColumn())throw new DomainException('Existem pagamentos vinculados. Revise individualmente sem substituir a escalacao.');
+    $pdo->prepare('DELETE FROM match_lineup WHERE match_id=?')->execute([$id]);$pdo->prepare('DELETE FROM match_confirmations WHERE match_id=?')->execute([$id]);
+    $pdo->prepare("UPDATE matches SET lineup_snapshot_at=NULL,field_type_snapshot=NULL,field_slots_snapshot_json=NULL WHERE id=?")->execute([$id]);
+   }
+   $pdo->prepare("UPDATE matches SET preparation_state=IF(preparation_state='none' OR ?='refresh','draft',preparation_state) WHERE id=?")->execute([$action,$id]);
+   matchLineupSyncTeamRosterSnapshot($pdo,$id,true);
+  }elseif($action==='confirm'){
+   if(!in_array($match['preparation_state'],['draft','confirmed'],true))throw new DomainException('Prepare a escalacao primeiro.');matchAgendaReady($pdo,$match);
+   $pdo->prepare("UPDATE matches SET preparation_state='confirmed' WHERE id=?")->execute([$id]);
+  }else{
+   if($match['preparation_state']!=='confirmed')throw new DomainException('Confirme a escalacao antes de iniciar.');matchAgendaReady($pdo,$match);
+   $pdo->prepare("UPDATE matches SET status='live' WHERE id=?")->execute([$id]);
+  }
+  $pdo->commit();
+ }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+/** Editing a prepared lineup is serialized with confirmation/start and invalidates confirmation. */
+function matchAgendaEditBegin(PDO $pdo,int $id):bool{
+ $match=matchAgendaGet($pdo,$id);if(!matchAgendaApplies($match))return false;
+ matchAgendaLock($pdo);try{$match=matchAgendaGet($pdo,$id,true);if($match['status']!=='scheduled'||matchAgendaReview($match)||!in_array($match['preparation_state'],['draft','confirmed'],true)||matchAgendaBusy($pdo,$id))throw new DomainException('Prepare esta partida na agenda antes de ajustar os jogadores. Partidas iniciadas ficam preservadas.');$pdo->prepare("UPDATE matches SET preparation_state='draft' WHERE id=?")->execute([$id]);return true;}catch(Throwable $e){$pdo->rollBack();throw $e;}
+}
+function matchAgendaEditGuard(PDO $pdo,int $id):bool{try{return matchAgendaEditBegin($pdo,$id);}catch(DomainException $e){flash('error',$e->getMessage());redirect(PROJECT_URL.'/admin/partidas/index.php');return false;}}

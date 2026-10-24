@@ -29,6 +29,7 @@ if (!empty($match['competition_id'])) {
     $competition = $stmt->fetch(PDO::FETCH_ASSOC);
 }
 
+$match['competition_context']=$competition['context']??'external';$match['competition_type']=$competition['type']??'';
 $competitionContext = (string)($competition['context'] ?? 'external');
 $competitionType = (string)($competition['type'] ?? '');
 $isFriendlyMatch = $competitionContext === 'external' && $competitionType === 'friendly';
@@ -54,10 +55,10 @@ ob_start();
         </div>
 
         <div>
-            <form action="<?= PROJECT_URL ?>/admin/partidas/delete.php?id=<?= (int)$match['id'] ?>" method="POST" style="display:inline;" onsubmit="return confirm('Apagar esta partida?');">
+            <?php if(!matchAgendaApplies($match)||(!matchAgendaReview($match)&&$match['status']==='scheduled')): ?><form action="<?= PROJECT_URL ?>/admin/partidas/delete.php?id=<?= (int)$match['id'] ?>" method="POST" style="display:inline;" onsubmit="return confirm('Apagar esta partida?');">
                 <?= csrf_field(); ?>
                 <button class="c-btn-secondary">Apagar</button>
-            </form>
+            </form><?php endif; ?>
             <a href="<?= $competition ? PROJECT_URL . '/admin/competicoes/view.php?id=' . (int)$competition['id'] : PROJECT_URL . '/admin/partidas/index.php' ?>" class="c-btn-secondary">
                 Voltar
             </a>
@@ -66,6 +67,7 @@ ob_start();
 
     <div class="c-page-content">
         <?php flash_show(); ?>
+        <?php if(matchAgendaReview($match)): ?><p class="c-alert c-alert--info">Revisao pendente: corrija a data para reagendar ou informe os dois placares e finalize. Este jogo nao bloqueia a preparacao de outro.</p><?php endif; ?>
 
         <form action="<?= PROJECT_URL ?>/admin/partidas/update.php?id=<?= (int)$match['id'] ?>" method="POST" class="c-card">
             <?= csrf_field(); ?>
@@ -106,11 +108,11 @@ ob_start();
                     <label>Status</label>
                     <select name="status" class="c-input">
                         <option value="scheduled" <?= ($match['status'] ?? '') === 'scheduled' ? 'selected' : '' ?>>Agendada</option>
-                        <?php if ($liveEnabled || ($match['status'] ?? '') === 'live'): ?>
+                        <?php if ((!matchAgendaApplies($match)&&$liveEnabled) || ($match['status'] ?? '') === 'live'): ?>
                             <option value="live" <?= ($match['status'] ?? '') === 'live' ? 'selected' : '' ?>>Em andamento</option>
                         <?php endif; ?>
                         <option value="finished" <?= ($match['status'] ?? '') === 'finished' ? 'selected' : '' ?>>Finalizada</option>
-                        <option value="canceled" <?= ($match['status'] ?? '') === 'canceled' ? 'selected' : '' ?>>Cancelada</option>
+                        <?php if(!matchAgendaReview($match)&&(!matchAgendaApplies($match)||$match['status']==='scheduled')): ?><option value="canceled" <?= ($match['status'] ?? '') === 'canceled' ? 'selected' : '' ?>>Cancelada</option><?php endif; ?>
                     </select>
                 </div>
             </div>

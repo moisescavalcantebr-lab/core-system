@@ -10,7 +10,7 @@ requireProjectAdmin();
 matchLineupEnsureSchema($pdo);
 
 $title = 'Partidas';
-unset($_SESSION['flash']);
+
 
 $notice = (string)($_GET['notice'] ?? '');
 $noticeMessages = [
@@ -72,6 +72,11 @@ function ensureMatchAttendanceSchema(PDO $pdo): void
 
 ensureMatchCardColumns($pdo);
 ensureMatchAttendanceSchema($pdo);
+
+if(matchAgendaFree()&&!(int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status='live'")->fetchColumn()){
+    ob_start();echo '<div class="c-page"><div class="c-page-content">';flash_show();require __DIR__.'/agenda_list.php';echo '</div></div>';$content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
+}
+
 
 $currentMatch = $pdo->query("
     SELECT m.*, e.name AS event_name, c.name AS competition_name, c.type AS competition_type, c.context AS competition_context
@@ -1021,5 +1026,6 @@ ob_start();
 </style>
 
 <?php
+if(matchAgendaFree())require __DIR__.'/agenda_list.php';
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';

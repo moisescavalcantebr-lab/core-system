@@ -191,7 +191,7 @@ $backUrl = !empty($match['competition_id'])
     ? PROJECT_URL . '/admin/competicoes/view.php?id=' . (int)$match['competition_id']
     : PROJECT_URL . '/admin/partidas/index.php';
 
-if (($match['status'] ?? '') === 'finished' && empty($match['field_type_snapshot'])) {
+if (!matchAgendaApplies($match) && ($match['status'] ?? '') === 'finished' && empty($match['field_type_snapshot'])) {
     matchLineupSaveFieldSnapshot($pdo, (int)$match['id']);
     $stmt->execute([$id]);
     $match = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -248,7 +248,7 @@ foreach ($reserveLineup as $member) {
     $reservePlayersByTeam[$lineupTeam][] = $member + ['lineup_team' => $lineupTeam];
 }
 
-if ($isFriendlyMatch && !$isInternalMatch && ($match['lineup_mode'] ?? 'team_roster') === 'team_roster' && empty($fieldPlayersByTeam['team_1'])) {
+if (!matchAgendaApplies($match) && $isFriendlyMatch && !$isInternalMatch && ($match['lineup_mode'] ?? 'team_roster') === 'team_roster' && empty($fieldPlayersByTeam['team_1'])) {
     matchLineupSyncTeamRosterSnapshot($pdo, (int)$match['id']);
     $lineupStmt->execute([$id]);
     $lineup = $lineupStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -287,19 +287,20 @@ ob_start();
 
         <div>
             <a href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= (int)$match['id'] ?>" class="c-btn-secondary">Editar</a>
-            <?php if (!$isFriendlyMatch && ($match['status'] ?? '') !== 'finished'): ?>
+            <?php if ((!$isFriendlyMatch||matchAgendaApplies($match)) && ($match['status'] ?? '') !== 'finished' && (!matchAgendaApplies($match)||(!matchAgendaReview($match)&&$match['status']==='scheduled'&&($match['preparation_state']??'none')!=='none'))): ?>
                 <a href="<?= PROJECT_URL ?>/admin/partidas/lineup.php?id=<?= (int)$match['id'] ?>" class="c-btn-secondary">Escalação</a>
             <?php endif; ?>
-            <form action="<?= PROJECT_URL ?>/admin/partidas/delete.php?id=<?= (int)$match['id'] ?>" method="POST" style="display:inline;" onsubmit="return confirm('Apagar esta partida?');">
+            <?php if(!matchAgendaApplies($match)||(!matchAgendaReview($match)&&$match['status']==='scheduled')): ?><form action="<?= PROJECT_URL ?>/admin/partidas/delete.php?id=<?= (int)$match['id'] ?>" method="POST" style="display:inline;" onsubmit="return confirm('Apagar esta partida?');">
                 <?= csrf_field(); ?>
                 <button class="c-btn-secondary">Apagar</button>
-            </form>
+            </form><?php endif; ?>
             <a href="<?= $backUrl ?>" class="c-btn-secondary">Voltar</a>
         </div>
     </div>
 
     <div class="c-page-content">
         <?php flash_show(); ?>
+        <?php if(matchAgendaApplies($match)&&$match['status']==='scheduled'): ?><p class="c-alert c-alert--info"><?= htmlspecialchars(matchAgendaLabel($match)) ?>. <a href="<?= PROJECT_URL ?>/admin/partidas/index.php">Abrir agenda para preparar ou revisar</a></p><?php endif; ?>
 
         <div class="c-match-show-layout <?= $isInternalMatch ? 'c-match-show-layout--internal' : '' ?>">
             <div class="c-match-show-details">
@@ -321,7 +322,7 @@ ob_start();
                 </div>
                 <div class="c-match-show-box">
                     <span>Status</span>
-                    <strong><span class="c-badge <?= matchShowStatusBadge($match['status'] ?? null) ?>"><?= htmlspecialchars($statusLabels[$match['status']] ?? $match['status']) ?></span></strong>
+                    <strong><span class="c-badge <?= matchShowStatusBadge($match['status'] ?? null) ?>"><?= htmlspecialchars(matchAgendaApplies($match)?matchAgendaLabel($match):($statusLabels[$match['status']] ?? $match['status'])) ?></span></strong>
                 </div>
                 <?php if (!$isInternalMatch && (!$isFriendlyMatch || $friendlyCardsEnabled)): ?>
                     <div class="c-match-show-box c-match-card-summary">

@@ -36,6 +36,9 @@ if (!$match) {
     redirect(PROJECT_URL . '/admin/partidas/index.php');
 }
 
+$agendaMatch=matchAgendaGet($pdo,$id);
+if(matchAgendaApplies($agendaMatch)&&$agendaMatch['status']!=='live'){http_response_code(422);exit('Use a agenda para escalar e iniciar. Jogos em revisao devem ser finalizados pela revisao.');}
+
 $pdo->exec("
     CREATE TABLE IF NOT EXISTS match_attendance (
         id INT AUTO_INCREMENT PRIMARY KEY,

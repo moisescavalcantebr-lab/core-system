@@ -188,6 +188,9 @@ if (!$match) {
     redirect(PROJECT_URL . '/admin/partidas/index.php?notice=not_found');
 }
 
+$agendaMatch=matchAgendaGet($pdo,$id);
+if(matchAgendaApplies($agendaMatch)&&$agendaMatch['status']!=='live'){http_response_code(422);exit('Use a agenda para escalar e iniciar. Jogos em revisao devem ser finalizados pela revisao.');}
+
 $returnUrl = !empty($match['competition_id'])
     ? PROJECT_URL . '/admin/competicoes/view.php?id=' . (int)$match['competition_id']
     : PROJECT_URL . '/admin/partidas/index.php';

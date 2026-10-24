@@ -25,6 +25,8 @@ if ($matchId <= 0 || $playerId <= 0 || !in_array($presence, ['confirmed', 'decli
     redirect(PROJECT_URL . '/admin/partidas/index.php');
 }
 
+$agendaEditing=matchAgendaEditGuard($pdo,$matchId);
+
 $stmt = $pdo->prepare("
     SELECT p.id
     FROM players p
@@ -36,7 +38,8 @@ $stmt->execute([$playerId]);
 
 if (!$stmt->fetchColumn()) {
     flash('error', 'Jogador invalido para esta partida.');
-    redirect(PROJECT_URL . '/admin/partidas/lineup.php?id=' . $matchId);
+    if($agendaEditing&&$pdo->inTransaction())$pdo->rollBack();
+redirect(PROJECT_URL . '/admin/partidas/lineup.php?id=' . $matchId);
 }
 
 $stmt = $pdo->prepare("
@@ -59,4 +62,5 @@ if ($presence === 'declined') {
     flash('success', 'Jogador confirmado nesta partida.');
 }
 
+if($agendaEditing&&$pdo->inTransaction())$pdo->commit();
 redirect(PROJECT_URL . '/admin/partidas/lineup.php?id=' . $matchId);

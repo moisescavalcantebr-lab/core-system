@@ -24,6 +24,8 @@ if ($competitionId > 0) {
     }
 }
 
+if(!$competition){flash('error','Escolha a competicao para agendar a partida.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
+if(matchAgendaFree()&&!matchAgendaApplies(['context'=>$competition['context']??'','type'=>$competition['type']??''])){flash('error','No Gratis, agende apenas em Amistoso.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
 $teamName = 'Meu Time';
 try {
     $teamName = (string)($pdo->query("SELECT name FROM team_profile WHERE id = 1 LIMIT 1")->fetchColumn() ?: $teamName);
@@ -47,7 +49,7 @@ if ($competitionContext === 'internal' && $competitionType === 'training') {
     $participantBValue = teamFormationName($ownTeam, 'time_2');
 }
 $financeEnabled = projectPlanAllows('finance_enabled', true);
-$liveEnabled = projectPlanAllows('live_match_enabled', false);
+$liveEnabled = !($isFriendlyMatch&&matchAgendaFree())&&projectPlanAllows('live_match_enabled', false);
 
 $title = 'Criar Partida';
 
@@ -57,7 +59,7 @@ ob_start();
 <div class="c-page">
     <div class="c-page-header">
         <div>
-            <h1 class="c-page-title">Criar Partida</h1>
+            <h1 class="c-page-title">Agendar partida</h1>
             <p class="c-page-subtitle"><?= $competition ? htmlspecialchars((string)$competition['name']) : 'Partida avulsa' ?></p>
         </div>
 
@@ -69,6 +71,7 @@ ob_start();
     <div class="c-page-content">
         <?php flash_show(); ?>
 
+        <?php if($isFriendlyMatch&&matchAgendaFree()): ?><p class="c-muted">A escalacao sera definida depois, na pagina Partidas, usando Meu Time como ponto de partida.</p><?php endif; ?>
         <form action="<?= PROJECT_URL ?>/admin/partidas/store.php" method="POST" class="c-card">
             <?= csrf_field(); ?>
             <input type="hidden" name="competition_id" value="<?= (int)$competitionId ?>">
@@ -112,8 +115,8 @@ ob_start();
                         <?php if ($liveEnabled): ?>
                             <option value="live">Em andamento</option>
                         <?php endif; ?>
-                        <option value="finished">Finalizada</option>
-                        <option value="canceled">Cancelada</option>
+                        <?php if(!($isFriendlyMatch&&matchAgendaFree())): ?><option value="finished">Finalizada</option>
+                        <option value="canceled">Cancelada</option><?php endif; ?>
                     </select>
                 </div>
             </div>

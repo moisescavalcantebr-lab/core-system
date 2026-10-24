@@ -25,6 +25,8 @@ if ($matchId <= 0 || $playerId <= 0) {
     redirect(PROJECT_URL . '/admin/partidas/index.php');
 }
 
+$agendaEditing=matchAgendaEditGuard($pdo,$matchId);
+
 $stmt = $pdo->prepare("
     INSERT INTO match_confirmations (match_id, player_id, status, payment_status, confirmed_at)
     VALUES (?, ?, 'confirmed', 'not_required', NOW())
@@ -49,10 +51,12 @@ $player = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$player) {
     flash('error', 'Jogador nao confirmado para esta partida.');
-    redirect(PROJECT_URL . '/admin/partidas/lineup.php?id=' . $matchId);
+    if($agendaEditing&&$pdo->inTransaction())$pdo->rollBack();
+redirect(PROJECT_URL . '/admin/partidas/lineup.php?id=' . $matchId);
 }
 
 $status = matchLineupAssignConfirmedPlayer($pdo, $matchId, $playerId, $overridePositionId, true);
 
 flash('success', $status === 'starter' ? 'Jogador adicionado ao campo.' : 'Jogador adicionado às reservas.');
+if($agendaEditing&&$pdo->inTransaction())$pdo->commit();
 redirect(PROJECT_URL . '/admin/partidas/lineup.php?id=' . $matchId);

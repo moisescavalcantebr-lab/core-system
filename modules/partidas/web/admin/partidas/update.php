@@ -59,7 +59,7 @@ if ($scoreA !== null && $scoreB !== null) {
 }
 
 $stmt = $pdo->prepare("
-    SELECT m.competition_id, m.participant_a, m.participant_b, c.context, c.type
+    SELECT m.*, c.context, c.type
     FROM matches m
     LEFT JOIN competitions c ON c.id = m.competition_id
     WHERE m.id = ?
@@ -71,6 +71,23 @@ $competitionContext = (string)($matchContext['context'] ?? 'external');
 if (!$matchContext) {
     flash('error', 'Partida nao encontrada.');
     redirect(PROJECT_URL . '/admin/partidas/index.php');
+}
+$agendaUpdate=matchAgendaApplies($matchContext);
+if($agendaUpdate){
+    $error='';
+    if($status==='live'&&$matchContext['status']!=='live')$error='Use Confirmar escalacao e Iniciar partida pela agenda.';
+    if($matchContext['status']==='live'&&!in_array($status,['live','finished'],true))$error='Finalize a partida em andamento antes de preparar outra.';
+    if(in_array($matchContext['status'],['finished','canceled'],true)&&$status!==$matchContext['status'])$error='Partida encerrada nao pode voltar para a agenda.';
+    if(matchAgendaReview($matchContext)&&$status==='canceled')$error='Para encerrar a revisao, registre o resultado e finalize ou reagende.';
+    if($status==='finished'&&($scoreA===null||$scoreB===null))$error='Informe os dois placares para finalizar a partida.';
+    $validDate=DateTimeImmutable::createFromFormat('!Y-m-d H:i',substr($matchDate,0,16));
+    if(!$validDate||$validDate->format('Y-m-d H:i')!==substr($matchDate,0,16))$error='Data e hora invalidas.';
+    if($error!==''){flash('error',$error);redirect(PROJECT_URL.'/admin/partidas/edit.php?id='.$id);}
+    matchAgendaLock($pdo);
+    $current=matchAgendaGet($pdo,$id,true);
+    if($current['status']!==$matchContext['status']){$pdo->rollBack();flash('error','A partida mudou. Reabra antes de salvar.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
+    // A reviewed game must be explicitly prepared again after rescheduling.
+    if(matchAgendaReview($current)||$status!=='scheduled')$pdo->prepare("UPDATE matches SET preparation_state='none' WHERE id=?")->execute([$id]);
 }
 $participantA = (string)$matchContext['participant_a'];
 if ($competitionContext === 'internal') $participantB = (string)$matchContext['participant_b'];
@@ -105,7 +122,7 @@ $stmt->execute([
 
 $competitionId = (int)($matchContext['competition_id'] ?? 0);
 
-if ($status === 'finished') {
+if ($status === 'finished' && (!$agendaUpdate||!empty($matchContext['lineup_snapshot_at']))) {
     matchLineupSaveFieldSnapshot($pdo, $id);
 }
 
@@ -113,5 +130,6 @@ if ($status === 'finished' && $competitionId > 0 && $classificationEnabled && fu
     classificationRebuildInternalCompetition($pdo, $competitionId);
 }
 
+if($agendaUpdate&&$pdo->inTransaction())$pdo->commit();
 flash('success', 'Partida atualizada.');
 redirect($competitionId > 0 ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId : PROJECT_URL . '/admin/partidas/index.php');

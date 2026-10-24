@@ -38,6 +38,7 @@ try {
         mkdir($fixture.'/web/admin/'.$slug,0700,true);
         foreach (glob($root.'/modules/'.$slug.'/web/admin/'.$slug.'/*.php') as $file) copy($file,$fixture.'/web/admin/'.$slug.'/'.basename($file));
     }
+    mkdir($fixture.'/web/admin/player',0700,true);copy($root.'/modules/partidas/web/admin/player/partidas_confirm.php',$fixture.'/web/admin/player/partidas_confirm.php');
     copy($root.'/modules/classificacao/module.json',$fixture.'/modules/classificacao/module.json');
     foreach (['project_auth.php','csrf.php'] as $file) copy($root.'/bases/futebol/app/helpers/'.$file,$fixture.'/app/helpers/'.$file);
     $connection = '$pdo=new PDO('.var_export('mysql:host='.$db['host'].';dbname='.$database.';charset=utf8mb4',true).','.var_export($db['user'],true).','.var_export($db['pass'],true).',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);';
@@ -166,6 +167,19 @@ try {
     trackingRoute($routes.'partidas/store.php',[...$game,'competition_id'=>$friendlyId,'participant_b'=>'Visitante','lineup_mode'=>'arrival_order']);
     $friendlyMatchId = (int)$pdo->query('SELECT MAX(id) FROM matches')->fetchColumn();
     trackingCheck($pdo->query('SELECT lineup_mode FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='team_roster', 'POST direto mudou modo do amistoso');
+    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_lineup WHERE match_id='.$friendlyMatchId)->fetchColumn()===0,'Agendamento copiou jogadores antes da preparacao');
+    trackingRoute($routes.'partidas/show.php',[],['id'=>$friendlyMatchId]);
+    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_lineup WHERE match_id='.$friendlyMatchId)->fetchColumn()===0,'Consultar jogo criou escalacao');
+    $agendaPost=['_csrf'=>'test','id'=>$friendlyMatchId,'action'=>'prepare'];
+    trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'_csrf'=>'wrong']),'CSRF'),'Agenda sem CSRF');
+    trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda_action.php',$agendaPost,[],2),'Acesso negado'),'Cliente preparou partida');
+    trackingCheck(str_contains(trackingRoute($routes.'partidas/start.php',['_csrf'=>'test'],['id'=>$friendlyMatchId]),'Confirme'),'Iniciou sem confirmar');
+    trackingRoute($routes.'partidas/agenda_action.php',$agendaPost);
+    trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='draft','Nao iniciou preparacao');
+    $pdo->exec('UPDATE players SET status="inactive" WHERE id=1');trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'action'=>'confirm']),'inativos'),'Confirmou jogador inativo');$pdo->exec('UPDATE players SET status="active" WHERE id=1');
+    trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'action'=>'confirm']);
+    trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='confirmed','Nao confirmou escalacao');
+    trackingCheck(str_contains(trackingRoute($routes.'player/partidas_confirm.php',['_csrf'=>'test','status'=>'declined'],['id'=>$friendlyMatchId],2),'administracao'),'Confirmacao antiga alterou escala administrativa');
     $friendlyRows = $pdo->query('SELECT * FROM match_lineup WHERE match_id='.$friendlyMatchId.' ORDER BY player_id')->fetchAll(PDO::FETCH_ASSOC);
     trackingCheck(array_map('intval',array_column($friendlyRows,'player_id'))===[1,2], 'Amistoso incluiu jogadores do segundo time');
     $chosen = array_values(array_filter($friendlyRows, static fn($row) => (int)$row['player_id'] === 2));
@@ -192,6 +206,60 @@ try {
     trackingCheck(str_contains($friendlyView,'<small>CA</small>') && str_contains($friendlyLineup,'<small>CA</small>'), 'Mudanca posterior alterou sigla da partida');
     trackingCheck((bool)preg_match('/>\s*MAT\s*<\/span>/', $friendlyLineup), 'Escalacao trocou a sigla da vaga vazia');
     trackingCheck($friendlyRows===$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$friendlyMatchId.' ORDER BY player_id')->fetchAll(PDO::FETCH_ASSOC), 'Abrir partida reescreveu escalacao');
+    // Preparation is exclusive, but an overdue game releases the next one.
+    $future=(new DateTimeImmutable(matchAgendaToday()))->modify('+5 days')->format('Y-m-d').' 15:00:00';
+    $yesterday=(new DateTimeImmutable(matchAgendaToday()))->modify('-1 day')->format('Y-m-d').' 15:00:00';
+    $insert=$pdo->prepare("INSERT INTO matches(competition_id,participant_a,participant_b,match_date,status,lineup_mode) VALUES(?,'Meu Time',?,?,'scheduled','team_roster')");
+    $insert->execute([$friendlyId,'Proximo adversario',$future]);$nextAgenda=(int)$pdo->lastInsertId();
+    $nextPost=[...$agendaPost,'id'=>$nextAgenda];
+    trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda_action.php',$nextPost),'outra partida'),'Permitiu duas preparacoes');
+    $pdo->prepare('UPDATE matches SET match_date=? WHERE id=?')->execute([$yesterday,$friendlyMatchId]);
+    trackingCheck(str_contains(trackingRoute($routes.'partidas/start.php',['_csrf'=>'test'],['id'=>$friendlyMatchId]),'revisao'),'Iniciou jogo vencido');
+    trackingRoute($routes.'partidas/agenda_action.php',$nextPost);
+    trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$nextAgenda)->fetchColumn()==='draft','Revisao bloqueou proxima partida');
+    $agendaView=trackingRoute($routes.'partidas/index.php');
+    trackingCheck(str_contains($agendaView,'Revisoes pendentes')&&str_contains($agendaView,'Revisar / finalizar')&&!str_contains($agendaView,'/partidas/create.php'),'Agenda sem revisao ou com criacao avulsa');
+    file_put_contents($root.'/_deploy/football-agenda-preview.html',$agendaView);
+    trackingCheck(str_contains(trackingRoute($routes.'partidas/delete.php',['_csrf'=>'test'],['id'=>$friendlyMatchId]),'Revise'),'Excluiu revisao pendente');
+    trackingRoute($routes.'partidas/update.php',['_csrf'=>'test','participant_a'=>'Meu Time','participant_b'=>'Visitante','match_date'=>str_replace(' ','T',$future),'status'=>'scheduled'],['id'=>$friendlyMatchId]);
+    trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='none','Reagendar recuperou preparacao bloqueando outra');
+    // Editing invalidates confirmation; starting requires a fresh confirmation.
+    trackingRoute($routes.'partidas/agenda_action.php',[...$nextPost,'action'=>'confirm']);
+    $nextLineupId=(int)$pdo->query('SELECT id FROM match_lineup WHERE match_id='.$nextAgenda.' LIMIT 1')->fetchColumn();
+    trackingRoute($routes.'partidas/lineup_remove.php',['_csrf'=>'test'],['id'=>$nextLineupId]);
+    trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$nextAgenda)->fetchColumn()==='draft','Alterar escalacao manteve confirmacao');
+    // Refresh is atomic, copies current Meu Time, and rolls back if a write fails.
+    $beforeRefresh=$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$nextAgenda)->fetchAll(PDO::FETCH_ASSOC);
+    $pdo->exec("CREATE TRIGGER fail_agenda_lineup BEFORE INSERT ON match_lineup FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic agenda failure'");
+    trackingRoute($routes.'partidas/agenda_action.php',[...$nextPost,'action'=>'refresh']);$pdo->exec('DROP TRIGGER fail_agenda_lineup');
+    trackingCheck($pdo->query('SELECT * FROM match_lineup WHERE match_id='.$nextAgenda)->fetchAll(PDO::FETCH_ASSOC)===$beforeRefresh,'Refresh falho apagou a escala');
+    trackingRoute($routes.'partidas/agenda_action.php',[...$nextPost,'action'=>'refresh']);
+    trackingRoute($routes.'partidas/agenda_action.php',[...$nextPost,'action'=>'confirm']);
+    file_put_contents($root.'/_deploy/football-agenda-lineup-preview.html',trackingRoute($routes.'partidas/lineup.php',[],['id'=>$nextAgenda]));
+    trackingRoute($routes.'partidas/start.php',['_csrf'=>'test'],['id'=>$nextAgenda]);
+    trackingCheck($pdo->query('SELECT status FROM matches WHERE id='.$nextAgenda)->fetchColumn()==='live','Nao iniciou apos confirmar');
+    $liveRows=$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$nextAgenda)->fetchAll(PDO::FETCH_ASSOC);
+    trackingRoute($routes.'partidas/start.php',['_csrf'=>'test'],['id'=>$nextAgenda]);trackingCheck($pdo->query('SELECT * FROM match_lineup WHERE match_id='.$nextAgenda)->fetchAll(PDO::FETCH_ASSOC)===$liveRows,'Reenvio de inicio duplicou escalacao');
+    trackingRoute($routes.'partidas/lineup_presence.php',['_csrf'=>'test','player_id'=>1,'presence'=>'declined'],['id'=>$nextAgenda]);
+    trackingRoute($routes.'partidas/agenda_action.php',[...$nextPost,'action'=>'refresh']);
+    trackingCheck($pdo->query('SELECT * FROM match_lineup WHERE match_id='.$nextAgenda)->fetchAll(PDO::FETCH_ASSOC)===$liveRows,'Alterou escala depois de iniciar');
+    $pdo->prepare('UPDATE matches SET match_date=? WHERE id=?')->execute([$yesterday,$nextAgenda]);
+    trackingCheck(!matchAgendaReview(['status'=>'live','match_date'=>$yesterday]),'Partida ao vivo entrou em revisao');
+    trackingRoute($routes.'partidas/live_update.php',['_csrf'=>'test','action'=>'finish','score_a'=>2,'score_b'=>1],['id'=>$nextAgenda]);
+    trackingCheck($pdo->query('SELECT status FROM matches WHERE id='.$nextAgenda)->fetchColumn()==='finished','Nao finalizou partida iniciada');
+    // Parallel preparation requests serialize on a project-wide row lock.
+    $parallel=[];$parallelIds=[];foreach([1,2] as $n){$insert->execute([$friendlyId,'Concorrente '.$n,$future]);$parallelId=(int)$pdo->lastInsertId();$parallelIds[]=$parallelId;$post=[...$agendaPost,'id'=>$parallelId];$code='$_SERVER["REQUEST_METHOD"]="POST";$_POST='.var_export($post,true).';$_GET=[];$actor=1;require '.var_export($routes.'partidas/agenda_action.php',true).';';$proc=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);$parallel[]=[$proc,$pipes];}
+    foreach($parallel as [$proc,$pipes]){$out=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);trackingCheck(proc_close($proc)===0&&$err==='','Erro de concorrencia na agenda');}
+    trackingCheck((int)$pdo->query("SELECT COUNT(*) FROM matches WHERE id IN (".implode(',',$parallelIds).") AND preparation_state='draft'")->fetchColumn()===1,'Preparacoes concorrentes ultrapassaram o limite');
+    foreach($parallelIds as $parallelId)trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'id'=>$parallelId,'action'=>'release']);
+    // Review ends only with explicit result/finalization (or rescheduling).
+    $pdo->prepare('UPDATE matches SET match_date=? WHERE id=?')->execute([$yesterday,$friendlyMatchId]);
+    $reviewUpdate=['_csrf'=>'test','participant_a'=>'Meu Time','participant_b'=>'Visitante','match_date'=>str_replace(' ','T',$yesterday),'status'=>'finished'];
+    file_put_contents($root.'/_deploy/football-agenda-review-preview.html',trackingRoute($routes.'partidas/edit.php',[],['id'=>$friendlyMatchId]));
+    trackingRoute($routes.'partidas/update.php',$reviewUpdate,['id'=>$friendlyMatchId]);
+    trackingCheck($pdo->query('SELECT status FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='scheduled','Finalizou revisao sem placar');
+    trackingRoute($routes.'partidas/update.php',[...$reviewUpdate,'score_a'=>'1','score_b'=>'1'],['id'=>$friendlyMatchId]);
+    trackingCheck($pdo->query('SELECT status FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='finished','Revisao nao foi para historico');
     $pdo->exec("UPDATE matches SET status='finished' WHERE id=$friendlyMatchId");
     trackingCheck(str_contains(trackingRoute($routes.'partidas/show.php',[],['id'=>$friendlyMatchId]),'<small>CA</small>'), 'Historico finalizado perdeu posicao de campo');
     file_put_contents($root.'/_deploy/football-friendly-preview.html',$friendlyView);

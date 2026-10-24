@@ -18,6 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 
 $competitionId = (int)($_POST['competition_id'] ?? 0);
+if($competitionId<=0){flash('error','Crie a partida dentro de uma competicao.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
 $participantA = trim((string)($_POST['participant_a'] ?? ''));
 $participantB = trim((string)($_POST['participant_b'] ?? ''));
 $status = in_array($_POST['status'] ?? '', ['scheduled', 'live', 'finished', 'canceled'], true) ? $_POST['status'] : 'scheduled';
@@ -67,6 +68,8 @@ if ($competitionId > 0) {
     $lineupMode = 'team_roster';
 }
 
+$agendaNew=matchAgendaApplies(['competition_context'=>$competitionContext,'competition_type'=>$competitionType]);
+if($agendaNew)$status='scheduled';
 $ownTeam = matchLineupOwnTeam($pdo);
 if ($competitionContext === 'external' && $competitionType === 'friendly') $lineupMode = 'team_roster';
 if ($competitionContext === 'internal' && $competitionType === 'training') {
@@ -79,6 +82,8 @@ if ($competitionContext === 'internal' && $competitionType === 'training') {
 } else {
     $participantA = trim((string)($ownTeam['name'] ?? '')) ?: 'Meu Time';
 }
+
+if(matchAgendaFree()&&!$agendaNew){flash('error','No Gratis, crie partidas apenas em Amistoso.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
 
 if ($status === 'live') {
     if (!projectPlanAllows('live_match_enabled', false)) {
@@ -135,7 +140,7 @@ try {
     if ($competitionContext === 'internal' && $competitionType === 'training') {
         matchLineupSaveTrainingFieldSnapshot($pdo, $matchId, true);
         matchLineupSyncTrainingSnapshot($pdo, $matchId, true);
-    } else {
+    } elseif (!$agendaNew) {
         matchLineupSaveFieldSnapshot($pdo, $matchId, true);
         matchLineupSyncTeamRosterSnapshot($pdo, $matchId, true);
     }

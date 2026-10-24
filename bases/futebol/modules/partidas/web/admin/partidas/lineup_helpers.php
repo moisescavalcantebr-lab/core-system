@@ -1,9 +1,15 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/agenda_helpers.php';
+
 function matchLineupEnsureSchema(PDO $pdo): void
 {
     $columns = $pdo->query("SHOW COLUMNS FROM matches")->fetchAll(PDO::FETCH_COLUMN);
+    if(!in_array('preparation_state',$columns,true))$pdo->exec("ALTER TABLE matches ADD COLUMN preparation_state ENUM('none','draft','confirmed') NOT NULL DEFAULT 'none'");
+    $pdo->exec('CREATE TABLE IF NOT EXISTS match_agenda_mutex(id TINYINT UNSIGNED PRIMARY KEY) ENGINE=InnoDB');
+    $pdo->exec('INSERT IGNORE INTO match_agenda_mutex(id) VALUES(1)');
+
     if (!in_array('lineup_snapshot_at', $columns, true)) {
         $pdo->exec('ALTER TABLE matches ADD COLUMN lineup_snapshot_at DATETIME NULL');
     }
@@ -398,7 +404,7 @@ function matchLineupOwnTeam(PDO $pdo): array
 {
     require_once __DIR__ . '/../meu_time/formations_helpers.php';
     require_once __DIR__ . '/../meu_time/lineup_helpers.php';
-    teamEnsureFormationsSchema($pdo);
+    static $ready=[];$key=spl_object_id($pdo);if(!isset($ready[$key])){teamEnsureFormationsSchema($pdo);$ready[$key]=true;}
     return $pdo->query("SELECT * FROM team_profile WHERE id=1")->fetch(PDO::FETCH_ASSOC) ?: [];
 }
 
@@ -697,7 +703,7 @@ function matchLineupCopyOwnFormations(PDO $pdo, int $matchId, bool $training, bo
         $query = $pdo->prepare("SELECT m.*, c.context, c.type FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.id=? FOR UPDATE");
         $query->execute([$matchId]);
         $match = $query->fetch(PDO::FETCH_ASSOC);
-        if (!$match || !empty($match['lineup_snapshot_at'])
+        if (!$match || (matchAgendaApplies($match)&&($match['preparation_state']??'none')==='none') || !empty($match['lineup_snapshot_at'])
             || (!$initial && in_array($match['status'], ['finished', 'canceled'], true))
             || ($training && ($match['context'] !== 'internal' || $match['type'] !== 'training'))
             || (!$training && (($match['context'] ?? '') === 'internal' || $match['lineup_mode'] !== 'team_roster'))) {
@@ -778,7 +784,7 @@ function matchLineupAssignConfirmedPlayer(PDO $pdo, int $matchId, int $playerId,
 
     $team = $pdo->query("SELECT team_type, custom_slots_json FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
     $teamType = (string)($team['team_type'] ?? 'field');
-    $setup = matchLineupFieldSetup($teamType, $team['custom_slots_json'] ?? null);
+    $setup = matchLineupFieldSetupForMatch($pdo, matchAgendaGet($pdo,$matchId));
     $limits = $setup['limits'];
     $occupied = matchLineupOccupiedSlots($pdo, $matchId);
 

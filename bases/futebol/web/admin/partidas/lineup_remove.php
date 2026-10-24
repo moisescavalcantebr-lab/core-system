@@ -22,10 +22,13 @@ $stmt = $pdo->prepare("SELECT match_id FROM match_lineup WHERE id = ? LIMIT 1");
 $stmt->execute([$id]);
 $matchId = (int)($stmt->fetchColumn() ?: 0);
 
+$agendaEditing=matchAgendaEditGuard($pdo,$matchId);
+
 if ($id > 0) {
     $stmt = $pdo->prepare("DELETE FROM match_lineup WHERE id = ?");
     $stmt->execute([$id]);
     flash('success', 'Jogador removido da escalação.');
 }
 
+if($agendaEditing&&$pdo->inTransaction())$pdo->commit();
 redirect(PROJECT_URL . '/admin/partidas/lineup.php?id=' . $matchId);

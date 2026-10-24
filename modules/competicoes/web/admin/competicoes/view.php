@@ -16,6 +16,7 @@ if ($classificationEnabled) {
 }
 
 requireProjectAdmin();
+require_once __DIR__.'/../partidas/agenda_helpers.php';
 competitionEnsureTrackingSchema($pdo);
 
 $friendlyCardsEnabled = function_exists('getSetting')
@@ -144,11 +145,12 @@ try {
 }
 $scheduledMatchesCount = 0;
 $scheduledMatches = [];
+$reviewMatches = [];
 $finishedMatchesList = [];
 foreach ($matches as $match) {
     if (($match['status'] ?? '') === 'scheduled') {
         $scheduledMatchesCount++;
-        $scheduledMatches[] = $match;
+        if($isFriendlyExternal&&matchAgendaFree()&&matchAgendaReview($match))$reviewMatches[]=$match;else $scheduledMatches[] = $match;
     }
 
     if (($match['status'] ?? '') === 'finished') {
@@ -376,7 +378,7 @@ ob_start();
                 <div class="c-next-match-header">
                     <div>
                         <h3>Próxima partida</h3>
-                        <p>Use este destaque para iniciar apenas o próximo jogo da agenda.</p>
+                        <p>Agende os jogos aqui. A preparacao da escalacao e o inicio ficam na pagina Partidas.</p>
                     </div>
                     <?php if ($canCreateMatch): ?>
                         <a href="<?= PROJECT_URL ?>/admin/partidas/create.php?competition_id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
@@ -408,10 +410,11 @@ ob_start();
                         <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/show.php?id=<?= (int)$nextScheduledMatch['id'] ?>">
                             Ver
                         </a>
+                        <?php if($isFriendlyExternal&&matchAgendaFree()): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php"><?= matchAgendaReview($nextScheduledMatch)?'Revisar na agenda':'Escalar / preparar na agenda' ?></a><?php else: ?>
                         <form action="<?= PROJECT_URL ?>/admin/partidas/start.php?id=<?= (int)$nextScheduledMatch['id'] ?>" method="POST" onsubmit="return confirm('Iniciar esta partida?');">
                             <?= csrf_field(); ?>
                             <button class="c-btn-secondary">Iniciar partida</button>
-                        </form>
+                        </form><?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>
@@ -426,6 +429,7 @@ ob_start();
 
             <div class="c-card c-upcoming-card">
                 <h3>Próximas na agenda</h3>
+                <?php if($reviewMatches): ?><p class="c-alert c-alert--info"><?= count($reviewMatches) ?> partida(s) em revisao pendente. <a href="<?= PROJECT_URL ?>/admin/partidas/index.php">Revisar na agenda</a></p><?php endif; ?>
 
                 <?php if (empty($upcomingMatches)): ?>
                     <p>Nenhuma outra partida agendada.</p>
@@ -455,7 +459,7 @@ ob_start();
                                         <td><?= htmlspecialchars($match['venue'] ?? '-') ?></td>
                                         <td>
                                             <span class="c-badge <?= competitionViewMatchStatusBadge($match['status'] ?? null) ?>">
-                                                <?= htmlspecialchars($matchStatusLabels[$match['status']] ?? $match['status']) ?>
+                                                <?= htmlspecialchars(($isFriendlyExternal&&matchAgendaFree())?matchAgendaLabel($match):($matchStatusLabels[$match['status']] ?? $match['status'])) ?>
                                             </span>
                                         </td>
                                         <td>

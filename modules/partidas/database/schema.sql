@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS matches (
     field_type_snapshot VARCHAR(40) NULL,
     field_slots_snapshot_json TEXT NULL,
     lineup_snapshot_at DATETIME NULL,
+    preparation_state ENUM('none','draft','confirmed') NOT NULL DEFAULT 'none',
     notes TEXT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NULL ON UPDATE CURRENT_TIMESTAMP,
@@ -110,3 +111,6 @@ CREATE TABLE IF NOT EXISTS match_attendance (
     INDEX(status),
     INDEX(points)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS match_agenda_mutex(id TINYINT UNSIGNED PRIMARY KEY) ENGINE=InnoDB;
+INSERT IGNORE INTO match_agenda_mutex(id) VALUES(1);

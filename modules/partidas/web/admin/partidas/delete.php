@@ -14,6 +14,7 @@ if ($classificationEnabled) {
 }
 
 requireProjectAdmin();
+require_once __DIR__.'/agenda_helpers.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -44,6 +45,7 @@ if (!$match) {
     redirect(PROJECT_URL . '/admin/partidas/index.php');
 }
 
+$agendaMatch=matchAgendaGet($pdo,$id);if(matchAgendaApplies($agendaMatch)&&(matchAgendaReview($agendaMatch)||$agendaMatch['status']!=='scheduled')){flash('error','Revise e finalize esta partida. Jogos em andamento ou encerrados ficam preservados.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
 $competitionId = (int)($match['competition_id'] ?? 0);
 $redirectUrl = $competitionId > 0
     ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId
@@ -61,7 +63,10 @@ try {
     // Se a tabela ainda nao existir em uma base antiga, segue o fluxo normal.
 }
 
-$pdo->beginTransaction();
+if(matchAgendaApplies($agendaMatch)){
+    matchAgendaLock($pdo);$fresh=matchAgendaGet($pdo,$id,true);
+    if(!$fresh||matchAgendaReview($fresh)||$fresh['status']!=='scheduled'){$pdo->rollBack();flash('error','A partida mudou. Reabra a agenda antes de excluir.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
+}else $pdo->beginTransaction();
 
 try {
     foreach ([

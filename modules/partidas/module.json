@@ -2,7 +2,7 @@
     "name":  "partidas",
     "label":  "Partidas",
     "description":  "Motor de partidas usado pelas competicoes para criar amistosos e jogos vinculados.",
-    "version":  "0.2.2",
+    "version":  "0.3.0",
     "type":  "project",
     "kind":  "addon",
     "attach_to":  [
@@ -36,7 +36,9 @@
                                     "matches",
                                     "match_confirmations",
                                     "match_confirmation_logs",
-                                    "match_lineup"
+                                    "match_lineup",
+                                    "match_attendance",
+                                    "match_agenda_mutex"
                                 ]
                  },
     "copy":  [

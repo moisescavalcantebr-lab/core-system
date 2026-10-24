@@ -12,7 +12,7 @@ matchLineupEnsureSchema($pdo);
 $id = (int)($_GET['id'] ?? 0);
 
 $stmt = $pdo->prepare("
-    SELECT m.*, c.name AS competition_name, c.context AS competition_context
+    SELECT m.*, c.name AS competition_name, c.context AS competition_context, c.type AS competition_type
     FROM matches m
     LEFT JOIN competitions c ON c.id = m.competition_id
     WHERE m.id = ?
@@ -26,6 +26,7 @@ if (!$match) {
     exit('Partida nao encontrada.');
 }
 
+if(matchAgendaApplies($match)&&($match['status']!=='scheduled'||matchAgendaReview($match)||($match['preparation_state']??'none')==='none'||matchAgendaBusy($pdo,$id))){flash('error','Escolha esta partida na agenda para preparar a escalacao.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
 $team = $pdo->query("SELECT team_type, custom_slots_json FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
 $teamType = (string)($team['team_type'] ?? 'field');
 $fieldSetup = matchLineupFieldSetupForMatch($pdo, $match);
@@ -35,7 +36,7 @@ $isInternalAutomatic = ($match['competition_context'] ?? '') === 'internal';
 
 if ($isInternalAutomatic) {
     matchLineupAutoAssignInternal($pdo, $id);
-} else {
+} elseif(!matchAgendaApplies($match)) {
     matchLineupSeedTeamRosterMatch($pdo, $id);
 }
 
@@ -298,6 +299,10 @@ ob_start();
 
     <div class="c-page-content">
         <?php flash_show(); ?>
+        <?php if(matchAgendaApplies($match)): ?><section class="c-card agenda-lineup-controls"><p><?= htmlspecialchars(matchAgendaLabel($match)) ?>. Alteracoes nos jogadores exigem nova confirmacao.</p><div class="agenda-actions">
+        <?php foreach(['confirm'=>'Confirmar escalacao','refresh'=>'Atualizar a partir de Meu Time','release'=>'Desfazer preparacao'] as $action=>$label): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php" <?php if($action!=='confirm'): ?> onsubmit="return confirm('<?= $action==='refresh'?'Substituir titulares e reservas pela formacao atual de Meu Time?':'Liberar a preparacao mantendo o agendamento?' ?>');"<?php endif; ?>><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="<?= $action ?>"><?= $label ?></button></form><?php endforeach; ?>
+        <?php if($match['preparation_state']==='confirmed'): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/start.php?id=<?= $id ?>" onsubmit="return confirm('Iniciar com esta escalacao?');"><?= csrf_field() ?><button class="c-btn-secondary">Iniciar partida</button></form><?php endif; ?>
+        <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php">Agenda de partidas</a></div></section><style>.agenda-lineup-controls .agenda-actions{display:flex;flex-wrap:wrap;gap:8px}.agenda-lineup-controls form{margin:0}</style><?php endif; ?>
 
         <?php if ($isInternalAutomatic): ?>
             <div class="c-match-lineup-internal-grid">
