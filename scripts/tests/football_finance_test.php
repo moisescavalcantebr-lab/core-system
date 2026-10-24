@@ -209,6 +209,7 @@ try{
     foreach([[],[1,1],[1,999],range(1,31)]as$invalid){ffRoute('time_grupo.php',[...$groupInput,'player_ids'=>$invalid]);}
     ffRoute('time_grupo.php',[...$groupInput,'amount'=>'0.02']);
     ffCheck($batchCount()===0&&$chargeCount()===$groupBeforeCharges&&$count()===$groupBeforeCash,'Previa invalida gravou dados');
+    $pdo->exec("INSERT INTO finance_settings(setting_key,setting_value) VALUES('pix_key','pix-time@example.test'),('pix_receiver_name','Time de Teste') ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
     $groupPreview=ffRoute('time_grupo.php',$groupInput);$confirm=$groupConfirm($groupInput);
     ffCheck(str_contains($groupPreview,'33,34')&&str_contains($groupPreview,'33,33')&&str_contains($groupPreview,'Rateio &lt;Campo&gt;'),'Rateio ou escape da previa incorreto');
     ffCheck($chargeCount()===$groupBeforeCharges,'Previa gerou cobrancas antes da confirmacao');
@@ -222,6 +223,7 @@ try{
     ffCheck($pdo->query('SELECT SUM(amount) FROM finance_team_charge_batch_items WHERE batch_id='.$batchId)->fetchColumn()==='100.00','Total do rateio alterado');
     ffRoute('time_charge_action.php',$confirm);ffCheck($batchCount()===1&&$chargeCount()===$groupBeforeCharges+3,'Reenvio duplicou grupo');
     $changedConfirm=$groupConfirm([...$groupInput,'amount'=>'200.00']);ffRoute('time_charge_action.php',$changedConfirm);ffCheck($batchCount()===1,'Mesma chave criou novo grupo com valor alterado');
+    $creditCategoryForGroup=(int)$pdo->query("SELECT id FROM finance_categories WHERE template_key='team_credit_deposit'")->fetchColumn();ffCheck(str_contains(ffRoute('time_grupo.php',[...$groupInput,'category_id'=>$creditCategoryForGroup]),'categoria'),'Rateio aceitou categoria de deposito de credito');
     $perPlayer=[...$groupInput,'title'=>'Contribuicao por jogador','allocation_mode'=>'per_player','amount'=>'7.00','request_key'=>hash('sha256','per person')];
     ffRoute('time_charge_action.php',$groupConfirm($perPlayer));$perBatch=(int)$pdo->query('SELECT MAX(id) FROM finance_team_charge_batches')->fetchColumn();ffCheck($pdo->query('SELECT SUM(amount) FROM finance_team_charge_batch_items WHERE batch_id='.$perBatch)->fetchColumn()==='21.00','Valor por jogador calculado como total');
     $paidGroupChild=(int)$groupRows[1]['charge_id'];
@@ -229,8 +231,11 @@ try{
     ffCheck($receiptTotal()==='80.03'&&$chargeSnapshot($paidGroupChild)['received']==='10.00','Recebimento em grupo duplicou caixa');
     $groupResult=ffRoute('time_grupo.php',[],['batch_id'=>$batchId]);ffCheck(str_contains($groupResult,'90,00')&&str_contains($groupResult,'10,00'),'Grupo nao acompanha restante dos recebimentos');
     file_put_contents($root.'/_deploy/football-finance-group-preview.html',$groupPreview);file_put_contents($root.'/_deploy/football-finance-group-result-preview.html',$groupResult);
+    ffCheck(str_contains($groupPreview,'id="groupMessageText"')&&str_contains($groupResult,'pix-time@example.test'),'Lista WhatsApp ou Pix configurado ausente');
+    ffCheck($count()===$groupBeforeCash+1,'Gerar lista alterou lancamentos');
     $unpaidGroupChild=(int)$groupRows[0]['charge_id'];ffRoute('time_charge_action.php',['_csrf'=>'test','action'=>'cancel','charge_id'=>$unpaidGroupChild,'reason'=>'Jogador dispensado desta cobranca']);
     $canceledGroup=ffRoute('time_grupo.php',[],['batch_id'=>$batchId]);ffCheck(str_contains($canceledGroup,'Cobrancas canceladas')&&str_contains($canceledGroup,'56,66'),'Grupo manteve cobranca cancelada nas pendencias');
+    file_put_contents($root.'/_deploy/football-finance-group-canceled-preview.html',$canceledGroup);
     ffRoute('time_charge_action.php',$confirm);ffCheck($chargeSnapshot($unpaidGroupChild)['status']==='canceled','Reenvio de grupo reativou cobranca cancelada');
     $beforeFailedBatches=$batchCount();$beforeFailedCharges=$chargeCount();
     $atomic=[...$groupInput,'request_key'=>hash('sha256','atomic batch'),'title'=>'Grupo atomico'];$atomicConfirm=$groupConfirm($atomic);

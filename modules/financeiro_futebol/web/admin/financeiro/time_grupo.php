@@ -21,7 +21,7 @@ try{
     }
 }catch(DomainException $e){http_response_code(422);exit(htmlspecialchars($e->getMessage()));}
 $players=financeTeamPlayers($pdo);
-$categories=$pdo->query("SELECT id,name FROM finance_categories WHERE status='active' AND type IN ('income','both') ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+$categories=$pdo->query("SELECT id,name FROM finance_categories WHERE status='active' AND type IN ('income','both') AND (template_key IS NULL OR template_key<>'team_credit_deposit') ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $recent=$pdo->query('SELECT id,title,total_amount,allocation_mode,created_at FROM finance_team_charge_batches ORDER BY id DESC LIMIT 20')->fetchAll(PDO::FETCH_ASSOC);
 $title='Cobrancas em grupo';ob_start();
 ?>
@@ -68,6 +68,7 @@ $title='Cobrancas em grupo';ob_start();
   </form>
   <?php if($recent): ?><section class="c-card"><h3>Grupos recentes</h3><?php foreach($recent as$group): ?><p><a href="<?= PROJECT_URL ?>/admin/financeiro/time_grupo.php?batch_id=<?= (int)$group['id'] ?>"><?= htmlspecialchars($group['title']) ?></a> · <?= financeMoney((float)$group['total_amount']) ?></p><?php endforeach; ?></section><?php endif; ?>
  <?php endif; ?>
+ <?php if($plan||$batch)require __DIR__.'/time_group_message.php'; ?>
  </div>
 </div>
 <style>.team-group-form{display:grid;gap:14px}.team-group-form *{box-sizing:border-box;min-width:0}.team-group-players{border:1px solid var(--border-color);padding:12px}.team-group-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}.team-group-checks label{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}.team-group-rows{margin:14px 0}.team-group-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-color)}.team-group-row>span{overflow-wrap:anywhere}.team-group-item{padding-bottom:8px}.team-group-item p{margin:8px 0}</style>

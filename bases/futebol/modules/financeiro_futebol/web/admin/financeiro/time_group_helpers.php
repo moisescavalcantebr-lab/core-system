@@ -20,7 +20,7 @@ function financeTeamGroupPlan(PDO $pdo,array $input,bool $lock=false): array
     if(count($players)!==count($normalized))throw new DomainException('Um dos jogadores nao existe neste projeto.');
     $categoryId=null;
     if(!empty($input['category_id'])){
-        $stmt=$pdo->prepare("SELECT id FROM finance_categories WHERE id=? AND status='active' AND type IN ('income','both')".($lock?' LOCK IN SHARE MODE':''));$stmt->execute([(int)$input['category_id']]);$categoryId=$stmt->fetchColumn();
+        $stmt=$pdo->prepare("SELECT id FROM finance_categories WHERE id=? AND status='active' AND type IN ('income','both') AND (template_key IS NULL OR template_key<>'team_credit_deposit')".($lock?' LOCK IN SHARE MODE':''));$stmt->execute([(int)$input['category_id']]);$categoryId=$stmt->fetchColumn();
         if(!$categoryId)throw new DomainException('Selecione uma categoria de entrada valida.');
         $categoryId=(int)$categoryId;
     }
