@@ -230,7 +230,7 @@ $title = 'Ver Competicao';
 ob_start();
 ?>
 
-<div class="c-page <?= $friendlyDashboard?'friendly-dashboard':'' ?>">
+<div class="c-page <?= $friendlyDashboard?'friendly-dashboard':(!matchAgendaFree()?'football-start-dashboard':'') ?>">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars((string)$competition['name']) ?></h1>
@@ -385,13 +385,9 @@ ob_start();
                 <div class="c-next-match-header">
                     <div>
                         <h3>Próxima partida</h3>
-                        <p>Crie o agendamento e abra Ver partida para preparar a escalacao antes do jogo.</p>
+                        <p><?= matchAgendaFree()?'Crie o agendamento e abra Ver partida para preparar a escalacao antes do jogo.':'Consulte os detalhes e a escalacao do proximo jogo.' ?></p>
                     </div>
-                    <?php if ($canCreateMatch&&!$friendlyDashboard): ?>
-                        <a href="<?= PROJECT_URL ?>/admin/partidas/create.php?competition_id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
-                            Criar partida
-                        </a>
-                    <?php endif; ?>
+
                 </div>
 
                 <?php if ($hasLiveMatch && !($isFriendlyExternal&&matchAgendaFree())): ?>
@@ -742,6 +738,31 @@ ob_start();
 @media(max-width:760px){.friendly-dashboard .c-competition-overview{grid-template-columns:minmax(0,1fr);grid-template-areas:"next" "metrics" "upcoming" "history";gap:12px}.friendly-dashboard .c-competition-metrics{grid-template-columns:minmax(0,1fr)}.friendly-dashboard .c-next-match-card,.friendly-dashboard .c-upcoming-card,.friendly-dashboard .c-history-card{padding:16px}.friendly-dashboard .c-upcoming-card .c-table-wrapper{overflow:visible}.friendly-dashboard .c-upcoming-card table,.friendly-dashboard .c-upcoming-card tbody,.friendly-dashboard .c-upcoming-card tr,.friendly-dashboard .c-upcoming-card td{display:block;width:auto}.friendly-dashboard .c-upcoming-card thead{display:none}.friendly-dashboard .c-upcoming-card tbody>tr{border:1px solid var(--border-color,#334155);border-radius:8px;padding:10px;margin:10px 0}.friendly-dashboard .c-upcoming-card td{border:0;padding:5px 0}.friendly-dashboard .c-next-match-actions{flex-wrap:wrap}.friendly-dashboard .c-next-match-actions>.c-btn-secondary{flex:0 1 180px}}
 </style><?php endif; ?>
 
+<?php if(!matchAgendaFree()): ?>
+<style>
+.football-start-dashboard .c-page-header>div:last-child{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.football-start-dashboard .c-competition-overview{grid-template-columns:minmax(170px,.6fr) minmax(0,1.35fr) minmax(210px,.75fr);gap:16px}
+.football-start-dashboard .c-card,.football-start-dashboard .c-dashboard-card{border-radius:10px;margin:0;min-width:0}
+.football-start-dashboard .c-competition-metrics{gap:10px}
+.football-start-dashboard .c-dashboard-card{padding:15px}
+.football-start-dashboard .c-next-match-card{border-top:2px solid #38bdf8;padding:20px;background:linear-gradient(145deg,#38bdf80d,transparent 70%),var(--bg-card)}
+.football-start-dashboard .c-next-match-header h3{margin:0;font-size:16px}
+.football-start-dashboard .c-next-match-header p{font-size:12px;line-height:1.6}
+.football-start-dashboard .c-next-match-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+.football-start-dashboard .c-next-match-body>div{border-radius:7px;min-width:0}
+.football-start-dashboard .c-next-match-body>div:first-child{grid-column:1/-1;text-align:center;background:transparent;border:0}
+.football-start-dashboard .c-next-match-body strong{overflow-wrap:anywhere}
+.football-start-dashboard .c-next-match-body>div:first-child strong{font-size:18px;line-height:1.5}
+.football-start-dashboard .c-next-match-actions{flex-wrap:wrap;gap:8px}
+.football-start-dashboard .c-next-match-actions form{margin:0}
+.football-start-dashboard .c-history-card{min-height:0;padding:20px;gap:16px}
+.football-start-dashboard .c-upcoming-card{padding:20px;min-width:0}
+.football-start-dashboard .c-table td{white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.football-start-dashboard .c-btn-secondary{border-radius:7px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+@media(max-width:1100px){.football-start-dashboard .c-competition-overview{grid-template-columns:minmax(0,1fr) minmax(220px,.65fr)}.football-start-dashboard .c-competition-metrics{grid-column:1/-1;grid-row:auto;grid-template-columns:repeat(3,minmax(0,1fr))}.football-start-dashboard .c-next-match-card{grid-column:1;grid-row:auto}.football-start-dashboard .c-history-card{grid-column:2;grid-row:auto}.football-start-dashboard .c-upcoming-card{grid-column:1/-1;grid-row:auto}}
+@media(max-width:700px){.football-start-dashboard .c-competition-overview{display:flex;flex-direction:column}.football-start-dashboard .c-competition-overview>*{width:100%;box-sizing:border-box}.football-start-dashboard .c-next-match-card{order:-1}.football-start-dashboard .c-history-card{order:2}.football-start-dashboard .c-competition-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.football-start-dashboard .c-next-match-card,.football-start-dashboard .c-upcoming-card,.football-start-dashboard .c-history-card{padding:16px}.football-start-dashboard .c-upcoming-card .c-table-wrapper{overflow:visible}.football-start-dashboard .c-upcoming-card table,.football-start-dashboard .c-upcoming-card tbody,.football-start-dashboard .c-upcoming-card tr,.football-start-dashboard .c-upcoming-card td{display:block;width:auto}.football-start-dashboard .c-upcoming-card thead{display:none}.football-start-dashboard .c-upcoming-card tbody>tr{border:1px solid var(--border-color);border-radius:8px;padding:10px;margin-top:10px}.football-start-dashboard .c-upcoming-card td{border:0;padding:5px 0}.football-start-dashboard .c-btn-secondary{min-height:40px}}
+</style>
+<?php endif; ?>
 <?php
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';

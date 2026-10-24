@@ -313,11 +313,11 @@ if ($championshipCompetition) {
 ob_start();
 ?>
 
-<div class="c-page">
+<div class="c-page <?= !competitionFreeFriendlyOnly()?'football-start-competitions':'' ?>">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Competicoes</h1>
-            <p class="c-page-subtitle"><?= competitionFreeFriendlyOnly()?'Partidas amistosas do Meu Time.':'Partidas simples do Meu Time. Campeonatos e treinos entram no Start.' ?></p>
+            <p class="c-page-subtitle"><?= competitionFreeFriendlyOnly()?'Partidas amistosas do Meu Time.':'Amistosos, treinos e campeonatos do seu time.' ?></p>
         </div>
     </div>
 
@@ -330,7 +330,7 @@ ob_start();
                 <div class="c-competition-card-body">
                     <div>
                         <div class="c-competition-card-head">
-                            <span class="c-badge c-badge--success">Gratis</span>
+                            <span class="c-badge c-badge--success"><?= competitionFreeFriendlyOnly()?'Gratis':'Disponivel' ?></span>
                             <span class="c-event-label">Evento padrão</span>
                         </div>
                         <h3>Amistoso</h3>
@@ -360,10 +360,10 @@ ob_start();
                     <div>
                         <div class="c-competition-card-head">
                             <span class="c-badge c-badge--info">Start</span>
-                            <span class="c-event-label"><?= $startFeaturesEnabled && $trainingCompetition ? 'Evento interno' : 'Em preparo' ?></span>
+                            <span class="c-event-label"><?= $startFeaturesEnabled && $trainingCompetition ? 'Evento interno' : 'Requer dois times' ?></span>
                         </div>
                         <h3>Treino</h3>
-                        <p>Reservado para escalações internas e treinos com dois times do próprio elenco.</p>
+                        <p>Organize treinos com dois times do próprio elenco.</p>
                     </div>
 
                     <?php if ($startFeaturesEnabled && $trainingCompetition): ?>
@@ -603,6 +603,21 @@ ob_start();
         grid-template-columns: 1fr;
     }
 }
+
+.football-start-competitions .c-competition-cards{gap:16px;align-items:stretch}
+.football-start-competitions .c-competition-card{border-radius:10px;background:var(--bg-card);min-height:0;box-shadow:0 4px 18px #0000000a}
+.football-start-competitions .c-competition-card-visual{min-height:64px}
+.football-start-competitions .c-competition-card-body{padding:20px;gap:18px;display:flex;flex-direction:column;flex:1}
+.football-start-competitions .c-competition-card-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.football-start-competitions .c-competition-card h3{font-size:20px;margin:14px 0 8px}
+.football-start-competitions .c-competition-card p{font-size:13px;line-height:1.6;margin:0;color:var(--text-secondary)}
+.football-start-competitions .c-event-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto}
+.football-start-competitions .c-event-stats span{display:grid;gap:5px;font-size:11px;overflow-wrap:anywhere}
+.football-start-competitions .c-event-stats strong{font-size:20px;color:var(--text-primary)}
+.football-start-competitions .c-competition-card-actions{margin-top:auto}
+.football-start-competitions .c-btn-event{display:flex;align-items:center;justify-content:center;min-height:42px;box-sizing:border-box;border-radius:7px;font-size:12px}
+@media(max-width:900px){.football-start-competitions .c-competition-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}}
+@media(max-width:560px){.football-start-competitions .c-competition-card-visual{min-height:42px}.football-start-competitions .c-competition-card-body{padding:16px;gap:14px}}
 </style>
 
 <?php

@@ -82,6 +82,11 @@ try {
     trackingCheck(count($lineup)===4 && $lineup[0]['lineup_team']==='team_1' && $lineup[2]['lineup_team']==='team_2','Nao copiou as duas formacoes');
     trackingCheck($match['participant_a']==='Sabia A' && $match['participant_b']==='Sabia B' && $match['lineup_snapshot_at']!==null,'Nomes ou marcador nao preservados');
     trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_confirmations WHERE match_id='.$matchId)->fetchColumn()===4,'Confirmou atleta fora das formacoes');
+    file_put_contents($root.'/_deploy/football-start-index-preview.html',trackingRoute($routes.'competicoes/index.php'));
+    file_put_contents($root.'/_deploy/football-start-training-lineup-preview.html',trackingRoute($routes.'partidas/lineup.php',[],['id'=>$matchId]));
+    $pdo->exec("UPDATE matches SET status='live' WHERE id=".$matchId);
+    file_put_contents($root.'/_deploy/football-start-live-preview.html',trackingRoute($routes.'partidas/index.php'));
+    $pdo->exec("UPDATE matches SET status='scheduled' WHERE id=".$matchId);
     $pdo->exec("UPDATE team_profile SET formations_count=1,time_1_name='Novo A',custom_slots_json='{\"GO\":1}' WHERE id=1; UPDATE team_roster SET status='inactive' WHERE player_id=3");
     matchLineupSyncTrainingSnapshot($pdo,$matchId);
     matchLineupAutoAssignInternal($pdo,$matchId);
@@ -114,6 +119,7 @@ try {
     $champView = trackingRoute($routes.'competicoes/view.php',[],['id'=>$champId]);
     trackingCheck(str_contains($champView,'Pontos do meu time') && str_contains($champView,'4º'),'Resumo do campeonato nao exibiu pontos e posicao');
     $trainingView = trackingRoute($routes.'competicoes/view.php',[],['id'=>$trainingId]);
+    file_put_contents($root.'/_deploy/football-start-classification-preview.html',trackingRoute($routes.'classificacao/view.php',[],['id'=>(int)$pdo->query('SELECT id FROM classification_tables LIMIT 1')->fetchColumn()]));
     trackingCheck(str_contains($trainingView,'Ver Classificacao'),'Classificacao do treino nao esta disponivel');
     $pdo->exec("UPDATE team_profile SET formations_count=2,team_type='custom',custom_slots_json='{\"GO\":1,\"CA1\":1}' WHERE id=1");
     $pdo->exec("CREATE TRIGGER fail_tracking_snapshot BEFORE INSERT ON match_lineup FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test rollback'");

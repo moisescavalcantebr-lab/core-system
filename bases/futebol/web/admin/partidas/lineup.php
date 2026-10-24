@@ -28,6 +28,7 @@ if (!$match) {
 
 if(matchAgendaApplies($match)&&($match['status']==='review'||matchAgendaReview($match)))redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
 $agendaFlow=matchAgendaApplies($match);
+$lineupPresentation=$agendaFlow||!matchAgendaFree();
 $agendaCanEdit=!$agendaFlow||($match['status']==='scheduled'&&!matchAgendaReview($match)&&($match['preparation_state']??'none')!=='none'&&!matchAgendaBusy($pdo,$id));
 
 $team = $pdo->query("SELECT team_type, custom_slots_json FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
@@ -231,7 +232,7 @@ if (!function_exists('renderMatchLineupField')) {
 }
 
 $title = 'Escalacao da Partida';
-$rightSidebarEnabled = !$agendaFlow;
+$rightSidebarEnabled = false;
 
 ob_start();
 ?>
@@ -290,7 +291,7 @@ $rightSidebarContent = ob_get_clean();
 ob_start();
 ?>
 
-<div class="c-page <?= $agendaFlow?'match-preparation-page'.(!$agendaCanEdit?' lineup-readonly':'').(($match['preparation_state']??'none')==='none'?' is-unprepared':''):'' ?>">
+<div class="c-page <?= $agendaFlow?'match-preparation-page'.(!$agendaCanEdit?' lineup-readonly':'').(($match['preparation_state']??'none')==='none'?' is-unprepared':''):($lineupPresentation?'start-lineup-page'.($isInternalAutomatic?' is-training-lineup':''):'') ?>">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Escalação da Partida</h1>
@@ -316,15 +317,16 @@ ob_start();
         <?php endif; ?></div></section>
         <?php endif; ?>
 
+        <?php if(!$agendaFlow&&$lineupPresentation): ?><p class="c-lineup-card-note"><?= $isInternalAutomatic?'Os jogadores confirmados sao distribuidos nos dois times conforme suas posicoes. A distribuicao salva e mantida ate uma alteracao manual.':'Ajuste a escalacao desta partida sem alterar a formacao de Meu Time.' ?></p><?php endif; ?>
         <?php if ($isInternalAutomatic): ?>
             <div class="c-match-lineup-internal-grid">
                 <div class="c-card">
-                    <h3>Time 1</h3>
+                    <h3><?= htmlspecialchars($match['participant_a']) ?></h3>
                     <?php renderMatchLineupField($slots, $fieldPlayersByTeam['team_1'], $agendaCanEdit); ?>
                 </div>
 
                 <div class="c-card">
-                    <h3>Time 2</h3>
+                    <h3><?= htmlspecialchars($match['participant_b']??'Time 2') ?></h3>
                     <?php renderMatchLineupField($slots, $fieldPlayersByTeam['team_2'], $agendaCanEdit); ?>
                 </div>
 
@@ -377,11 +379,11 @@ ob_start();
                         </div>
                     </div>
 
-                    <?php if($agendaFlow): ?><button type="button" class="c-btn-secondary lineup-mobile-field-toggle" data-lineup-field-toggle aria-expanded="false" aria-controls="lineup-field-panel" hidden>Ver campo</button><?php endif; ?>
+                    <?php if($lineupPresentation): ?><button type="button" class="c-btn-secondary lineup-mobile-field-toggle" data-lineup-field-toggle aria-expanded="false" aria-controls="lineup-field-panel" hidden>Ver campo</button><?php endif; ?>
                     <?php if (empty($matchPlayers)): ?>
                         <p>Nenhum jogador ativo cadastrado.</p>
                     <?php else: ?>
-                        <?php if($agendaFlow): ?>
+                        <?php if($lineupPresentation): ?>
                         <div class="lineup-group-tabs" role="tablist" aria-label="Grupos do elenco" data-lineup-tabs="<?= $id ?>" hidden>
                             <?php foreach($matchPlayerGroups as $key=>$item): if(empty($item['players']))continue; ?>
                             <button type="button" role="tab" id="lineup-tab-<?= $key ?>" aria-controls="lineup-group-<?= $key ?>" data-lineup-tab="<?= $key ?>"><?= htmlspecialchars($item['title']) ?> <span><?= count($item['players']) ?></span></button>
@@ -392,7 +394,7 @@ ob_start();
                             <?php if (empty($group['players'])): ?>
                                 <?php continue; ?>
                             <?php endif; ?>
-                            <section <?php if($agendaFlow): ?>id="lineup-group-<?= $groupKey ?>" data-lineup-group="<?= $groupKey ?>"<?php endif; ?> class="c-lineup-player-section c-lineup-player-section--<?= htmlspecialchars($groupKey) ?>">
+                            <section <?php if($lineupPresentation): ?>id="lineup-group-<?= $groupKey ?>" data-lineup-group="<?= $groupKey ?>"<?php endif; ?> class="c-lineup-player-section c-lineup-player-section--<?= htmlspecialchars($groupKey) ?>">
                                 <h4>
                                     <?= htmlspecialchars($group['title']) ?>
                                     <span><?= count($group['players']) ?></span>
@@ -477,7 +479,7 @@ ob_start();
                     <?php endif; ?>
                 </div>
 
-                <div class="c-lineup-field-panel" <?= $agendaFlow?'id="lineup-field-panel"':'' ?>>
+                <div class="c-lineup-field-panel" <?= $lineupPresentation?'id="lineup-field-panel"':'' ?>>
                     <?php renderMatchLineupField($slots, $fieldPlayers, $agendaCanEdit); ?>
                 </div>
             </div>
@@ -562,6 +564,6 @@ ob_start();
 </style>
 
 <?php
-if($agendaFlow)require __DIR__.'/preparation_appearance.php';
+if($lineupPresentation)require __DIR__.'/preparation_appearance.php';
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';

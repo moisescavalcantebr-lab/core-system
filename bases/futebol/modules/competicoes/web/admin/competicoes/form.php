@@ -45,7 +45,7 @@ if ($context === 'external' && !array_key_exists($type, $externalTypes)) {
 $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ranking', 'other'];
 ?>
 
-<form action="<?= htmlspecialchars($formAction) ?>" method="POST" class="c-card">
+<form action="<?= htmlspecialchars($formAction) ?>" method="POST" class="c-card <?= !competitionFreeFriendlyOnly()?'football-start-competition-form':'' ?>">
     <?= csrf_field(); ?>
 
     <div class="c-form-grid">
@@ -245,3 +245,13 @@ document.addEventListener('DOMContentLoaded', function () {
     syncNotes();
 });
 </script>
+
+<style>
+.football-start-competition-form{display:grid;gap:18px;border-radius:10px;padding:20px}
+.football-start-competition-form .c-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.football-start-competition-form .c-form-group{display:grid;gap:7px;min-width:0}
+.football-start-competition-form .c-input{width:100%;box-sizing:border-box;min-width:0;min-height:42px;border-radius:7px}
+.football-start-competition-form label{font-size:12px;color:var(--text-secondary)}
+.football-start-competition-form .c-btn-secondary{min-height:42px;border-radius:7px;justify-self:start}
+@media(max-width:600px){.football-start-competition-form{padding:16px}}
+</style>

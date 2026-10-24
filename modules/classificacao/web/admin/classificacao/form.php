@@ -32,7 +32,7 @@ try {
 }
 ?>
 
-<div class="c-page">
+<div class="c-page <?= function_exists('footballPlanIsFree')&&!footballPlanIsFree()?'football-classification-page':'' ?>">
 
     <div class="c-page-header">
         <div>
@@ -132,3 +132,18 @@ try {
 
 </div>
 
+
+<style>
+.football-classification-page .c-card{border-radius:10px;padding:20px;min-width:0}
+.football-classification-page .c-page-header>div:last-child{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.football-classification-page form{display:grid;gap:16px}
+.football-classification-page .c-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.football-classification-page .c-form-group{display:grid;gap:7px;min-width:0}
+.football-classification-page .c-input{width:100%;box-sizing:border-box;min-width:0;min-height:42px;border-radius:7px}
+.football-classification-page .c-btn-secondary{min-height:38px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;justify-self:start}
+.football-classification-page .c-table-wrapper{max-width:100%;overflow-x:auto;border-radius:7px}
+.football-classification-page .c-table th{font-size:11px}
+.football-classification-page .c-table td{font-size:12px}
+.football-classification-page .c-table td .c-btn-secondary{margin:3px 0}
+@media(max-width:600px){.football-classification-page .c-card{padding:16px}.football-classification-page .c-btn-secondary{min-height:42px}.football-classification-page .c-table{min-width:480px}}
+</style>

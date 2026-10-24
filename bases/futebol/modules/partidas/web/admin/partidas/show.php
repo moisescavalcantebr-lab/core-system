@@ -281,7 +281,7 @@ $title = 'Ver Partida';
 ob_start();
 ?>
 
-<div class="c-page">
+<div class="c-page <?= !matchAgendaFree()?'start-match-details-page':'' ?>">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars($match['participant_a'] . ' x ' . ($match['participant_b'] ?? '-')) ?></h1>
@@ -769,6 +769,19 @@ img.c-match-field-avatar {
         font-size: 12px;
     }
 }
+</style>
+
+
+<style>
+.start-match-details-page .c-page-header>div:last-child{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.start-match-details-page .c-page-header form{margin:0}
+.start-match-details-page .c-match-show-box,.start-match-details-page .c-match-lineup-card{border-radius:10px;padding:16px;min-width:0}
+.start-match-details-page .c-match-show-details{gap:12px}
+.start-match-details-page .c-match-show-box strong{overflow-wrap:anywhere}
+.start-match-details-page .c-match-field{border-radius:8px;background-color:#18643d;background-image:repeating-linear-gradient(0deg,#ffffff09 0 12.5%,#00000008 12.5% 25%);box-shadow:inset 0 0 22px #062b3044}
+.start-match-details-page .c-match-field-avatar{border-color:#e1ffea;box-shadow:0 2px 6px #001b2650}
+.start-match-details-page .c-btn-secondary{border-radius:7px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+@media(max-width:700px){.start-match-details-page .c-match-show-details{grid-template-columns:repeat(2,minmax(0,1fr))}.start-match-details-page .c-btn-secondary{min-height:40px}}
 </style>
 
 <?php

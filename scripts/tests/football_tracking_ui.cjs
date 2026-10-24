@@ -24,6 +24,7 @@ const root = path.resolve(__dirname, '../..');
         if(name==='friendly-edit'){if(await page.locator('[name=score_a],[name=score_b],[name=status],[name=lineup_mode],[name=match_fee]').count())throw Error('Edicao de agendamento exibe campos de resultado');if(!await page.locator('#matchScheduleEditForm').isVisible())throw Error('Formulario de agendamento ausente');}
         if (name==='friendly-stats' && (await page.getByText('Pontos do meu time',{exact:true}).count() || !await page.getByText('Desempenho',{exact:true}).isVisible())) throw new Error('Resumo do amistoso incorreto');
         if (name==='friendly' || name==='friendly-lineup') {
+          const toggle=page.locator('[data-lineup-field-toggle]');if(await toggle.isVisible())await toggle.click();
           const selector = '.c-lineup-token';
           const attacker = page.locator(selector).filter({has:page.getByText('Atleta 2',{exact:true})});
           if (!await attacker.isVisible() || await attacker.locator('small').innerText()!=='CA') throw new Error('Posicao escalada nao aparece no amistoso');

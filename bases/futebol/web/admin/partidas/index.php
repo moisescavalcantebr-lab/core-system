@@ -144,8 +144,9 @@ function matchStatusBadge(?string $status): string
 ob_start();
 ?>
 
-<div class="c-page">
+<div class="c-page <?= !matchAgendaFree()?'start-match-page':'' ?>">
     <div class="c-live-compact-header">
+        <?php if(!matchAgendaFree()): ?><h1 class="c-page-title"><?= $currentMatch?'Partida em andamento':'Partidas' ?></h1><?php endif; ?>
         <?php if ($currentMatch): ?>
             <span class="c-live-pill">
                 <span>Partida</span>
@@ -321,11 +322,7 @@ ob_start();
                             </div>
                         </section>
 
-                        <section class="c-live-panel c-live-panel--start">
-                            <span>Start</span>
-                            <strong>Recursos avancados</strong>
-                            <p>Espaco reservado para eventos, estatisticas e controles extras.</p>
-                        </section>
+
                     </form>
 
             <?php endif; ?>
@@ -364,7 +361,7 @@ ob_start();
         data.set('action', 'score');
         setState('Salvando...', 'saving');
 
-        fetch(form.action, {
+        fetch(form.getAttribute('action'), {
             method: 'POST',
             body: data,
             headers: {
@@ -1035,6 +1032,28 @@ ob_start();
 }
 </style>
 
+<?php if(!matchAgendaFree()): ?>
+<style>
+.start-match-page .c-live-compact-header{justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.start-match-page .c-live-pill{border-radius:8px;border-color:#34d39955;background:#10b9810b;min-width:0;padding:10px 12px}
+.start-match-page .c-live-pill strong{white-space:normal;overflow-wrap:anywhere}
+.start-match-page .c-live-shell{border:0;padding:0;background:transparent}
+.start-match-page .c-live-match{grid-template-columns:minmax(0,1.4fr) minmax(240px,.85fr);gap:16px}
+.start-match-page .c-live-panel,.start-match-page .c-next-match-card{border-radius:10px;padding:20px;background:var(--bg-card);min-width:0}
+.start-match-page .c-live-panel--score{border-top:2px solid #34d399}
+.start-match-page .c-live-panel--meta{gap:16px}
+.start-match-page .c-live-counter strong{border-radius:7px}
+.start-match-page .c-live-team span{font-size:13px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.start-match-page .c-live-inline-links{display:flex;gap:8px;flex-wrap:wrap}
+.start-match-page .c-live-inline-links>a{flex:1}
+.start-match-page .c-btn-secondary{border-radius:7px;min-height:38px;box-sizing:border-box}
+.start-match-page .c-live-finish-button{background:#10b98118;border-color:#34d39977}
+.start-match-page .c-live-meta-list>div{border-radius:7px;min-width:0}
+.start-match-page .c-next-match-card{gap:16px}
+.start-match-page .c-next-match-info>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px){.start-match-page .c-live-match{grid-template-columns:1fr}.start-match-page .c-live-panel,.start-match-page .c-next-match-card{padding:16px}.start-match-page .c-counter-btn{min-height:44px;min-width:36px}.start-match-page .c-btn-secondary{min-height:44px}.start-match-page .c-live-scoreboard{grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);gap:6px}.start-match-page .c-live-counter{grid-template-columns:34px minmax(0,1fr) 34px;gap:4px}.start-match-page .c-live-card-controls{gap:8px}.start-match-page .c-live-card-control{min-width:0}}
+</style>
+<?php endif; ?>
 <?php
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';
