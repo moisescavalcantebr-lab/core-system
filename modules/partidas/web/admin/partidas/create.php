@@ -121,6 +121,7 @@ ob_start();
                 </div>
             </div>
 
+            <?php if($isFriendlyMatch&&matchAgendaFree()): ?><input type="hidden" name="lineup_mode" value="team_roster"><?php else: ?>
             <div class="c-form-group">
                 <label>Modo de escalação</label>
                 <?php if ($isFriendlyMatch): ?>
@@ -140,6 +141,7 @@ ob_start();
                 <?php endif; ?>
             </div>
 
+            <?php endif; ?>
             <?php if ($isFriendlyMatch): ?>
                 <input type="hidden" name="match_fee" value="0">
             <?php else: ?>

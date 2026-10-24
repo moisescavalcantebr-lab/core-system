@@ -42,7 +42,7 @@ $redirectUrl = !empty($match['competition_id'])
     ? PROJECT_URL . '/admin/competicoes/view.php?id=' . (int)$match['competition_id']
     : PROJECT_URL . '/admin/partidas/index.php';
 
-if(matchAgendaApplies($match)){try{matchAgendaAction($pdo,$id,'start');flash('success','Partida iniciada.');}catch(DomainException $e){flash('error',$e->getMessage());}redirect(PROJECT_URL.'/admin/partidas/index.php');}
+if(matchAgendaApplies($match)){try{matchAgendaAction($pdo,$id,'start');flash('success','Partida iniciada.');}catch(DomainException $e){flash('error',$e->getMessage());redirect(PROJECT_URL.'/admin/partidas/lineup.php?id='.$id);}redirect(PROJECT_URL.'/admin/partidas/index.php');}
 
 if (($match['status'] ?? '') !== 'scheduled') {
     flash('error', 'Apenas partidas agendadas podem ser iniciadas.');

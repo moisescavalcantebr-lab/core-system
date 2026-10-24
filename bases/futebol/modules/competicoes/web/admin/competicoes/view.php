@@ -378,16 +378,16 @@ ob_start();
                 <div class="c-next-match-header">
                     <div>
                         <h3>Próxima partida</h3>
-                        <p>Agende os jogos aqui. A preparacao da escalacao e o inicio ficam na pagina Partidas.</p>
+                        <p>Crie o agendamento e abra Ver partida para preparar a escalacao antes do jogo.</p>
                     </div>
                     <?php if ($canCreateMatch): ?>
                         <a href="<?= PROJECT_URL ?>/admin/partidas/create.php?competition_id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
-                            Nova partida
+                            Criar partida
                         </a>
                     <?php endif; ?>
                 </div>
 
-                <?php if ($hasLiveMatch): ?>
+                <?php if ($hasLiveMatch && !($isFriendlyExternal&&matchAgendaFree())): ?>
                     <p class="c-alert c-alert--info">Existe uma partida em andamento. Finalize a partida aberta antes de iniciar outra.</p>
                 <?php elseif (!$nextScheduledMatch): ?>
                     <p>Nenhuma partida agendada.</p>
@@ -408,9 +408,9 @@ ob_start();
                     </div>
                     <div class="c-next-match-actions">
                         <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/show.php?id=<?= (int)$nextScheduledMatch['id'] ?>">
-                            Ver
+                            Ver partida
                         </a>
-                        <?php if($isFriendlyExternal&&matchAgendaFree()): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php"><?= matchAgendaReview($nextScheduledMatch)?'Revisar na agenda':'Escalar / preparar na agenda' ?></a><?php else: ?>
+                        <?php if(!($isFriendlyExternal&&matchAgendaFree())): ?>
                         <form action="<?= PROJECT_URL ?>/admin/partidas/start.php?id=<?= (int)$nextScheduledMatch['id'] ?>" method="POST" onsubmit="return confirm('Iniciar esta partida?');">
                             <?= csrf_field(); ?>
                             <button class="c-btn-secondary">Iniciar partida</button>
@@ -429,7 +429,7 @@ ob_start();
 
             <div class="c-card c-upcoming-card">
                 <h3>Próximas na agenda</h3>
-                <?php if($reviewMatches): ?><p class="c-alert c-alert--info"><?= count($reviewMatches) ?> partida(s) em revisao pendente. <a href="<?= PROJECT_URL ?>/admin/partidas/index.php">Revisar na agenda</a></p><?php endif; ?>
+                <?php if($reviewMatches): ?><section class="competition-reviews"><h4>Revisoes pendentes</h4><?php foreach($reviewMatches as $review): ?><p><?= htmlspecialchars($review['participant_a'].' x '.($review['participant_b']??'-')) ?> · <?= htmlspecialchars($review['match_date']??'') ?> <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/show.php?id=<?= (int)$review['id'] ?>">Ver partida</a></p><?php endforeach; ?></section><?php endif; ?>
 
                 <?php if (empty($upcomingMatches)): ?>
                     <p>Nenhuma outra partida agendada.</p>
@@ -464,7 +464,7 @@ ob_start();
                                         </td>
                                         <td>
                                             <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/show.php?id=<?= (int)$match['id'] ?>">
-                                                Ver
+                                                Ver partida
                                             </a>
                                         </td>
                                     </tr>

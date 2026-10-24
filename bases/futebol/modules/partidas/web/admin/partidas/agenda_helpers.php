@@ -46,4 +46,6 @@ function matchAgendaEditBegin(PDO $pdo,int $id):bool{
  $match=matchAgendaGet($pdo,$id);if(!matchAgendaApplies($match))return false;
  matchAgendaLock($pdo);try{$match=matchAgendaGet($pdo,$id,true);if($match['status']!=='scheduled'||matchAgendaReview($match)||!in_array($match['preparation_state'],['draft','confirmed'],true)||matchAgendaBusy($pdo,$id))throw new DomainException('Prepare esta partida na agenda antes de ajustar os jogadores. Partidas iniciadas ficam preservadas.');$pdo->prepare("UPDATE matches SET preparation_state='draft' WHERE id=?")->execute([$id]);return true;}catch(Throwable $e){$pdo->rollBack();throw $e;}
 }
-function matchAgendaEditGuard(PDO $pdo,int $id):bool{try{return matchAgendaEditBegin($pdo,$id);}catch(DomainException $e){flash('error',$e->getMessage());redirect(PROJECT_URL.'/admin/partidas/index.php');return false;}}
+function matchAgendaEditGuard(PDO $pdo,int $id):bool{try{return matchAgendaEditBegin($pdo,$id);}catch(DomainException $e){flash('error',$e->getMessage());redirect(matchAgendaHome($pdo,$id));return false;}}
+
+function matchAgendaHome(PDO $pdo,int $id):string{$match=matchAgendaGet($pdo,$id);return PROJECT_URL.'/admin/competicoes/'.(!empty($match['competition_id'])?'view.php?id='.(int)$match['competition_id']:'index.php');}

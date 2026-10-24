@@ -26,7 +26,9 @@ if (!$match) {
     exit('Partida nao encontrada.');
 }
 
-if(matchAgendaApplies($match)&&($match['status']!=='scheduled'||matchAgendaReview($match)||($match['preparation_state']??'none')==='none'||matchAgendaBusy($pdo,$id))){flash('error','Escolha esta partida na agenda para preparar a escalacao.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
+$agendaFlow=matchAgendaApplies($match);
+$agendaCanEdit=!$agendaFlow||($match['status']==='scheduled'&&!matchAgendaReview($match)&&($match['preparation_state']??'none')!=='none'&&!matchAgendaBusy($pdo,$id));
+
 $team = $pdo->query("SELECT team_type, custom_slots_json FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
 $teamType = (string)($team['team_type'] ?? 'field');
 $fieldSetup = matchLineupFieldSetupForMatch($pdo, $match);
@@ -189,7 +191,7 @@ foreach ($positions as $position) {
 }
 
 if (!function_exists('renderMatchLineupField')) {
-    function renderMatchLineupField(array $slots, array $fieldPlayers): void
+    function renderMatchLineupField(array $slots, array $fieldPlayers, bool $editable=true): void
     {
         ?>
         <div class="c-lineup-field">
@@ -202,8 +204,10 @@ if (!function_exists('renderMatchLineupField')) {
             <span class="c-field-box c-field-box-bottom"></span>
             <span class="c-field-goal c-field-goal-top"></span>
             <span class="c-field-goal c-field-goal-bottom"></span>
+            <span class="c-lineup-small-box c-lineup-small-box--top" aria-hidden="true"></span><span class="c-lineup-small-box c-lineup-small-box--bottom" aria-hidden="true"></span><span class="c-lineup-penalty-arc c-lineup-penalty-arc--top" aria-hidden="true"></span><span class="c-lineup-penalty-arc c-lineup-penalty-arc--bottom" aria-hidden="true"></span>
             <?php foreach ($slots as $positionKey => $positionSlots): ?>
                 <?php foreach ($positionSlots as $slotIndex => $slot): ?>
+                    <?php $occupied=false;foreach($fieldPlayers as $member)if(($member['slot_group']??'')===$positionKey&&(int)($member['slot_index']??-1)===(int)$slotIndex){$occupied=true;break;}if($occupied)continue; ?>
                     <span class="c-lineup-position-slot" style="left:<?= (int)$slot['x'] ?>%;top:<?= (int)$slot['y'] ?>%;">
                         <?= htmlspecialchars(matchLineupFieldPosition($slots, ['slot_group'=>$positionKey, 'slot_index'=>$slotIndex])) ?>
                     </span>
@@ -214,10 +218,10 @@ if (!function_exists('renderMatchLineupField')) {
                     <?= matchLineupAvatar($player['avatar'] ?? null, $player['player_name'], 'c-lineup-token-avatar') ?>
                     <strong><?= htmlspecialchars($player['player_name']) ?></strong>
                     <small><?= htmlspecialchars(matchLineupFieldPosition($slots, $player)) ?></small>
-                    <form action="<?= PROJECT_URL ?>/admin/partidas/lineup_remove.php?id=<?= (int)$player['id'] ?>" method="POST">
+                    <?php if($editable): ?><form action="<?= PROJECT_URL ?>/admin/partidas/lineup_remove.php?id=<?= (int)$player['id'] ?>" method="POST">
                         <?= csrf_field(); ?>
                         <button title="Remover do campo">x</button>
-                    </form>
+                    </form><?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -226,7 +230,7 @@ if (!function_exists('renderMatchLineupField')) {
 }
 
 $title = 'Escalacao da Partida';
-$rightSidebarEnabled = true;
+$rightSidebarEnabled = !$agendaFlow;
 
 ob_start();
 ?>
@@ -285,7 +289,7 @@ $rightSidebarContent = ob_get_clean();
 ob_start();
 ?>
 
-<div class="c-page">
+<div class="c-page <?= $agendaFlow?'match-preparation-page'.(!$agendaCanEdit?' lineup-readonly':'').(($match['preparation_state']??'none')==='none'?' is-unprepared':''):'' ?>">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Escalação da Partida</h1>
@@ -299,21 +303,28 @@ ob_start();
 
     <div class="c-page-content">
         <?php flash_show(); ?>
-        <?php if(matchAgendaApplies($match)): ?><section class="c-card agenda-lineup-controls"><p><?= htmlspecialchars(matchAgendaLabel($match)) ?>. Alteracoes nos jogadores exigem nova confirmacao.</p><div class="agenda-actions">
-        <?php foreach(['confirm'=>'Confirmar escalacao','refresh'=>'Atualizar a partir de Meu Time','release'=>'Desfazer preparacao'] as $action=>$label): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php" <?php if($action!=='confirm'): ?> onsubmit="return confirm('<?= $action==='refresh'?'Substituir titulares e reservas pela formacao atual de Meu Time?':'Liberar a preparacao mantendo o agendamento?' ?>');"<?php endif; ?>><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="<?= $action ?>"><?= $label ?></button></form><?php endforeach; ?>
-        <?php if($match['preparation_state']==='confirmed'): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/start.php?id=<?= $id ?>" onsubmit="return confirm('Iniciar com esta escalacao?');"><?= csrf_field() ?><button class="c-btn-secondary">Iniciar partida</button></form><?php endif; ?>
-        <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php">Agenda de partidas</a></div></section><style>.agenda-lineup-controls .agenda-actions{display:flex;flex-wrap:wrap;gap:8px}.agenda-lineup-controls form{margin:0}</style><?php endif; ?>
+        <?php if($agendaFlow): ?>
+        <section class="c-card agenda-lineup-controls"><div class="match-preparation-details"><div><span>Competicao</span><strong><?= htmlspecialchars($match['competition_name']??'-') ?></strong></div><div><span>Data e hora</span><strong><?= htmlspecialchars($match['match_date']??'-') ?></strong></div><div><span>Local</span><strong><?= htmlspecialchars($match['venue']?:'A definir') ?></strong></div><div><span>Situacao</span><strong><?= htmlspecialchars(matchAgendaLabel($match)) ?></strong></div></div><div class="agenda-actions">
+        <?php if(matchAgendaReview($match)): ?><p>Este jogo aguarda revisao e nao bloqueia outra preparacao.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= $id ?>">Revisar / finalizar</a>
+        <?php elseif($match['status']==='live'): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php">Acompanhar partida em andamento</a>
+        <?php elseif($match['status']==='scheduled'&&($match['preparation_state']??'none')==='none'): ?>
+          <?php if(!matchAgendaBusy($pdo,$id)): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="prepare">Escalar time</button></form><p>Carregue a formacao atual de Meu Time quando for preparar este jogo.</p><?php else: ?><p>Existe outra partida em preparacao ou em andamento. Conclua ou desfaça essa preparacao para escalar este jogo.</p><?php endif; ?>
+        <?php elseif($agendaCanEdit): ?>
+          <?php foreach(['confirm'=>'Confirmar escalacao','refresh'=>'Atualizar a partir de Meu Time','release'=>'Desfazer preparacao'] as $action=>$label): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php" <?php if($action!=='confirm'): ?>onsubmit="return confirm('<?= $action==='refresh'?'Substituir titulares e reservas pela formacao atual de Meu Time?':'Liberar a preparacao mantendo o agendamento?' ?>');"<?php endif; ?>><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="<?= $action ?>"><?= $label ?></button></form><?php endforeach; ?>
+          <?php if($match['preparation_state']==='confirmed'): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/start.php?id=<?= $id ?>" onsubmit="return confirm('Iniciar com esta escalacao?');"><?= csrf_field() ?><button class="c-btn-secondary">Iniciar partida</button></form><?php endif; ?>
+        <?php endif; ?></div></section>
+        <?php endif; ?>
 
         <?php if ($isInternalAutomatic): ?>
             <div class="c-match-lineup-internal-grid">
                 <div class="c-card">
                     <h3>Time 1</h3>
-                    <?php renderMatchLineupField($slots, $fieldPlayersByTeam['team_1']); ?>
+                    <?php renderMatchLineupField($slots, $fieldPlayersByTeam['team_1'], $agendaCanEdit); ?>
                 </div>
 
                 <div class="c-card">
                     <h3>Time 2</h3>
-                    <?php renderMatchLineupField($slots, $fieldPlayersByTeam['team_2']); ?>
+                    <?php renderMatchLineupField($slots, $fieldPlayersByTeam['team_2'], $agendaCanEdit); ?>
                 </div>
 
                 <div class="c-card c-lineup-inline-info">
@@ -458,7 +469,7 @@ ob_start();
                 </div>
 
                 <div class="c-lineup-field-panel">
-                    <?php renderMatchLineupField($slots, $fieldPlayers); ?>
+                    <?php renderMatchLineupField($slots, $fieldPlayers, $agendaCanEdit); ?>
                 </div>
             </div>
         <?php endif; ?>
@@ -542,5 +553,6 @@ ob_start();
 </style>
 
 <?php
+if($agendaFlow)require __DIR__.'/preparation_appearance.php';
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';

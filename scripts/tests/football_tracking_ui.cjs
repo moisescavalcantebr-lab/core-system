@@ -22,11 +22,11 @@ const root = path.resolve(__dirname, '../..');
         if (name==='tracking-edit' && await page.locator('[name=official_position]').inputValue()!=='4') throw new Error('Posicao nao recuperada');
         if (name==='friendly-create' || name==='friendly-edit') {
           if (await page.locator('select[name=lineup_mode]').count() || await page.locator('input[name=lineup_mode]').inputValue()!=='team_roster') throw new Error('Amistoso oferece outro modo');
-          if (!await page.locator('input[value="Meu Time principal"]').isVisible()) throw new Error('Escalacao principal nao identificada');
+          if (name==='friendly-edit'&&!await page.locator('input[value="Meu Time principal"]').isVisible()) throw new Error('Escalacao principal nao identificada');
         }
         if (name==='friendly-stats' && (await page.getByText('Pontos do meu time',{exact:true}).count() || !await page.getByText('Desempenho',{exact:true}).isVisible())) throw new Error('Resumo do amistoso incorreto');
         if (name==='friendly' || name==='friendly-lineup') {
-          const selector = name==='friendly' ? '.c-match-field-player' : '.c-lineup-token';
+          const selector = '.c-lineup-token';
           const attacker = page.locator(selector).filter({has:page.getByText('Atleta 2',{exact:true})});
           if (!await attacker.isVisible() || await attacker.locator('small').innerText()!=='CA') throw new Error('Posicao escalada nao aparece no amistoso');
           if (!await attacker.locator('img, span').first().isVisible()) throw new Error('Avatar do amistoso ausente');

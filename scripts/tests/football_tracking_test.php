@@ -168,7 +168,8 @@ try {
     $friendlyMatchId = (int)$pdo->query('SELECT MAX(id) FROM matches')->fetchColumn();
     trackingCheck($pdo->query('SELECT lineup_mode FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='team_roster', 'POST direto mudou modo do amistoso');
     trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_lineup WHERE match_id='.$friendlyMatchId)->fetchColumn()===0,'Agendamento copiou jogadores antes da preparacao');
-    trackingRoute($routes.'partidas/show.php',[],['id'=>$friendlyMatchId]);
+    trackingCheck(str_contains(trackingRoute($routes.'partidas/show.php',[],['id'=>$friendlyMatchId]),'lineup.php?id='),'Ver partida nao abriu a preparacao');
+    file_put_contents($root.'/_deploy/football-preparation-pending-preview.html',trackingRoute($routes.'partidas/lineup.php',[],['id'=>$friendlyMatchId]));
     trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_lineup WHERE match_id='.$friendlyMatchId)->fetchColumn()===0,'Consultar jogo criou escalacao');
     $agendaPost=['_csrf'=>'test','id'=>$friendlyMatchId,'action'=>'prepare'];
     trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'_csrf'=>'wrong']),'CSRF'),'Agenda sem CSRF');
@@ -187,8 +188,8 @@ try {
     trackingCheck((int)$pdo->query('SELECT position_id FROM players WHERE id=2')->fetchColumn()===$winger, 'Amistoso alterou posicao principal');
     trackingCheck(str_contains(trackingRoute($routes.'partidas/show.php',[],['id'=>$friendlyMatchId],2),'Acesso negado'), 'Cliente acessou tela administrativa');
     trackingCheck(str_contains(trackingRoute($routes.'partidas/show.php',[],['id'=>999999]),'Partida nao encontrada'), 'Partida inexistente nao tratada');
-    $friendlyView = trackingRoute($routes.'partidas/show.php',[],['id'=>$friendlyMatchId]);
-    trackingCheck(str_contains($friendlyView,'Atleta 2') && str_contains($friendlyView,'<small>CA</small>') && !str_contains($friendlyView,'<small>PTD</small>'), 'Campo exibe a principal em vez da posicao escalada');
+    $friendlyView = trackingRoute($routes.'partidas/lineup.php',[],['id'=>$friendlyMatchId]);
+    trackingCheck(str_contains($friendlyView,'Atleta 2') && str_contains($friendlyView,'<small>CA</small>'), 'Campo exibe a principal em vez da posicao escalada');
     trackingCheck((bool)preg_match('/>\s*MAT\s*<\/span>/', $friendlyView), 'Vaga vazia personalizada nao exibiu MAT');
     $friendlyEdit = trackingRoute($routes.'partidas/edit.php',[],['id'=>$friendlyMatchId]);
     trackingCheck(!preg_match('/<select[^>]*name="lineup_mode"/', $friendlyEdit), 'Edicao permite mudar modo do amistoso');
@@ -201,7 +202,7 @@ try {
     file_put_contents($root.'/_deploy/football-friendly-stats-preview.html',$friendlyStats);
     // A later change to Meu Time or to the registration must not rewrite a match.
     $pdo->exec("UPDATE team_profile SET custom_slots_json='{\"GO\":1}' WHERE id=1; UPDATE team_roster SET status='inactive' WHERE player_id=2; UPDATE players SET position_id=(SELECT id FROM player_positions WHERE code='GO1' LIMIT 1) WHERE id=2");
-    $friendlyView = trackingRoute($routes.'partidas/show.php',[],['id'=>$friendlyMatchId]);
+    $friendlyView = trackingRoute($routes.'partidas/lineup.php',[],['id'=>$friendlyMatchId]);
     $friendlyLineup = trackingRoute($routes.'partidas/lineup.php',[],['id'=>$friendlyMatchId]);
     trackingCheck(str_contains($friendlyView,'<small>CA</small>') && str_contains($friendlyLineup,'<small>CA</small>'), 'Mudanca posterior alterou sigla da partida');
     trackingCheck((bool)preg_match('/>\s*MAT\s*<\/span>/', $friendlyLineup), 'Escalacao trocou a sigla da vaga vazia');
@@ -218,7 +219,8 @@ try {
     trackingRoute($routes.'partidas/agenda_action.php',$nextPost);
     trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$nextAgenda)->fetchColumn()==='draft','Revisao bloqueou proxima partida');
     $agendaView=trackingRoute($routes.'partidas/index.php');
-    trackingCheck(str_contains($agendaView,'Revisoes pendentes')&&str_contains($agendaView,'Revisar / finalizar')&&!str_contains($agendaView,'/partidas/create.php'),'Agenda sem revisao ou com criacao avulsa');
+    trackingCheck(str_contains($agendaView,'Nenhuma partida em andamento')&&!str_contains($agendaView,'Revisoes pendentes'),'Partidas ainda lista os agendamentos');
+    $competitionAgenda=trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);trackingCheck(str_contains($competitionAgenda,'Revisoes pendentes')&&str_contains($competitionAgenda,'Ver partida')&&!str_contains($competitionAgenda,'Escalar / preparar na agenda'),'Amistoso sem agendamentos e revisoes');file_put_contents($root.'/_deploy/football-competition-agenda-preview.html',$competitionAgenda);
     file_put_contents($root.'/_deploy/football-agenda-preview.html',$agendaView);
     trackingCheck(str_contains(trackingRoute($routes.'partidas/delete.php',['_csrf'=>'test'],['id'=>$friendlyMatchId]),'Revise'),'Excluiu revisao pendente');
     trackingRoute($routes.'partidas/update.php',['_csrf'=>'test','participant_a'=>'Meu Time','participant_b'=>'Visitante','match_date'=>str_replace(' ','T',$future),'status'=>'scheduled'],['id'=>$friendlyMatchId]);

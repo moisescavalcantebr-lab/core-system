@@ -74,8 +74,9 @@ ensureMatchCardColumns($pdo);
 ensureMatchAttendanceSchema($pdo);
 
 if(matchAgendaFree()&&!(int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status='live'")->fetchColumn()){
-    ob_start();echo '<div class="c-page"><div class="c-page-content">';flash_show();require __DIR__.'/agenda_list.php';echo '</div></div>';$content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
+    ob_start(); ?><div class="c-page"><div class="c-page-header"><h1 class="c-page-title">Partida em andamento</h1></div><div class="c-page-content"><?php flash_show(); ?><section class="c-card"><p>Nenhuma partida em andamento.</p><p>Os agendamentos e a preparacao do time ficam dentro de Amistoso.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Abrir competicoes</a></section></div></div><?php $content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
 }
+
 
 
 $currentMatch = $pdo->query("
@@ -1026,6 +1027,5 @@ ob_start();
 </style>
 
 <?php
-if(matchAgendaFree())require __DIR__.'/agenda_list.php';
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';

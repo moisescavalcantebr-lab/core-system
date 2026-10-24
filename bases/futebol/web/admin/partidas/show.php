@@ -26,6 +26,8 @@ if (!$match) {
     exit('Partida nao encontrada.');
 }
 
+if(matchAgendaApplies($match)&&in_array($match['status'],['scheduled','live'],true))redirect(PROJECT_URL.'/admin/partidas/lineup.php?id='.$id);
+
 $statusLabels = [
     'scheduled' => 'Agendada',
     'live' => 'Em andamento',
