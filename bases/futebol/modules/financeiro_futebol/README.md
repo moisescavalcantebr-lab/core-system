@@ -95,3 +95,13 @@ A revisao do historico impede sobrescrever uma correcao mais recente e bloqueia 
 Vinculos em finance_team_charge_payments ou finance_team_credit_movements impedem a edicao livre, mesmo se a origem do registro estiver incorreta. Pagamentos de cobrancas, depositos/devolucoes de credito e fontes especiais usam o fluxo de origem. Cancelados permanecem fechados. Nenhum lancamento real foi corrigido automaticamente nesta atualizacao; foram atualizados apenas arquivos, com backup privado financeiro-edicao-* e verificacao dos digests financeiros anteriores/posteriores.
 
 Suite financeira cobre motivo ausente, revisao antiga, tentativa de desfazer pago ou trocar conta, saida de 9 corrigida para entrada de 12 (diferenca de 21 no saldo, mesmo id), snapshot com motivo, reenvio, falha induzida na auditoria e bloqueio de cancelados. A interface foi conferida em 1280/390 pixels. O modulo geral sem addon preserva seu comportamento anterior. Sem mudanca de schema ou publicacao em producao.
+
+## Credito administrativo e saldo livre (0.7.0)
+
+Em Novo lancamento, Adicionar credito ao jogador abre o recebimento antecipado: jogador cadastrado, valor, data efetiva, conta do caixa, forma de recebimento e observacao opcional. Nesse atalho, o jogador selecionado e o pagador. A secao Creditos preserva a possibilidade de um terceiro identificado pagar por ele.
+
+Deposito administrativo exige comprovante JPG, PNG, WebP ou PDF de ate 2 MB, validado pelo conteudo e extensao. O arquivo fica associado ao unico lancamento de entrada, com acesso pelo historico. Falha de registro desfaz caixa, credito, trilha e o novo arquivo. Reenvio da mesma operacao nao cria outra entrada ou outro anexo. Solicitacoes antigas do jogador mantem o fluxo de revisao existente.
+
+Visao geral e Contas mostram saldo do caixa, creditos reservados dos jogadores e saldo livre do time (caixa menos reservas). A reserva e global: transferir entre contas nao muda o credito nem o saldo livre. Valores negativos sao exibidos sem ocultar eventual insuficiencia. Creditos antigos fora do controle conciliado permanecem sem conversao automatica.
+
+Usar credito quita uma cobranca identificada sem exigir comprovante e sem nova movimentacao de dinheiro. O saldo do jogador diminui e o saldo livre aumenta pelo mesmo valor. Devolucao realizada reduz caixa e reserva; cancelamentos preservam as regras e o motivo existentes. Esta etapa e administrativa, sem automatizar o pagamento pelo jogador, executar transferencias bancarias ou modificar lancamentos reais.

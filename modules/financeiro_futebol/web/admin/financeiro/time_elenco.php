@@ -28,6 +28,7 @@ if(!$entryId)$summary['pending']=(float)$summary['pending']+(float)financeTeamOu
    <article class="c-card">
     <h3><?= htmlspecialchars($entry['title']) ?></h3>
     <p><?= $entry['type']==='income'?'De':'Para' ?>: <strong><?= htmlspecialchars((string)$entry['party_name']) ?></strong> · <?= financeMoney((float)$entry['amount']) ?> · <?= financeStatusLabel($entry['status']) ?></p>
+    <?php if(!empty($entry['receipt_path'])): ?><p><a href="<?= PROJECT_URL ?>/<?= htmlspecialchars($entry['receipt_path']) ?>" target="_blank" rel="noopener noreferrer">Ver comprovante</a></p><?php endif; ?>
     <?php if($entry['charge_id']): ?><p>Quitacao da cobranca de <strong><?= htmlspecialchars($entry['beneficiary_name']) ?></strong> · <a href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php?charge_id=<?= (int)$entry['charge_id'] ?>">Ver cobranca</a></p><?php endif; ?>
     <p>Previsto: <?= htmlspecialchars($entry['due_date']??'—') ?> · Confirmado: <?= htmlspecialchars($entry['paid_at']??'—') ?> · Registrado por: <?= htmlspecialchars($entry['actor_name']??('Responsavel #'.$entry['created_by_user_id'])) ?></p>
     <?php if(!$entryId): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_elenco.php?entry_id=<?= (int)$entry['id'] ?>">Historico</a><?php endif; ?>

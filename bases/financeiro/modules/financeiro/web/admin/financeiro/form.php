@@ -14,6 +14,7 @@
     </div>
 
     <div class="c-page-content">
+        <?php if($teamForm && empty($entry['id'])): ?><div class="c-card"><a class="c-btn-secondary" aria-current="page" href="<?= PROJECT_URL ?>/admin/financeiro/create.php">Entrada ou saida</a> <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/create.php?mode=player_credit">Adicionar credito ao jogador</a></div><?php endif; ?>
 
         <form action="<?= htmlspecialchars($formAction) ?>" method="POST" enctype="multipart/form-data" class="c-card finance-entry-form">
 

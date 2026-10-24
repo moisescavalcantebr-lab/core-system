@@ -14,6 +14,25 @@ function ffRoute(string $route,array $post=[],array $get=[],int $actor=991):stri
     if($status!==0||$errors!=='')throw new RuntimeException('Falha na rota '.$route.': '.$errors);
     return $output;
 }
+// Real multipart uploads through an isolated server bound only to loopback.
+$uploadServer=null;
+function ffUploadRoute(array $post,string $contents='',string $filename='comprovante.png'):string{
+    global $fixture,$uploadServer,$uploadPort;
+    if($uploadServer===null){
+        $socket=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);if(!$socket)throw new RuntimeException('Porta de teste indisponivel');
+        $uploadPort=(int)substr(strrchr(stream_socket_get_name($socket,false),':'),1);fclose($socket);
+        file_put_contents($fixture.'/upload-router.php','<?php $actor=991;require __DIR__."/web/admin/financeiro/time_manage_action.php";');
+        $uploadServer=proc_open([PHP_BINARY,'-S','127.0.0.1:'.$uploadPort,$fixture.'/upload-router.php'],[0=>['pipe','r'],1=>['file',$fixture.'/upload-server.log','a'],2=>['file',$fixture.'/upload-server.log','a']],$pipes);
+        if(!is_resource($uploadServer))throw new RuntimeException('Servidor de teste indisponivel');fclose($pipes[0]);
+        $ready=false;for($i=0;$i<40;$i++){if($conn=@fsockopen('127.0.0.1',$uploadPort,$errno,$error,0.1)){fclose($conn);$ready=true;break;}usleep(50000);}if(!$ready)throw new RuntimeException('Servidor de teste nao iniciou');
+    }
+    $boundary='finance'.bin2hex(random_bytes(12));$body='';
+    foreach($post as $name=>$value)$body.="--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";
+    $body.="--$boundary\r\nContent-Disposition: form-data; name=\"receipt\"; filename=\"$filename\"\r\nContent-Type: application/octet-stream\r\n\r\n".$contents."\r\n--$boundary--\r\n";
+    $context=stream_context_create(['http'=>['method'=>'POST','header'=>"Content-Type: multipart/form-data; boundary=$boundary\r\n",'content'=>$body,'ignore_errors'=>true,'timeout'=>15]]);
+    $result=file_get_contents('http://127.0.0.1:'.$uploadPort.'/credit',false,$context);if($result===false)throw new RuntimeException('Falha no upload de teste');
+    ffCheck(!str_contains($result,'Warning:')&&!str_contains($result,'Fatal error:'),'Erro PHP no upload');return $result;
+}
 $server->exec('CREATE DATABASE `'.$database.'`');
 try{
     $pdo=new PDO('mysql:host='.$db['host'].';dbname='.$database.';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
@@ -28,7 +47,7 @@ try{
     copy($root.'/modules/financeiro_futebol/database/schema.sql',$fixture.'/modules/financeiro_futebol/database/schema.sql');
     foreach(['project_auth.php','csrf.php','settings.php']as$file)copy($root.'/bases/futebol/app/helpers/'.$file,$fixture.'/app/helpers/'.$file);
     $connection='$pdo=new PDO('.var_export('mysql:host='.$db['host'].';dbname='.$database.';charset=utf8mb4',true).','.var_export($db['user'],true).','.var_export($db['pass'],true).',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);';
-    file_put_contents($fixture.'/app/bootstrap/project_bootstrap.php','<?php ob_start();define("PROJECT_PATH",'.var_export($fixture,true).');define("APP_PATH",PROJECT_PATH."/app");define("PROJECT_URL","/projects/finance-test/web");$_SESSION=["project_user_id"=>$actor,"_csrf"=>"test","finance_team_group_secret"=>str_repeat("9",64)];'.$connection.'require APP_PATH."/helpers/project_auth.php";require APP_PATH."/helpers/csrf.php";require APP_PATH."/helpers/settings.php";function flash($type,$message){echo $message;}function flash_show(){}function redirect($url){echo "REDIRECT:".$url;exit;}');
+    file_put_contents($fixture.'/app/bootstrap/project_bootstrap.php','<?php ob_start();define("PROJECT_PATH",'.var_export($fixture,true).');define("APP_PATH",PROJECT_PATH."/app");define("STORAGE_PATH",PROJECT_PATH."/web/storage");define("PROJECT_URL","/projects/finance-test/web");$_SESSION=["project_user_id"=>$actor,"_csrf"=>"test","finance_team_group_secret"=>str_repeat("9",64)];'.$connection.'require APP_PATH."/helpers/project_auth.php";require APP_PATH."/helpers/csrf.php";require APP_PATH."/helpers/settings.php";function flash($type,$message){echo $message;}function flash_show(){}function redirect($url){echo "REDIRECT:".$url;exit;}');
     $css='';foreach(['core_base.css','admin/layout.css','admin/components.css','themes/dark.css']as$file)$css.=file_get_contents($root.'/bases/futebol/web/assets/css/'.$file);
     file_put_contents($fixture.'/app/views/layout_admin.php','<?php echo "<!doctype html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><style>".'.var_export($css,true).'."body{padding:12px;background:var(--bg-body);color:var(--text-primary);font-family:Arial,sans-serif}.c-content{margin:0;max-width:1100px}</style></head><body><main class=c-content>".$content."</main></body></html>";');
     file_put_contents($fixture.'/project.json',json_encode(['plan_name'=>'Plano Gratis','billing_cycle'=>'free']));
@@ -174,7 +193,7 @@ try{
     file_put_contents($fixture.'/web/admin/financeiro/context_probe.php','<?php require __DIR__."/../../../app/bootstrap/project_bootstrap.php";require __DIR__."/helpers.php";echo json_encode([financeMode($pdo),financeUserLabel(),financeRecommendedCategoryTemplate($pdo)]);');
     ffCheck(json_decode(ffRoute('context_probe.php'),true)===['team','Jogador','financeiro_time'],'Contexto esportivo incorreto');
 
-    ffCheck((bool)preg_match('~<p>Saldo atual</p>\s*<strong>R\$ 57,03</strong>~',$financeIndex),'Resumo do caixa contou cobrancas como dinheiro recebido');
+    ffCheck((bool)preg_match('~<p>Saldo do caixa</p>\s*<strong>R\$ 57,03</strong>~',$financeIndex),'Resumo do caixa contou cobrancas como dinheiro recebido');
     ffCheck((bool)preg_match('~<span>Pendencias liquidas</span>\s*<strong[^>]*>R\$ 240,00</strong>~',$financeIndex),'Resumo nao inclui o saldo restante das cobrancas');
     file_put_contents($fixture.'/web/admin/financeiro/dashboard_probe.php','<?php require __DIR__."/../../../app/bootstrap/project_bootstrap.php"; $panel=require '.var_export($root.'/modules/financeiro/dashboard.php',true).'; echo $panel["html"];');
     ffCheck(str_contains(ffRoute('dashboard_probe.php'),'Pendencias: R$ 240,00'),'Painel financeiro nao inclui cobrancas');
@@ -237,22 +256,41 @@ try{
     ffCheck(str_contains(ffRoute('time_manage_action.php',[...$transfer,'movement_date'=>'2026-09-30','request_key'=>hash('sha256','transfer old')]),'anterior'),'Transferencia anterior ao saldo inicial aceita');
     ffRoute('time_manage_action.php',[...$treasury,'action'=>'cancel_transfer','id'=>1,'reason'=>'Conta incorreta']);ffCheck(financeTeamAccountBalance($pdo,$account)===10000&&financeTeamAccountBalance($pdo,0)===$general,'Cancelamento nao devolveu transferencia');
     $credit=['_csrf'=>'test','section'=>'credit','kind'=>'deposit','credit_player_id'=>1,'team_party_kind'=>'external','team_party_name'=>'Pagador identificado','amount'=>'20.00','paid_at'=>'2026-10-20','account_id'=>$account,'request_key'=>hash('sha256','credit deposit')];
-    ffRoute('time_manage_action.php',$credit);$depositEntry=(int)$pdo->query('SELECT MAX(entry_id) FROM finance_team_credit_movements')->fetchColumn();ffRoute('time_manage_action.php',$credit);ffCheck($count()===$beforeCash+1&&financeTeamCreditBalance($pdo,1)===2000&&financeTeamAccountBalance($pdo,$account)===12000,'Deposito nao entrou uma unica vez no caixa');
+    ffCheck(str_contains(ffRoute('time_manage_action.php',$credit),'comprovante'),'Credito administrativo aceito sem comprovante');
+    ffCheck(str_contains(ffUploadRoute($credit,'arquivo falso'),'invalido'),'Comprovante com conteudo falso aceito');
+    ffCheck(str_contains(ffUploadRoute($credit,str_repeat('x',2*1024*1024+1)),'2 MB'),'Comprovante grande aceito');
+    ffCheck($count()===$beforeCash,'Falha de anexo alterou o caixa');
+    $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFuoAAAAASUVORK5CYII=');
+    $reservedBefore=financeTeamCashSummary($pdo);ffUploadRoute($credit,$png);$depositEntry=(int)$pdo->query('SELECT MAX(entry_id) FROM finance_team_credit_movements')->fetchColumn();ffRoute('time_manage_action.php',$credit);ffCheck($count()===$beforeCash+1&&financeTeamCreditBalance($pdo,1)===2000&&financeTeamAccountBalance($pdo,$account)===12000,'Deposito nao entrou uma unica vez no caixa');
+    $creditReceipt=$entry($depositEntry)['receipt_path'];ffCheck(is_file($fixture.'/web/'.$creditReceipt),'Comprovante nao persistiu junto ao credito');
+    ffCheck(str_contains(ffRoute('time_elenco.php',[],['entry_id'=>$depositEntry]),'Ver comprovante'),'Historico sem comprovante');
+    $reservedAfter=financeTeamCashSummary($pdo);ffCheck($reservedAfter['cash']===$reservedBefore['cash']+2000&&$reservedAfter['reserved']===$reservedBefore['reserved']+2000&&$reservedAfter['free']===$reservedBefore['free'],'Credito aumentou saldo livre ou nao reservou caixa');
+    file_put_contents($root.'/_deploy/football-finance-credit-deposit-preview.html',ffRoute('create.php',[],['mode'=>'player_credit']));
     $useCharge=financeTeamChargeCreate($pdo,['beneficiary_player_id'=>2,'title'=>'Cobranca para uso de credito','amount'=>'20','due_date'=>'2026-10-25','request_key'=>hash('sha256','credit charge')],991);
     $use=[...$credit,'kind'=>'use','charge_id'=>$useCharge,'amount'=>'15.00','request_key'=>hash('sha256','credit use')];ffRoute('time_manage_action.php',$use);$useId=(int)$pdo->query('SELECT MAX(id) FROM finance_team_credit_movements')->fetchColumn();ffRoute('time_manage_action.php',$use);
+    $reservedUsed=financeTeamCashSummary($pdo);ffCheck($reservedUsed['cash']===$reservedAfter['cash']&&$reservedUsed['reserved']===$reservedAfter['reserved']-1500&&$reservedUsed['free']===$reservedAfter['free']+1500,'Uso de credito alterou caixa ou saldo livre incorretamente');
     ffCheck(financeTeamCreditBalance($pdo,1)===500&&financeTeamChargeSnapshot($pdo,$useCharge)['remaining_amount']==='5.00'&&$count()===$beforeCash+1,'Uso de credito duplicou caixa ou nao quitou a cobranca');
     ffCheck(str_contains(ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$depositEntry,'reason'=>'Cancelar credito usado']),'utilizado'),'Cancelou credito ja utilizado');
     ffCheck(str_contains(ffRoute('time_manage_action.php',[...$use,'amount'=>'6.00','request_key'=>hash('sha256','over credit')]),'insuficiente'),'Usou credito inexistente');
     $refund=[...$credit,'kind'=>'refund','amount'=>'5.00','request_key'=>hash('sha256','credit refund')];ffRoute('time_manage_action.php',$refund);$refundEntry=(int)$pdo->query('SELECT MAX(entry_id) FROM finance_team_credit_movements')->fetchColumn();ffCheck(financeTeamCreditBalance($pdo,1)===0&&financeTeamAccountBalance($pdo,$account)===11500&&$count()===$beforeCash+2,'Devolucao nao reduziu credito e caixa');
     ffRoute('time_manage_action.php',['_csrf'=>'test','section'=>'credit','action'=>'cancel_use','id'=>$useId,'reason'=>'Quitacao incorreta']);ffCheck(financeTeamCreditBalance($pdo,1)===1500&&financeTeamChargeSnapshot($pdo,$useCharge)['remaining_amount']==='20.00','Cancelamento de credito nao reabriu cobranca');
     ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$refundEntry,'reason'=>'Devolucao registrada em duplicidade']);ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$depositEntry,'reason'=>'Credito registrado em duplicidade']);ffCheck(financeTeamCreditBalance($pdo,1)===0&&financeTeamAccountBalance($pdo,$account)===10000,'Cancelamento de credito e devolucao inconsistente');
-    $parallelCredit=[...$credit,'credit_player_id'=>3,'request_key'=>hash('sha256','parallel deposit')];ffRoute('time_manage_action.php',$parallelCredit);$beforeCreditUse=$count();$requests=[];
+    $parallelCredit=[...$credit,'credit_player_id'=>3,'request_key'=>hash('sha256','parallel deposit')];ffUploadRoute($parallelCredit,$png);$beforeCreditUse=$count();$requests=[];
     foreach([1,2] as $n){$target=financeTeamChargeCreate($pdo,['beneficiary_player_id'=>3,'title'=>'Quitacao concorrente '.$n,'amount'=>'15','due_date'=>'2026-10-25','request_key'=>hash('sha256','parallel target '.$n)],991);$post=[...$parallelCredit,'kind'=>'use','charge_id'=>$target,'amount'=>'15','request_key'=>hash('sha256','parallel credit use '.$n)];$code='$actor=991;$_POST='.var_export($post,true).';$_GET=[];$_FILES=[];$_SERVER["REQUEST_METHOD"]="POST";usleep(100000);require '.var_export($fixture.'/web/admin/financeiro/time_manage_action.php',true).';';$process=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);$requests[]=[$process,$pipes];}
     $successes=0;foreach($requests as [$process,$pipes]){$out=stream_get_contents($pipes[1]);$error=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);ffCheck(proc_close($process)===0&&$error==='','Falha na concorrencia de credito');if(str_contains($out,'REDIRECT:'))$successes++;}
     ffCheck($successes===1&&financeTeamCreditBalance($pdo,3)===500&&$count()===$beforeCreditUse,'Usos concorrentes gastaram credito duas vezes');
     $beforeFail=$count();$pdo->exec("CREATE TRIGGER fail_credit_audit BEFORE INSERT ON finance_team_credit_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='audit failure'");ffRoute('time_manage_action.php',[...$credit,'request_key'=>hash('sha256','failed credit')]);$pdo->exec('DROP TRIGGER fail_credit_audit');ffCheck($count()===$beforeFail&&financeTeamCreditBalance($pdo,1)===0,'Falha no historico deixou dinheiro ou credito parcial');
     $mine=ffRoute('meu_saldo.php',[],['player_id'=>1],992);ffCheck(str_contains($mine,'Meu financeiro')&&!str_contains($mine,'Jogador renomeado')&&!str_contains($mine,'Pagador identificado'),'Consulta propria vazou outro jogador');
     $pdo->exec('UPDATE players SET user_id=992 WHERE id=1');ffCheck(str_contains(ffRoute('meu_saldo.php',[],[],992),'unico jogador'),'Vinculo ambiguo acessou dados');$pdo->exec('UPDATE players SET user_id=NULL WHERE id=1');
+    $ownerCredit=[...$credit,'payer_is_owner'=>'1','credit_player_id'=>2,'request_key'=>hash('sha256','owner credit')];
+    $countBeforeOwner=$count();ffUploadRoute($ownerCredit,$png);$ownerEntry=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();
+    ffCheck($count()===$countBeforeOwner+1&&(int)$entry($ownerEntry)['party_id']===2&&(int)$entry($ownerEntry)['created_by_user_id']===991,'Credito do jogador perdeu identidade ou responsavel');
+    $filesBefore=glob($fixture.'/web/storage/uploads/finance_receipts/*');$cashBeforeFailure=financeTeamCashSummary($pdo);
+    ffUploadRoute([...$ownerCredit,'account_id'=>999999,'request_key'=>hash('sha256','invalid credit account')],$png);
+    ffCheck($count()===$countBeforeOwner+1&&glob($fixture.'/web/storage/uploads/finance_receipts/*')===$filesBefore&&financeTeamCashSummary($pdo)===$cashBeforeFailure,'Falha no credito deixou dinheiro ou anexo orfao');
+    $pdo->exec("CREATE TRIGGER fail_credit_audit BEFORE INSERT ON finance_team_credit_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic credit failure'");
+    ffUploadRoute([...$ownerCredit,'request_key'=>hash('sha256','failed credit audit')],$png);$pdo->exec('DROP TRIGGER fail_credit_audit');
+    ffCheck($count()===$countBeforeOwner+1&&glob($fixture.'/web/storage/uploads/finance_receipts/*')===$filesBefore&&financeTeamCashSummary($pdo)===$cashBeforeFailure,'Falha de historico deixou credito parcial ou comprovante orfao');
     file_put_contents($root.'/_deploy/football-finance-treasury-preview.html',ffRoute('time_caixas.php'));file_put_contents($root.'/_deploy/football-finance-credit-preview.html',ffRoute('time_creditos.php'));
     ffCheck($entry($legacyId)===$legacy,'Novas operacoes alteraram o legado');
     // Explicit cash direction, identified payer vs actor, and paid-only impact.
@@ -311,6 +349,7 @@ try{
     ffCheck($count()===$beforeDisabled+1,'Financeiro sem addon mudou comportamento');
     echo "PASS: regras e legado; recebimentos parciais, caixa e concorrencia; grupos/rateios com previa assinada, trinta jogadores, centavos exatos, confirmacao idempotente e rollback do grupo inteiro.\n";
 }finally{
+    if(is_resource($uploadServer)){proc_terminate($uploadServer);proc_close($uploadServer);}
     if(!preg_match('/^test_football_finance_[a-f0-9]{10}$/D',$database))throw new RuntimeException('Banco de teste invalido');
     $server->exec('DROP DATABASE `'.$database.'`');
     if(is_dir($fixture)){$files=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($fixture,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);foreach($files as$file)$file->isDir()?rmdir($file->getPathname()):unlink($file->getPathname());rmdir($fixture);}

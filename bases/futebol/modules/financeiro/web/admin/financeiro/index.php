@@ -44,6 +44,7 @@ $summary['pending_expense'] = (float)($row['pending_expense_total'] ?? 0);
 $balance = $summary['income'] - $summary['expense'] + (financeTeamEnabled()?financeTeamOpeningTotal($pdo):0);
 $pendingBalance = $summary['pending_income'] - $summary['pending_expense'];
 $allocatedBalance = financeAllocatedBalance($pdo);
+if(financeTeamEnabled()){$teamCash=financeTeamCashSummary($pdo);$balance=$teamCash['cash']/100;$allocatedBalance=$teamCash['reserved']/100;}
 
 $walletPending = ['total' => 0, 'amount' => 0];
 
@@ -273,11 +274,15 @@ ob_start();
             <div class="finance-summary-card c-card--info">
                 <div class="finance-summary-main">
                     <div>
-                        <p>Saldo atual</p>
+                        <p><?= financeTeamEnabled()?'Saldo do caixa':'Saldo atual' ?></p>
                         <strong><?= financeMoney($balance) ?></strong>
                     </div>
 
                     <div class="finance-summary-items">
+                        <?php if(financeTeamEnabled()): ?>
+                        <div class="finance-summary-item"><span>Creditos reservados dos jogadores</span><strong><?= financeMoney($teamCash['reserved']/100) ?></strong></div>
+                        <div class="finance-summary-item"><span>Saldo livre do time</span><strong><?= financeMoney($teamCash['free']/100) ?></strong></div>
+                        <?php endif; ?>
                         <div class="finance-summary-item">
                             <span>Entradas recebidas</span>
                             <strong class="finance-good"><?= financeMoney($summary['income']) ?></strong>
@@ -288,14 +293,12 @@ ob_start();
                         </div>
                     </div>
                 </div>
+            <?php if(financeTeamEnabled()): ?><p class="c-muted">Os creditos dos jogadores ja estao incluidos no caixa. Saldo livre = caixa menos creditos reservados. Usar credito em uma cobranca nao movimenta o dinheiro novamente.</p><?php endif; ?>
             </div>
 
             <div class="finance-summary-card c-card--warning">
                 <h3><?= financeTeamEnabled() ? 'Pendencias do time' : ($showParticipantFinance ? 'Pendencias e saldos de ' . htmlspecialchars(strtolower($financeUserLabelPlural)) : 'Resumo pendente') ?></h3>
                 <div class="finance-summary-alerts" style="margin-top:12px;">
-                    <?php if (financeTeamEnabled()): ?>
-                        <a class="finance-summary-alert" style="text-decoration:none;color:inherit" href="<?= PROJECT_URL ?>/admin/financeiro/time_creditos.php"><span>Creditos dos jogadores ja incluidos no caixa</span><strong><?= financeMoney($allocatedBalance) ?></strong></a>
-                    <?php endif; ?>
                     <?php if (!$showParticipantFinance || financeTeamEnabled()): ?>
                         <div class="finance-summary-alert">
                             <span>A receber</span>

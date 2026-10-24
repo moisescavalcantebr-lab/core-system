@@ -36,3 +36,5 @@ Direcao explicita do caixa (0.2.1 / addon 0.5.1): operacao Receber/Pagar escolhi
 
 
 Edicao com justificativa (0.6.0 / Financeiro 0.2.2): movimentos manuais pendentes e pagos admitem correcao com motivo, antes/depois e responsavel. Pago preserva estado/conta; cancelados e registros vinculados a cobrancas/creditos mantem os fluxos especificos. Nenhum registro real foi alterado automaticamente. Consulte modules/financeiro_futebol/README.md para validacao e limites.
+
+Credito administrativo (addon 0.7.0 / Financeiro 0.2.3): Novo lancamento permite adicionar credito ao jogador com comprovante obrigatorio. Caixa total, reserva dos jogadores e saldo livre sao exibidos separadamente, sem somar credito ao dinheiro. Usar credito quita cobranca sem novo comprovante nem outra entrada/saida no caixa. Mantidos os dados e os fluxos legados; implementacao somente local.
