@@ -1,11 +1,10 @@
 <?php
 declare(strict_types=1);
 
-/** Read-only ranking: actual attendance in finished friendly games, among active players. */
+/** Read-only ranking: actual attendance in finished games of any type, among active players. */
 function playerParticipationRanking(PDO $pdo): ?array
 {
-    if (!function_exists('footballPlanIsFree') || !footballPlanIsFree()) return null;
-    foreach (['matches', 'match_attendance', 'competitions'] as $table) {
+    foreach (['matches', 'match_attendance'] as $table) {
         $query = $pdo->prepare('SHOW TABLES LIKE ?');
         $query->execute([$table]);
         if (!$query->fetchColumn()) return null;
@@ -15,7 +14,6 @@ function playerParticipationRanking(PDO $pdo): ?array
         LEFT JOIN (
             SELECT a.player_id, a.match_id FROM match_attendance a
             JOIN matches m ON m.id=a.match_id AND m.status='finished'
-            JOIN competitions c ON c.id=m.competition_id AND c.type='friendly' AND c.context='external'
             WHERE a.status='present'
         ) eligible ON eligible.player_id=p.id
         WHERE p.status='active'

@@ -135,7 +135,7 @@ ob_start();
                                 <span class="c-player-card-position"><?= htmlspecialchars(playerCardPosition($player)) ?></span>
                             </div>
                             <?php $participation = $participationRanking[(int)$player['id']] ?? null; ?>
-                            <div class="c-player-participation" data-ranking-state="<?= $participation !== null ? 'calculated' : 'pending' ?>" title="<?= $participation !== null ? 'Participacoes confirmadas em amistosos finalizados. Empates compartilham a posicao.' : 'Ranking de participacao ainda nao calculado' ?>">
+                            <div class="c-player-participation" data-ranking-state="<?= $participation !== null ? 'calculated' : 'pending' ?>" title="<?= $participation !== null ? 'Uma participacao por partida finalizada com presenca confirmada: amistoso, competicao ou treino. Empates compartilham a posicao.' : 'Ranking de participacao ainda nao calculado' ?>">
                                 <span>Ranking de participação</span>
                                 <strong aria-label="<?= $participation !== null ? $participation['count'].' participacoes' : 'Ainda nao calculado' ?>"><?= $participation !== null ? ($participation['position'] !== null ? $participation['position'].'º' : '—').'<small>'.$participation['count'].' jogo'.($participation['count']===1?'':'s').'</small>' : '—' ?></strong>
                             </div>
