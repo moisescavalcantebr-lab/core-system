@@ -131,11 +131,11 @@ $title = 'Configurar Time';
 ob_start();
 ?>
 
-<div class="c-page">
+<div class="c-page c-team-config-page">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Configurar Time</h1>
-            <p class="c-page-subtitle">Identidade, modalidade, técnico e composição planejada</p>
+            <p class="c-page-subtitle">Identidade, composição do elenco e organização do time</p>
         </div>
 
         <a href="<?= PROJECT_URL ?>/admin/meu_time/index.php" class="c-btn-secondary">
@@ -146,24 +146,26 @@ ob_start();
     <div class="c-page-content">
         <?php flash_show(); ?>
 
-        <form action="<?= PROJECT_URL ?>/admin/meu_time/save.php" method="POST" class="c-card c-team-config-card">
+        <form action="<?= PROJECT_URL ?>/admin/meu_time/save.php" method="POST" class="c-team-config-card">
             <?= csrf_field(); ?>
 
             <input type="hidden" name="team_type" value="custom">
 
+            <section class="c-card c-team-config-section">
+                <header class="c-team-config-section-title"><h2>Identidade e composição</h2><p>Defina o nome do time e a quantidade de jogadores por partida.</p></header>
             <div class="c-form-grid c-team-config-main-grid">
                 <div class="c-form-group">
-                    <label>Nome do time</label>
-                    <input type="text" name="name" class="c-input" value="<?= htmlspecialchars($team['name'] ?? '') ?>">
+                    <label for="config-name">Nome do time</label>
+                    <input id="config-name" type="text" name="name" class="c-input" value="<?= htmlspecialchars($team['name'] ?? '') ?>">
                 </div>
 
                 <div class="c-form-group">
-                    <label>Apelido/Sigla</label>
-                    <input type="text" name="short_name" class="c-input" value="<?= htmlspecialchars($team['short_name'] ?? '') ?>">
+                    <label for="config-short_name">Apelido/Sigla</label>
+                    <input id="config-short_name" type="text" name="short_name" class="c-input" value="<?= htmlspecialchars($team['short_name'] ?? '') ?>">
                 </div>
 
                 <div class="c-form-group">
-                    <label>Titulares</label>
+                    <label for="teamStartersInput">Titulares</label>
                     <select
                         name="starters_count"
                         class="c-input"
@@ -179,7 +181,7 @@ ob_start();
                 </div>
 
                 <div class="c-form-group">
-                    <label>Reservas</label>
+                    <label for="teamReservesInput">Reservas</label>
                     <select
                         name="reserves_count"
                         class="c-input"
@@ -208,7 +210,22 @@ ob_start();
                 <?php endif; ?>
             </div>
 
-            <div class="c-team-config-custom-card" id="customSlotsCard">
+            <div class="c-form-grid c-team-config-count-grid">
+                <div class="c-form-group">
+                    <label for="teamSetupPreview">Composição planejada</label>
+                    <input
+                        type="text"
+                        class="c-input"
+                        id="teamSetupPreview"
+                        value="<?= $currentStarters ?> titulares + <?= $currentReserves ?> reservas"
+                        readonly
+                    >
+                </div>
+            </div>
+
+            </section>
+
+            <section class="c-card c-team-config-custom-card" id="customSlotsCard">
                 <div class="c-team-config-section-head">
                     <div>
                         <h3>Posições do campo</h3>
@@ -268,27 +285,16 @@ ob_start();
                         <h4>Prévia do campo</h4>
                     </aside>
 
-                    <div class="c-team-config-reserved" aria-hidden="true"></div>
-                </div>
-            </div>
 
-            <div class="c-form-grid c-team-config-count-grid">
-                <div class="c-form-group">
-                    <label>Composição planejada</label>
-                    <input
-                        type="text"
-                        class="c-input"
-                        id="teamSetupPreview"
-                        value="<?= $currentStarters ?> titulares + <?= $currentReserves ?> reservas"
-                        readonly
-                    >
                 </div>
-            </div>
+            </section>
 
+            <section class="c-card c-team-config-section">
+                <header class="c-team-config-section-title"><h2>Organização do time</h2><p>Local dos jogos, responsável e preferências.</p></header>
             <div class="c-form-grid c-team-config-details-grid">
                 <div class="c-form-group">
-                    <label>Cartões no amistoso</label>
-                    <select name="friendly_cards_enabled" class="c-input">
+                    <label for="config-friendly_cards_enabled">Cartões no amistoso</label>
+                    <select id="config-friendly_cards_enabled" name="friendly_cards_enabled" class="c-input">
                         <option value="1" <?= $friendlyCardsEnabled ? 'selected' : '' ?>>Usar cartões</option>
                         <option value="0" <?= !$friendlyCardsEnabled ? 'selected' : '' ?>>Ocultar cartões</option>
                     </select>
@@ -297,23 +303,25 @@ ob_start();
 
             <div class="c-form-grid c-team-config-details-grid">
                 <div class="c-form-group">
-                    <label>Cidade/Bairro</label>
-                    <input type="text" name="city" class="c-input" value="<?= htmlspecialchars($team['city'] ?? '') ?>">
+                    <label for="config-city">Cidade/Bairro</label>
+                    <input id="config-city" type="text" name="city" class="c-input" value="<?= htmlspecialchars($team['city'] ?? '') ?>">
                 </div>
 
                 <div class="c-form-group">
-                    <label>Local principal</label>
-                    <input type="text" name="venue" class="c-input" value="<?= htmlspecialchars($team['venue'] ?? '') ?>">
+                    <label for="config-venue">Local principal</label>
+                    <input id="config-venue" type="text" name="venue" class="c-input" value="<?= htmlspecialchars($team['venue'] ?? '') ?>">
                 </div>
 
                 <div class="c-form-group">
-                    <label>Técnico</label>
-                    <input type="text" name="responsible_name" class="c-input" value="<?= htmlspecialchars($team['responsible_name'] ?? '') ?>">
+                    <label for="config-responsible_name">Técnico</label>
+                    <input id="config-responsible_name" type="text" name="responsible_name" class="c-input" value="<?= htmlspecialchars($team['responsible_name'] ?? '') ?>">
                 </div>
             </div>
 
-            <div class="c-team-config-actions">
-                <button class="c-btn-secondary">Salvar Time</button>
+            </section>
+            <div class="c-card c-team-config-actions">
+                <a href="<?= PROJECT_URL ?>/admin/meu_time/index.php" class="c-btn-secondary">Voltar ao time</a>
+                <button type="submit" class="c-btn-secondary c-team-config-save">Salvar configurações</button>
             </div>
         </form>
     </div>
@@ -761,6 +769,41 @@ document.addEventListener('DOMContentLoaded', function () {
         width: min(100%, calc(100vw - 84px), 320px);
     }
 }
+
+/* Compact sections follow the same card system as Meu Time and player profiles. */
+.c-team-config-page .c-team-config-card{display:grid;gap:16px;min-width:0}
+.c-team-config-page .c-card{margin:0;border-radius:10px;padding:20px;min-width:0}
+.c-team-config-section{display:grid;gap:18px}
+.c-team-config-section-title h2{margin:0;font-size:16px}
+.c-team-config-section-title p{margin:6px 0 0;font-size:12px;color:var(--text-secondary)}
+.c-team-config-page .c-form-grid{display:grid;gap:16px}
+.c-team-config-page .c-form-group{display:grid;gap:7px;min-width:0;align-content:start}
+.c-team-config-page .c-form-group label{font-size:12px;color:var(--text-secondary)}
+.c-team-config-page .c-input{width:100%;box-sizing:border-box;min-width:0;min-height:42px;border-radius:7px}
+.c-team-config-page .c-team-config-main-grid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,.75fr)}
+.c-team-config-page .c-team-config-count-grid{max-width:420px}
+.c-team-config-page #teamSetupPreview{background:rgba(59,130,246,.07);font-weight:600}
+.c-team-config-page .c-team-config-custom-layout{grid-template-columns:minmax(0,1.4fr) minmax(240px,.8fr);gap:32px;align-items:center}
+.c-team-config-page .c-team-config-custom-card{background:var(--bg-card)}
+.c-team-config-page .c-custom-slots-grid{grid-template-columns:1fr;gap:8px}
+.c-team-config-page .c-custom-slot-group{border:0;background:transparent;padding:0;grid-template-columns:88px minmax(0,1fr);min-height:44px}
+.c-team-config-page .c-custom-slot-group:not(:has(.c-custom-slot-check:not(.is-hidden-by-limit))){display:none}
+.c-team-config-page .c-custom-slot-group>strong{border:0;padding:0;font-size:12px;color:var(--text-secondary)}
+.c-team-config-page .c-custom-slot-check{min-height:44px;box-sizing:border-box;border-radius:7px;padding:7px 10px;background:var(--bg-main,rgba(2,10,24,.2));transition:border-color .15s,background .15s}
+.c-team-config-page .c-custom-slot-check:has(input:checked){border-color:rgba(52,211,153,.45);background:rgba(16,185,129,.07)}
+.c-team-config-page .c-custom-slot-check:focus-within{outline:2px solid var(--color-primary,#60a5fa);outline-offset:2px}
+.c-team-config-page .c-custom-slot-check input{accent-color:#10b981;margin:0}
+.c-team-config-page .c-team-config-preview{padding:18px;border:1px solid var(--border-color);border-radius:10px;background:rgba(16,185,129,.03)}
+.c-team-config-page .c-config-field-preview{width:min(100%,270px);border-radius:5px;box-shadow:0 10px 24px rgba(0,0,0,.15);background:repeating-linear-gradient(180deg,rgba(255,255,255,.035) 0 12.5%,transparent 12.5% 25%),#14633e}
+.c-team-config-page .c-config-slot-preview.is-active{border:1px solid rgba(255,255,255,.7);background:#164e39;color:#ecfdf5;box-shadow:0 2px 5px rgba(0,0,0,.2);width:32px;height:32px}
+.c-team-config-page .c-team-config-preview h4{font-size:12px;color:var(--text-secondary)}
+.c-team-config-page .c-team-config-actions{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.c-team-config-page .c-team-config-actions .c-btn-secondary{min-height:42px;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;box-sizing:border-box}
+.c-team-config-page .c-team-config-save{background:rgba(16,185,129,.14);border-color:rgba(52,211,153,.5);font-weight:600}
+@media(max-width:1050px){.c-team-config-page .c-team-config-main-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.c-team-config-page .c-team-config-custom-layout{gap:20px;grid-template-columns:minmax(0,1fr) minmax(210px,.7fr)}.c-team-config-page .c-custom-slot-group{grid-template-columns:1fr}.c-team-config-page .c-custom-slot-group>strong{min-height:22px}}
+@media(max-width:700px){.c-team-config-page .c-card{padding:16px}.c-team-config-page .c-team-config-custom-layout{grid-template-columns:1fr}.c-team-config-page .c-team-config-details-grid{grid-template-columns:1fr}.c-team-config-page .c-team-config-preview{width:100%;box-sizing:border-box;max-width:360px;justify-self:center}.c-team-config-page .c-team-config-section-head{display:flex;gap:10px;flex-wrap:wrap}.c-team-config-page .c-team-config-section-head p{font-size:12px}.c-team-config-page .c-team-config-section-head span{min-width:0}.c-team-config-page .c-team-config-actions{flex-wrap:wrap}.c-team-config-page .c-team-config-actions>*{flex:1}.c-team-config-page .c-custom-slot-check small{font-size:10px}}
+@media(max-width:380px){.c-team-config-page .c-team-config-main-grid{grid-template-columns:1fr}.c-team-config-page .c-card{padding:12px}.c-team-config-page .c-custom-slot-check{padding:7px;gap:2px 5px}}
+
 </style>
 
 <?php
