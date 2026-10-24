@@ -17,8 +17,8 @@ if(financeTeamEnabled() && ($_GET['mode']??'')==='player_credit'){
     $title='Adicionar credito ao jogador';$players=financeTeamPlayers($pdo);$creditDepositOnly=true;ob_start();
     ?>
     <div class="c-page"><?php financeRenderNavigation($pdo,'create.php'); ?>
-    <div class="c-page-header"><h1 class="c-page-title">Novo lancamento</h1><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/index.php">Voltar</a></div>
-    <div class="c-page-content"><div class="c-card"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/create.php">Entrada ou saida</a> <a class="c-btn-secondary" aria-current="page" href="<?= PROJECT_URL ?>/admin/financeiro/create.php?mode=player_credit">Adicionar credito ao jogador</a><p>Registre o valor ja recebido do jogador e anexe o comprovante. O dinheiro entra uma unica vez no caixa e fica reservado como credito desse jogador.</p></div>
+    <div class="c-page-header"><h1 class="c-page-title">Adicionar credito ao jogador</h1><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_creditos.php">Voltar aos creditos</a></div>
+    <div class="c-page-content"><div class="c-card"><p>Registre o valor ja recebido do jogador e anexe o comprovante. O dinheiro entra uma unica vez no caixa e fica reservado como credito desse jogador.</p></div>
     <?php require __DIR__.'/time_credit_form.php'; ?></div></div>
     <?php $content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';exit;
 }

@@ -31,6 +31,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 
 $currentUser = projectUser();
+if(($_POST['payment_method']??'')==='player_credit'){
+    if(!financeTeamEnabled()){http_response_code(422);exit('Forma de pagamento indisponivel.');}
+    try{$chargeId=financeTeamCreditCheckout($pdo,$_POST,(int)$currentUser['id']);}
+    catch(Throwable $e){http_response_code($e instanceof DomainException?422:500);exit($e instanceof DomainException?htmlspecialchars($e->getMessage()):'Pagamento nao concluido. Confira o historico antes de repetir.');}
+    redirect(PROJECT_URL.'/admin/financeiro/time_cobrancas.php?charge_id='.$chargeId);exit;
+}
+
 $teamParty=null;
 if(financeTeamEnabled()){
     try{financeTeamValidate($_POST);$teamParty=financeTeamParty($pdo,$_POST);}

@@ -8,13 +8,14 @@ function financeTeamCashSummary(PDO $pdo):array{
 }
 function financeTeamChargeReceivedSql(string $alias='c'):string{if(!preg_match('/^[a-z]+$/D',$alias))throw new LogicException();return "(COALESCE((SELECT SUM(e.amount) FROM finance_team_charge_payments p JOIN finance_entries e ON e.id=p.entry_id WHERE p.charge_id=$alias.id AND e.status='paid'),0)+COALESCE((SELECT SUM(w.amount) FROM finance_team_credit_movements w WHERE w.charge_id=$alias.id AND w.kind='use' AND w.status='active'),0))";}
 function financeTeamCreditAudit(PDO $pdo,int $id,string $action,int $actor,?string $reason=null):void{$s=$pdo->prepare('SELECT * FROM finance_team_credit_movements WHERE id=?');$s->execute([$id]);$row=$s->fetch(PDO::FETCH_ASSOC);$pdo->prepare('INSERT INTO finance_team_credit_history(movement_id,action,actor_user_id,reason,snapshot_json) VALUES(?,?,?,?,?)')->execute([$id,$action,$actor,$reason,json_encode($row,JSON_THROW_ON_ERROR)]);}
-function financeTeamCreditRecord(PDO $pdo,array $input,int $actor,?array $request=null,array $receiptFile=[]):int{
+function financeTeamCreditRecord(PDO $pdo,array $input,int $actor,?array $request=null,array $receiptFile=[],bool $joinTransaction=false):int{
  $kind=(string)($input['kind']??'');if(!in_array($kind,['deposit','refund','use'],true)||$actor<=0)throw new DomainException('Operacao invalida.');
  $owner=financeTeamParty($pdo,['team_party_kind'=>'player','team_player_id'=>$input['credit_player_id']??null]);$player=(int)$owner['party_id'];$amount=financeTeamCents((string)($input['amount']??''));if($amount<=0)throw new DomainException('Valor invalido.');$date=(string)($input['paid_at']??'');if(!financeTeamDate($date))throw new DomainException('Data invalida.');
  $method=(string)($input['payment_method']??'');if($method!==''&&!array_key_exists($method,financePaymentMethodOptions()))throw new DomainException('Forma de pagamento invalida.');$payer=$kind!=='deposit'||($input['payer_is_owner']??'')==='1'?$owner:financeTeamParty($pdo,$input);$chargeId=$kind==='use'?(int)($input['charge_id']??0):null;$accountId=(int)($input['account_id']??0);$key=(string)($input['request_key']??'');if(!preg_match('/^[a-f0-9]{64}$/D',$key))throw new DomainException('Reabra o formulario.');$description=trim((string)($input['description']??''));if(mb_strlen($description)>1000)throw new DomainException('Observacao deve ter ate 1000 caracteres.');$fp=hash('sha256',json_encode([$kind,$owner,$payer,$amount,$date,$chargeId,$accountId,$actor,$method,$description]));
- $uploadedReceipt=null;financeTeamTransaction($pdo);
+ $ownsTransaction=!$joinTransaction;if($joinTransaction&&(!$pdo->inTransaction()||$kind!=='use'))throw new LogicException('Uso de credito exige transacao externa.');
+ $uploadedReceipt=null;if($ownsTransaction)financeTeamTransaction($pdo);
  try{
-  $s=$pdo->prepare('SELECT id,fingerprint FROM finance_team_credit_movements WHERE request_key=?');$s->execute([$key]);$old=$s->fetch(PDO::FETCH_ASSOC);if($old){if(!hash_equals($old['fingerprint'],$fp))throw new DomainException('Envio ja utilizado.');$pdo->commit();return (int)$old['id'];}
+  $s=$pdo->prepare('SELECT id,fingerprint FROM finance_team_credit_movements WHERE request_key=?');$s->execute([$key]);$old=$s->fetch(PDO::FETCH_ASSOC);if($old){if(!hash_equals($old['fingerprint'],$fp))throw new DomainException('Envio ja utilizado.');if($ownsTransaction)$pdo->commit();return (int)$old['id'];}
   if($request){$s=$pdo->prepare('SELECT status FROM finance_wallet_requests WHERE id=? FOR UPDATE');$s->execute([$request['id']]);if($s->fetchColumn()!=='pending')throw new DomainException('Solicitacao ja revisada.');}
   if($kind!=='deposit'&&financeTeamCreditBalance($pdo,$player)<$amount)throw new DomainException('Credito insuficiente para esta operacao.');
   if($kind==='deposit' && $request===null){
@@ -34,7 +35,31 @@ function financeTeamCreditRecord(PDO $pdo,array $input,int $actor,?array $reques
   $pdo->prepare('INSERT INTO finance_team_credit_movements(player_id,player_name,kind,amount,entry_id,charge_id,movement_date,actor_user_id,request_key,fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?)')->execute([$player,$owner['party_name'],$kind,financeTeamDecimal($amount),$entryId,$chargeId,$date,$actor,$key,$fp]);$id=(int)$pdo->lastInsertId();financeTeamCreditAudit($pdo,$id,'created',$actor,$description?:null);
   if($before)financeTeamChargeAudit($pdo,(int)$chargeId,'credit_applied',$actor,$before);
   if($request)$pdo->prepare("UPDATE finance_wallet_requests SET status='approved',reviewed_by_user_id=?,reviewed_at=NOW() WHERE id=?")->execute([$actor,$request['id']]);
-  $pdo->commit();return $id;
- }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();if($uploadedReceipt!==null){$file=STORAGE_PATH.'/uploads/finance_receipts/'.basename($uploadedReceipt);if(is_file($file))unlink($file);}throw $e;}
+  if($ownsTransaction)$pdo->commit();return $id;
+ }catch(Throwable $e){if($ownsTransaction&&$pdo->inTransaction())$pdo->rollBack();if($uploadedReceipt!==null){$file=STORAGE_PATH.'/uploads/finance_receipts/'.basename($uploadedReceipt);if(is_file($file))unlink($file);}throw $e;}
 }
 function financeTeamCreditCancelUse(PDO $pdo,int $id,string $reason,int $actor):void{if($actor<=0)throw new DomainException('Responsavel invalido.');$reason=financeTeamReason($reason);financeTeamTransaction($pdo);try{$s=$pdo->prepare('SELECT * FROM finance_team_credit_movements WHERE id=?');$s->execute([$id]);$row=$s->fetch(PDO::FETCH_ASSOC);if(!$row||$row['kind']!=='use')throw new DomainException('Quitacao nao encontrada.');if($row['status']==='active'){$before=financeTeamChargeSnapshot($pdo,(int)$row['charge_id']);$pdo->prepare("UPDATE finance_team_credit_movements SET status='canceled' WHERE id=?")->execute([$id]);financeTeamCreditAudit($pdo,$id,'canceled',$actor,$reason);financeTeamChargeAudit($pdo,(int)$row['charge_id'],'credit_canceled',$actor,$before,null,$reason);}$pdo->commit();}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}}
+
+/** Immediate payment from a player's existing credit, without another cash entry. */
+function financeTeamCreditCheckout(PDO $pdo,array $input,int $actor):int{
+ if($actor<=0||($input['type']??'')!=='income'||($input['team_party_kind']??'')!=='player')throw new DomainException('Credito so pode pagar o time por um jogador cadastrado.');
+ if(($input['status']??'')!=='paid')throw new DomainException('O pagamento com credito deve ser confirmado como pago.');
+ $party=financeTeamParty($pdo,$input);
+ $amount=financeTeamCents((string)($input['amount']??''));if($amount<=0)throw new DomainException('Informe um valor positivo.');
+ $title=trim((string)($input['title']??''));if($title===''||mb_strlen($title)>150)throw new DomainException('Informe a finalidade com ate 150 caracteres.');
+ $date=(string)($input['paid_at']??'');if(!financeTeamDate($date))throw new DomainException('Informe a data do pagamento.');
+ $key=(string)($input['request_key']??'');if(!preg_match('/^[a-f0-9]{64}$/D',$key))throw new DomainException('Reabra o formulario antes de pagar com credito.');
+ $categoryId=null;
+ if(!empty($input['category_id'])){
+  $query=$pdo->prepare('SELECT id,type,status,form_model FROM finance_categories WHERE id=?');$query->execute([(int)$input['category_id']]);$category=$query->fetch(PDO::FETCH_ASSOC);
+  financeTeamValidateCategoryDirection($category,'income');
+  if(financeAdvancedCategoriesEnabled()&&financeNormalizeFormModel((string)$category['form_model'])!=='simple')throw new DomainException('Use credito em um pagamento simples, sem parcelas ou recorrencia.');
+  $categoryId=(int)$category['id'];
+ }
+ financeTeamTransaction($pdo);
+ try{
+  $chargeId=financeTeamChargeWrite($pdo,$party,$title,$amount,$categoryId,$date,$actor,hash('sha256','entry-credit-charge:'.$key));
+  financeTeamCreditRecord($pdo,['kind'=>'use','credit_player_id'=>$party['party_id'],'amount'=>financeTeamDecimal($amount),'paid_at'=>$date,'charge_id'=>$chargeId,'request_key'=>hash('sha256','entry-credit-use:'.$key),'description'=>(string)($input['description']??'')],$actor,null,[],true);
+  $pdo->commit();return $chargeId;
+ }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}

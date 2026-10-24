@@ -291,6 +291,33 @@ try{
     $pdo->exec("CREATE TRIGGER fail_credit_audit BEFORE INSERT ON finance_team_credit_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic credit failure'");
     ffUploadRoute([...$ownerCredit,'request_key'=>hash('sha256','failed credit audit')],$png);$pdo->exec('DROP TRIGGER fail_credit_audit');
     ffCheck($count()===$countBeforeOwner+1&&glob($fixture.'/web/storage/uploads/finance_receipts/*')===$filesBefore&&financeTeamCashSummary($pdo)===$cashBeforeFailure,'Falha de historico deixou credito parcial ou comprovante orfao');
+    // New-entry checkout uses existing credit; it never creates another cash entry.
+    ffUploadRoute([...$ownerCredit,'credit_player_id'=>4,'amount'=>'50.00','request_key'=>hash('sha256','checkout deposit')],$png);
+    file_put_contents($root.'/_deploy/football-finance-credit-checkout-preview.html',ffRoute('create.php'));
+    $checkout=['_csrf'=>'test','type'=>'income','status'=>'paid','payment_method'=>'player_credit','team_party_kind'=>'player','team_player_id'=>4,'title'=>'Partida paga com credito','description'=>'Baixa de credito de teste','category_id'=>$incomeCategory,'amount'=>'15.00','paid_at'=>'2026-10-23','request_key'=>hash('sha256','checkout payment')];
+    $checkoutCash=financeTeamCashSummary($pdo);$checkoutCount=$count();$checkoutCharges=$chargeCount();$checkoutCredit=financeTeamCreditBalance($pdo,4);
+    foreach([['status'=>'pending'],['type'=>'expense'],['team_party_kind'=>'external'],['team_player_id'=>99999],['category_id'=>$expenseCategory],['category_id'=>99999],['request_key'=>''],['amount'=>'500'],['paid_at'=>'2026-02-30']] as $invalid){
+        ffRoute('store.php',[...$checkout,...$invalid]);ffCheck($count()===$checkoutCount&&$chargeCount()===$checkoutCharges&&financeTeamCashSummary($pdo)===$checkoutCash,'Checkout invalido deixou movimentacao parcial');
+    }
+    ffCheck(str_contains(ffRoute('store.php',[...$checkout,'_csrf'=>'wrong']),'CSRF'),'Checkout sem CSRF');
+    ffCheck(str_contains(ffRoute('store.php',$checkout,[],992),'Acesso negado'),'Jogador executou checkout administrativo');
+    $checkoutResult=ffRoute('store.php',$checkout);$checkoutCharge=(int)$pdo->query('SELECT MAX(id) FROM finance_team_charges')->fetchColumn();
+    $checkoutMovement=$pdo->query('SELECT * FROM finance_team_credit_movements ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+    $checkoutAfter=financeTeamCashSummary($pdo);
+    ffCheck(str_contains($checkoutResult,'time_cobrancas.php?charge_id='.$checkoutCharge)&&$count()===$checkoutCount&&$chargeCount()===$checkoutCharges+1,'Checkout duplicou dinheiro ou nao abriu registro');
+    ffCheck(financeTeamCreditBalance($pdo,4)===$checkoutCredit-1500&&financeTeamChargeSnapshot($pdo,$checkoutCharge)['remaining_amount']==='0.00'&&$checkoutMovement['entry_id']===null&&(int)$checkoutMovement['actor_user_id']===991,'Checkout nao vinculou jogador, cobranca e responsavel');
+    ffCheck($checkoutAfter['cash']===$checkoutCash['cash']&&$checkoutAfter['reserved']===$checkoutCash['reserved']-1500&&$checkoutAfter['free']===$checkoutCash['free']+1500,'Checkout alterou caixa ou reserva incorretamente');
+    ffRoute('store.php',$checkout);ffCheck(financeTeamCashSummary($pdo)===$checkoutAfter&&$chargeCount()===$checkoutCharges+1,'Reenvio do checkout duplicou pagamento');
+    ffCheck(str_contains(ffRoute('store.php',[...$checkout,'amount'=>'10.00']),'utilizado')&&financeTeamCashSummary($pdo)===$checkoutAfter,'Reenvio com outro valor foi aceito');
+    $pdo->exec("CREATE TRIGGER fail_checkout_audit BEFORE INSERT ON finance_team_credit_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic checkout failure'");
+    ffRoute('store.php',[...$checkout,'amount'=>'1.00','request_key'=>hash('sha256','checkout failure')]);$pdo->exec('DROP TRIGGER fail_checkout_audit');
+    ffCheck($chargeCount()===$checkoutCharges+1&&financeTeamCashSummary($pdo)===$checkoutAfter,'Falha de auditoria deixou cobranca ou credito parcial');
+    file_put_contents($root.'/_deploy/football-finance-credit-checkout-result-preview.html',ffRoute('time_cobrancas.php',[],['charge_id'=>$checkoutCharge]));
+    $requests=[];foreach([1,2] as $n){$post=[...$checkout,'amount'=>'25.00','request_key'=>hash('sha256','parallel checkout '.$n)];$code='$actor=991;$_POST='.var_export($post,true).';$_GET=[];$_FILES=[];$_SERVER["REQUEST_METHOD"]="POST";usleep(100000);require '.var_export($fixture.'/web/admin/financeiro/store.php',true).';';$process=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);$requests[]=[$process,$pipes];}
+    $checkoutSuccesses=0;foreach($requests as [$process,$pipes]){$out=stream_get_contents($pipes[1]);$errors=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);ffCheck(proc_close($process)===0&&$errors==='','Erro na concorrencia de checkout');if(str_contains($out,'REDIRECT:'))$checkoutSuccesses++;}
+    ffCheck($checkoutSuccesses===1&&$chargeCount()===$checkoutCharges+2&&financeTeamCreditBalance($pdo,4)===1000&&$count()===$checkoutCount,'Concorrencia gastou credito duas vezes ou deixou cobranca pendente');
+    ffRoute('time_manage_action.php',['_csrf'=>'test','section'=>'credit','action'=>'cancel_use','id'=>$checkoutMovement['id'],'reason'=>'Cancelar pagamento de teste']);
+    ffCheck(financeTeamCreditBalance($pdo,4)===2500&&financeTeamChargeSnapshot($pdo,$checkoutCharge)['remaining_amount']==='15.00'&&$count()===$checkoutCount,'Cancelamento do checkout nao devolveu credito ou movimentou caixa');
     file_put_contents($root.'/_deploy/football-finance-treasury-preview.html',ffRoute('time_caixas.php'));file_put_contents($root.'/_deploy/football-finance-credit-preview.html',ffRoute('time_creditos.php'));
     ffCheck($entry($legacyId)===$legacy,'Novas operacoes alteraram o legado');
     // Explicit cash direction, identified payer vs actor, and paid-only impact.
@@ -336,7 +363,10 @@ try{
     ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$correctionId,'reason'=>'Encerrar teste de correcao']);
     $afterCancel=$entry($correctionId);ffRoute('update.php',$correction,['id'=>$correctionId]);ffCheck($entry($correctionId)===$afterCancel,'Cancelado foi editado');
     $beforeDisabled=$count();
+    // The credit method must remain unavailable without the team addon.
+
     rename($fixture.'/modules/financeiro_futebol/module.json',$fixture.'/modules/financeiro_futebol/module.disabled');
+    ffCheck(str_contains(ffRoute('store.php',$checkout),'indisponivel')&&$count()===$beforeDisabled,'Credito esportivo disponivel sem addon');
     ffCheck(!str_contains(ffRoute('create.php'),'team_party_kind'),'Outro projeto recebeu regras esportivas');
     $withoutAddon=json_decode(ffRoute('context_probe.php'),true);ffCheck($withoutAddon[0]!=='team'&&$withoutAddon[2]!=='financeiro_time','Addon desativado continua impondo contexto esportivo');
     $pdo->exec("UPDATE finance_settings SET setting_value='personal' WHERE setting_key='finance_mode'");

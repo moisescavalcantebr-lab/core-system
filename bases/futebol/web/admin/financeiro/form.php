@@ -14,11 +14,12 @@
     </div>
 
     <div class="c-page-content">
-        <?php if($teamForm && empty($entry['id'])): ?><div class="c-card"><a class="c-btn-secondary" aria-current="page" href="<?= PROJECT_URL ?>/admin/financeiro/create.php">Entrada ou saida</a> <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/create.php?mode=player_credit">Adicionar credito ao jogador</a></div><?php endif; ?>
+
 
         <form action="<?= htmlspecialchars($formAction) ?>" method="POST" enctype="multipart/form-data" class="c-card finance-entry-form">
 
             <?= csrf_field(); ?>
+            <?php if($teamForm && empty($entry['id'])): ?><input type="hidden" name="request_key" value="<?= bin2hex(random_bytes(32)) ?>"><?php endif; ?>
 
             <div class="c-form-grid">
                 <?php foreach ($teamForm ? ['type','category'] : ['category','type'] as $financeField): ?>
@@ -55,7 +56,7 @@
                 </div>
                 <?php endif; endforeach; ?>
             </div>
-            <?php if ($teamForm): ?><p class="finance-flow-note">Receber aumenta o caixa; pagar diminui. A categoria identifica a finalidade e não muda a operação escolhida.</p><?php endif; ?>
+            <?php if ($teamForm): ?><p id="financeCashFlowNote" class="finance-flow-note">Receber aumenta o caixa; pagar diminui. A categoria identifica a finalidade e não muda a operação escolhida.</p><?php endif; ?>
 
             <?php if (empty($entry['id'])): ?>
                 <div class="finance-model-hint" id="financeModelHint" style="display:none;">
@@ -133,8 +134,9 @@
 
                 <div class="c-form-group">
                     <label>Forma de pagamento</label>
-                    <select name="payment_method" class="c-input">
+                    <select name="payment_method" class="c-input" id="financePaymentMethod">
                         <option value="">Nao informado</option>
+                        <?php if($teamForm && empty($entry['id'])): ?><option value="player_credit" disabled hidden>Credito do jogador</option><?php endif; ?>
                         <?php foreach (financePaymentMethodOptions() as $methodValue => $methodLabel): ?>
                             <option value="<?= htmlspecialchars($methodValue) ?>" <?= (string)($entry['payment_method'] ?? '') === $methodValue ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($methodLabel) ?>
@@ -401,6 +403,8 @@ document.addEventListener('DOMContentLoaded', () => {
     syncPartyFields();
 });
 </script>
+
+<?php if($teamForm && empty($entry['id']))require __DIR__.'/time_credit_checkout_form.php'; ?>
 
 <style>
 .finance-flow-note { color: var(--text-secondary); font-size: 12px; line-height: 1.6; margin: 8px 0 16px; }
