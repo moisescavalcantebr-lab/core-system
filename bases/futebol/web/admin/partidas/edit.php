@@ -37,6 +37,10 @@ $currentLineupMode = (string)($match['lineup_mode'] ?? 'team_roster');
 $liveEnabled = projectPlanAllows('live_match_enabled', false);
 $financeEnabled = projectPlanAllows('finance_enabled', true);
 
+if(matchAgendaApplies($match)&&$match['status']==='scheduled'&&!matchAgendaReview($match)){
+    $title='Editar agendamento';ob_start();require __DIR__.'/schedule_edit_form.php';$content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
+}
+
 $dateValue = '';
 if (!empty($match['match_date'])) {
     $dateValue = str_replace(' ', 'T', substr((string)$match['match_date'], 0, 16));

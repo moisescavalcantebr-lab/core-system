@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '../..');
   const browser = await chromium.launch({channel:'msedge',headless:true});
   try {
     for (const width of [1280,360]) {
-      const page = await browser.newPage({viewport:{width,height:900}});
+      const page = await browser.newPage({viewport:{width,height:900}});await page.setViewportSize({width,height:900});
       const errors = [];
       page.on('pageerror',error=>errors.push(error.message));
       for (const name of ['championship','training','tracking-edit','tracking-index','friendly','friendly-lineup','friendly-create','friendly-edit','friendly-stats','free-index']) {
@@ -20,10 +20,8 @@ const root = path.resolve(__dirname, '../..');
           if (await points.locator('.c-metric').innerText() !== '4') throw new Error('Pontos do campeonato incorretos');
         }
         if (name==='tracking-edit' && await page.locator('[name=official_position]').inputValue()!=='4') throw new Error('Posicao nao recuperada');
-        if (name==='friendly-create' || name==='friendly-edit') {
-          if (await page.locator('select[name=lineup_mode]').count() || await page.locator('input[name=lineup_mode]').inputValue()!=='team_roster') throw new Error('Amistoso oferece outro modo');
-          if (name==='friendly-edit'&&!await page.locator('input[value="Meu Time principal"]').isVisible()) throw new Error('Escalacao principal nao identificada');
-        }
+        if(name==='friendly-create'){if(await page.locator('select[name=lineup_mode]').count()||await page.locator('input[name=lineup_mode]').inputValue()!=='team_roster')throw Error('Criacao oferece outro modo');}
+        if(name==='friendly-edit'){if(await page.locator('[name=score_a],[name=score_b],[name=status],[name=lineup_mode],[name=match_fee]').count())throw Error('Edicao de agendamento exibe campos de resultado');if(!await page.locator('#matchScheduleEditForm').isVisible())throw Error('Formulario de agendamento ausente');}
         if (name==='friendly-stats' && (await page.getByText('Pontos do meu time',{exact:true}).count() || !await page.getByText('Desempenho',{exact:true}).isVisible())) throw new Error('Resumo do amistoso incorreto');
         if (name==='friendly' || name==='friendly-lineup') {
           const selector = '.c-lineup-token';

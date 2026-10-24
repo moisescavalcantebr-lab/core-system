@@ -195,6 +195,15 @@ try {
     trackingCheck((bool)preg_match('/>\s*MAT\s*<\/span>/', $friendlyView), 'Vaga vazia personalizada nao exibiu MAT');
     $friendlyEdit = trackingRoute($routes.'partidas/edit.php',[],['id'=>$friendlyMatchId]);
     trackingCheck(!preg_match('/<select[^>]*name="lineup_mode"/', $friendlyEdit), 'Edicao permite mudar modo do amistoso');
+    trackingCheck(!str_contains($friendlyEdit,'name="score_a"')&&!str_contains($friendlyEdit,'name="status"')&&str_contains($friendlyEdit,'matchScheduleEditForm'),'Agendamento ainda oferece placar/status');
+    $beforeSchedule=$pdo->query('SELECT * FROM matches WHERE id='.$friendlyMatchId)->fetch(PDO::FETCH_ASSOC);
+    $schedulePost=['_csrf'=>'test','participant_a'=>'Nome indevido','participant_b'=>'Adversario corrigido','match_date'=>'2026-11-02T12:30','venue'=>'Campo corrigido','notes'=>'Ajuste de horario'];
+    trackingRoute($routes.'partidas/update.php',[...$schedulePost,'score_a'=>'2','score_b'=>'0','status'=>'finished'],['id'=>$friendlyMatchId]);
+    trackingCheck($pdo->query('SELECT * FROM matches WHERE id='.$friendlyMatchId)->fetch(PDO::FETCH_ASSOC)===$beforeSchedule,'Edicao de agenda alterou resultado');
+    trackingRoute($routes.'partidas/update.php',$schedulePost,['id'=>$friendlyMatchId]);$afterSchedule=$pdo->query('SELECT * FROM matches WHERE id='.$friendlyMatchId)->fetch(PDO::FETCH_ASSOC);
+    trackingCheck($afterSchedule['participant_b']==='Adversario corrigido'&&$afterSchedule['venue']==='Campo corrigido'&&$afterSchedule['match_date']==='2026-11-02 12:30:00','Nao corrigiu dados do agendamento');
+    foreach(['status','score_a','score_b','participant_a','lineup_mode','match_fee','lineup_snapshot_at','preparation_state'] as $field)trackingCheck($afterSchedule[$field]===$beforeSchedule[$field],'Editar agendamento alterou '.$field);
+
     trackingRoute($routes.'partidas/update.php', ['_csrf'=>'test','participant_a'=>'Indevido','participant_b'=>'Visitante','status'=>'scheduled','lineup_mode'=>'arrival_order','match_date'=>'2026-11-01T10:00'], ['id'=>$friendlyMatchId]);
     trackingCheck($pdo->query('SELECT lineup_mode FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='team_roster', 'Edicao direta mudou modo do amistoso');
     $friendlyStats = trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);
