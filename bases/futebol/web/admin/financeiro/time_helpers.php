@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/time_charge_helpers.php';
+require_once __DIR__.'/time_match_helpers.php';
 require_once __DIR__.'/time_group_helpers.php';
 require_once __DIR__.'/time_treasury_helpers.php';
 require_once __DIR__.'/time_credit_helpers.php';
@@ -70,6 +71,7 @@ function financeTeamAudit(PDO $pdo,int $id,string $action,int $actor,?array $bef
     $stmt=$pdo->prepare('SELECT * FROM finance_entries WHERE id=?');$stmt->execute([$id]);$after=$stmt->fetch(PDO::FETCH_ASSOC);
     if(!$after)throw new RuntimeException('Lancamento nao encontrado.');
     if($after['status']==='paid')financeTeamAssignAccount($pdo,$after,$accountId);
+    $after['_activity']=financeTeamActivity($pdo,'entry',$id);
     $after['_refunded_amount']=financeTeamDecimal(financeTeamPaymentRefunded($pdo,$id));
     $after['_tags']=financeTeamEntryTagSnapshot($pdo,$id);$after['_account_id']=financeTeamEntryAccount($pdo,$id);
     $pdo->prepare('INSERT INTO finance_team_history(entry_id,action,actor_user_id,reason,before_json,after_json) VALUES(?,?,?,?,?,?)')->execute([$id,$action,$actor,$reason,$before?json_encode($before,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE):null,json_encode($after,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
@@ -79,6 +81,7 @@ function financeTeamCanEdit(PDO $pdo,array $entry): bool
 {
     if(!in_array($entry['status'],['pending','paid'],true)||!in_array($entry['source']??'manual',['manual','installment','recurring'],true))return false;
     foreach(['finance_team_charge_payments','finance_team_credit_movements'] as $table){$q=$pdo->prepare('SELECT 1 FROM '.$table.' WHERE entry_id=? LIMIT 1');$q->execute([$entry['id']]);if($q->fetchColumn())return false;}
+    if($entry['status']==='paid'&&!empty(financeTeamActivity($pdo,'entry',(int)$entry['id'])['match_id']))return false;
     if(financeTeamPaymentRefunded($pdo,(int)$entry['id'])>0)return false;
     return true;
 }

@@ -29,7 +29,8 @@ function financeTeamGroupPlan(PDO $pdo,array $input,bool $lock=false): array
         $name=trim((string)$player['name']);if($name==='')throw new DomainException('Um dos jogadores precisa de nome cadastrado.');
         $rows[]=['player_id'=>(int)$player['id'],'name'=>$name,'status'=>$player['status'],'amount'=>financeTeamDecimal($base+($index<$extra?1:0))];
     }
-    return ['title'=>$title,'allocation_mode'=>$mode,'input_amount'=>financeTeamDecimal($cents),'total_amount'=>financeTeamDecimal($mode==='per_player'?$cents*count($players):$cents),'due_date'=>$date,'category_id'=>$categoryId,'players'=>$rows];
+    $context=financeTeamMatchInput($pdo,$input);
+    return $context+['title'=>$title,'allocation_mode'=>$mode,'input_amount'=>financeTeamDecimal($cents),'total_amount'=>financeTeamDecimal($mode==='per_player'?$cents*count($players):$cents),'due_date'=>$date,'category_id'=>$categoryId,'players'=>$rows];
 }
 
 function financeTeamGroupSignature(array $plan,string $key,int $actor,string $secret): string
@@ -50,6 +51,7 @@ function financeTeamGroupCreate(PDO $pdo,array $input,int $actor,string $secret)
         $fingerprint=hash('sha256',json_encode([$actor,$plan],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));
         $pdo->prepare('INSERT INTO finance_team_charge_batches(title,allocation_mode,input_amount,total_amount,due_date,category_id,plan_json,created_by_user_id,request_key,request_fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)')->execute([$plan['title'],$plan['allocation_mode'],$plan['input_amount'],$plan['total_amount'],$plan['due_date'],$plan['category_id'],$json,$actor,$key,$fingerprint]);
         $batchId=(int)$pdo->lastInsertId();
+        financeTeamActivitySave($pdo,'batch',$batchId,$plan);
         $stmt=$pdo->prepare('SELECT request_fingerprint FROM finance_team_charge_batches WHERE id=?');$stmt->execute([$batchId]);
         if(!hash_equals((string)$stmt->fetchColumn(),$fingerprint))throw new DomainException('Este envio ja criou outro grupo. Reabra o formulario.');
         $stmt=$pdo->prepare('SELECT COUNT(*) FROM finance_team_charge_batch_items WHERE batch_id=?');$stmt->execute([$batchId]);$existing=(int)$stmt->fetchColumn();
@@ -58,6 +60,8 @@ function financeTeamGroupCreate(PDO $pdo,array $input,int $actor,string $secret)
             $party=['party_type'=>'member','party_module'=>'jogadores','party_id'=>$player['player_id'],'party_name'=>$player['name']];
             $childKey=hash('sha256','team-batch:'.$batchId.':'.$key.':'.$player['player_id']);
             $id=financeTeamChargeWrite($pdo,$party,$plan['title'],financeTeamCents($player['amount']),$plan['category_id'],$plan['due_date'],$actor,$childKey);
+            if($plan['match_id']&&financeTeamMatchGuard($pdo,$plan['match_id'],(int)$player['player_id'],$id))throw new DomainException('Ja existe contribuicao de '.$player['name'].' para esta partida. Nenhuma cobranca do grupo foi criada.');
+            financeTeamActivitySave($pdo,'charge',$id,$plan);
             $pdo->prepare('INSERT INTO finance_team_charge_batch_items(batch_id,charge_id,player_id,amount) VALUES(?,?,?,?)')->execute([$batchId,$id,$player['player_id'],$player['amount']]);
         }
         $pdo->commit();return $batchId;

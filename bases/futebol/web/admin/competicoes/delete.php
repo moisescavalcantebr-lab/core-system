@@ -58,10 +58,13 @@ $pdo->beginTransaction();
 
 try {
     $matchIds = [];
-    $stmt = $pdo->prepare("SELECT id FROM matches WHERE competition_id = ?");
+    $stmt = $pdo->prepare("SELECT id FROM matches WHERE competition_id = ? FOR UPDATE");
     $stmt->execute([$id]);
     $matchIds = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
 
+    if($pdo->query("SHOW TABLES LIKE 'finance_team_activity_links'")->fetchColumn()){
+        $linked=$pdo->prepare('SELECT 1 FROM finance_team_activity_links l JOIN matches m ON m.id=l.match_id WHERE m.competition_id=? LIMIT 1');$linked->execute([$id]);if($linked->fetchColumn())throw new DomainException('Esta competicao possui partidas com vinculo financeiro e deve ser preservada.');
+    }
     foreach ($matchIds as $matchId) {
         foreach ([
             'match_lineup',
@@ -102,7 +105,7 @@ try {
     $pdo->commit();
 } catch (Throwable $e) {
     $pdo->rollBack();
-    flash('error', 'Nao foi possivel apagar a competicao.');
+    flash('error', $e instanceof DomainException?$e->getMessage():'Nao foi possivel apagar a competicao.');
     redirect(PROJECT_URL . '/admin/competicoes/view.php?id=' . $id);
 }
 

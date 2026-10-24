@@ -59,6 +59,8 @@
             </div>
             <?php if ($teamForm): ?><p id="financeCashFlowNote" class="finance-flow-note">Receber aumenta o caixa; pagar diminui. A categoria identifica a finalidade e não muda a operação escolhida.</p><?php endif; ?>
 
+            <?php if($teamForm&&!empty($entry['id'])&&function_exists('financeTeamActivity')): $activity=financeTeamActivity($pdo,'entry',(int)$entry['id']);if(!empty($activity['match_id'])): ?><p><strong>Partida vinculada:</strong> <?= htmlspecialchars($activity['match_label']) ?></p><?php endif;endif; ?>
+            <?php if($teamForm&&empty($entry['id'])&&is_file(__DIR__.'/time_match_form.php')): $matchEntryForm=true;require __DIR__.'/time_match_form.php';endif; ?>
             <?php if (empty($entry['id'])): ?>
                 <div class="finance-model-hint" id="financeModelHint" style="display:none;">
                     <strong id="financeModelTitle">Lancamento simples</strong>

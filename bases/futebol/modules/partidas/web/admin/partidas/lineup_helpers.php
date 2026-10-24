@@ -878,3 +878,9 @@ function matchLineupAutoAssignInternal(PDO $pdo, int $matchId): void
 {
     matchLineupSyncTrainingSnapshot($pdo, $matchId);
 }
+
+function matchLineupHasActivityFinance(PDO $pdo,int $matchId):bool
+{
+ $q=$pdo->query("SHOW TABLES LIKE 'finance_team_activity_links'");if(!$q->fetchColumn())return false;
+ $q=$pdo->prepare("SELECT 1 FROM finance_team_activity_links WHERE match_id=? LIMIT 1");$q->execute([$matchId]);return (bool)$q->fetchColumn();
+}

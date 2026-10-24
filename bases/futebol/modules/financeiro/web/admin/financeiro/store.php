@@ -41,6 +41,8 @@ if(financeTeamEnabled()&&financeTeamRefundKind($pdo,(int)($_POST['category_id']?
     redirect(PROJECT_URL.'/admin/financeiro/time_elenco.php?entry_id='.$refundId);exit;
 }
 
+if(financeTeamEnabled()&&!empty($_POST['match_id'])&&($_POST['payment_method']??'')==='player_credit'){http_response_code(422);exit('Nesta etapa, registre o deposito conferido na conta. O uso de credito vinculado a partida sera alinhado depois.');}
+
 if(($_POST['payment_method']??'')==='player_credit'){
     if(!financeTeamEnabled()){http_response_code(422);exit('Forma de pagamento indisponivel.');}
     try{$chargeId=financeTeamCreditCheckout($pdo,$_POST,(int)$currentUser['id']);}
@@ -258,8 +260,9 @@ if (!$isBalanceDeposit && $categoryFormModel === 'installment') {
     }
 }
 
+if(financeTeamEnabled()&&function_exists('financeTeamMatchAttachEntries'))financeTeamMatchAttachEntries($pdo,$teamCreatedIds,$_POST,(int)$currentUser['id']);
 if(financeTeamEnabled())financeTeamFinish($pdo,$teamCreatedIds,(int)$currentUser['id'],(int)($_POST['account_id']??0));
-}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code(500);exit('Nao foi possivel salvar o lancamento.');}
+}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code($e instanceof DomainException?422:500);exit($e instanceof DomainException?htmlspecialchars($e->getMessage()):'Nao foi possivel salvar o lancamento.');}
 header('Location: ' . PROJECT_URL . '/admin/financeiro/index.php');
 exit;
 

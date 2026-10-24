@@ -58,6 +58,7 @@ if($teamTracked){
             if((int)($_POST['account_id']??financeTeamEntryAccount($pdo,$id))!==financeTeamEntryAccount($pdo,$id))throw new DomainException('A conta do pagamento nao pode ser trocada na correcao. Use Transferencias.');
         }elseif(isset($_POST['edit_revision'])&&(string)$_POST['edit_revision']!==(string)financeTeamEditRevision($pdo,$id))throw new DomainException('O registro mudou. Reabra o lancamento.');
         financeTeamValidate($_POST);$teamParty=financeTeamParty($pdo,$_POST,$existingEntry);
+        if(function_exists('financeTeamMatchValidateCorrection'))financeTeamMatchValidateCorrection($pdo,$existingEntry,$_POST,$teamParty);
         $existingEntry['_tags']=financeTeamEntryTagSnapshot($pdo,$id);$existingEntry['_account_id']=financeTeamEntryAccount($pdo,$id);
     }
     catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code(422);exit($e->getMessage());}

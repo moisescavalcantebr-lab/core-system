@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require __DIR__.'/../../../app/bootstrap/project_bootstrap.php';require __DIR__.'/lineup_helpers.php';requireProjectAdmin();matchLineupEnsureSchema($pdo);$id=(int)($_GET['id']??0);$match=matchAgendaGet($pdo,$id);
 if(!$match||!matchAgendaApplies($match)){http_response_code(404);exit('Partida indisponivel.');}if($match['status']==='finished')redirect(matchAgendaHome($pdo,$id));if($match['status']!=='review'&&!matchAgendaReview($match))redirect(PROJECT_URL.'/admin/partidas/index.php');
-$protected=$pdo->prepare('SELECT COUNT(*) FROM match_confirmations WHERE match_id=? AND finance_entry_id IS NOT NULL');$protected->execute([$id]);$canDelete=!(int)$protected->fetchColumn();
+$protected=$pdo->prepare('SELECT COUNT(*) FROM match_confirmations WHERE match_id=? AND finance_entry_id IS NOT NULL');$protected->execute([$id]);$canDelete=!(int)$protected->fetchColumn()&&!matchLineupHasActivityFinance($pdo,$id);
 $players=freeMatchReviewPlayers($pdo,$id);$forgotten=matchAgendaReview($match);$title='Conferir partida';ob_start();
 ?>
 <div class="c-page match-review-page"><div class="c-page-header"><div><h1 class="c-page-title"><?= $forgotten?'Revisar agendamento':'Conferir partida encerrada' ?></h1><p><?= htmlspecialchars($match['participant_a'].' x '.($match['participant_b']??'-')) ?></p></div><a class="c-btn-secondary" href="<?= htmlspecialchars(matchAgendaHome($pdo,$id)) ?>">Voltar ao Amistoso</a></div><div class="c-page-content"><?php flash_show(); ?>

@@ -17,6 +17,7 @@ try{
     }elseif($batchId){
         $stmt=$pdo->prepare('SELECT * FROM finance_team_charge_batches WHERE id=?');$stmt->execute([$batchId]);$batch=$stmt->fetch(PDO::FETCH_ASSOC);
         if(!$batch){http_response_code(404);exit('Grupo nao encontrado.');}
+        $batch+=financeTeamActivity($pdo,'batch',$batchId);
         $stmt=$pdo->prepare("SELECT c.*,{$receivedSql} AS received_amount FROM finance_team_charge_batch_items i JOIN finance_team_charges c ON c.id=i.charge_id WHERE i.batch_id=? ORDER BY i.player_id");$stmt->execute([$batchId]);$items=$stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }catch(DomainException $e){http_response_code(422);exit(htmlspecialchars($e->getMessage()));}
@@ -40,6 +41,7 @@ $title='Cobrancas em grupo';ob_start();
    <form method="post" action="<?= PROJECT_URL ?>/admin/financeiro/time_charge_action.php" id="teamGroupConfirm">
     <?= csrf_field() ?><input type="hidden" name="action" value="group_create"><input type="hidden" name="request_key" value="<?= htmlspecialchars($requestKey) ?>"><input type="hidden" name="preview_signature" value="<?= htmlspecialchars($signature) ?>">
     <input type="hidden" name="title" value="<?= htmlspecialchars($plan['title']) ?>"><input type="hidden" name="allocation_mode" value="<?= htmlspecialchars($plan['allocation_mode']) ?>"><input type="hidden" name="amount" value="<?= htmlspecialchars($plan['input_amount']) ?>"><input type="hidden" name="due_date" value="<?= htmlspecialchars($plan['due_date']) ?>"><input type="hidden" name="category_id" value="<?= $plan['category_id']?:'' ?>">
+    <input type="hidden" name="match_id" value="<?= (int)($plan['match_id']??0)?:'' ?>"><input type="hidden" name="receipt_whatsapp" value="<?= htmlspecialchars($plan['receipt_whatsapp']??'') ?>">
     <?php foreach($plan['players']as$player): ?><input type="hidden" name="player_ids[]" value="<?= (int)$player['player_id'] ?>"><?php endforeach; ?>
     <button class="c-btn-secondary">Confirmar <?= count($plan['players']) ?> cobrancas</button>
    </form>
@@ -47,9 +49,10 @@ $title='Cobrancas em grupo';ob_start();
  <?php elseif($batch): $received=0;$remaining=0;$canceledAmount=0;foreach($items as$item){$paid=financeTeamCents($item['received_amount']);$received+=$paid;if($item['status']==='open')$remaining+=max(0,financeTeamCents($item['total_amount'])-$paid);else $canceledAmount+=financeTeamCents($item['total_amount']);} ?>
   <section class="c-card" id="teamGroupResult">
    <h3><?= htmlspecialchars($batch['title']) ?></h3><p><?= $batch['allocation_mode']==='per_player'?'Valor por jogador':'Rateio do total' ?> · <?= count($items) ?> cobrancas · Previsto: <?= htmlspecialchars($batch['due_date']) ?></p>
+   <?php if(!empty($batch['match_id'])): ?><p><strong>Partida:</strong> <?= htmlspecialchars($batch['match_label']) ?></p><?php endif; ?>
    <p>Total gerado: <strong><?= financeMoney((float)$batch['total_amount']) ?></strong> · Recebido: <strong><?= financeMoney($received/100) ?></strong> · Em aberto: <strong><?= financeMoney($remaining/100) ?></strong></p>
    <?php if($canceledAmount): ?><p>Cobrancas canceladas: <strong><?= financeMoney($canceledAmount/100) ?></strong></p><?php endif; ?>
-   <div class="team-group-rows"><?php foreach($items as$item): ?><div class="team-group-item"><div class="team-group-row"><span><?= htmlspecialchars($item['beneficiary_name']) ?></span><strong><?= financeMoney((float)$item['total_amount']) ?></strong></div><p><?= $item['status']==='canceled'?'Cancelada':'Recebido: '.financeMoney((float)$item['received_amount']) ?> · <a href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php?charge_id=<?= (int)$item['id'] ?>">Abrir cobranca</a></p></div><?php endforeach; ?></div>
+   <div class="team-group-rows"><?php foreach($items as$item): ?><div class="team-group-item"><div class="team-group-row"><span><?= htmlspecialchars($item['beneficiary_name']) ?></span><strong><?= financeMoney((float)$item['total_amount']) ?></strong></div><p><?= $item['status']==='canceled'?'Cancelada':'Recebido: '.financeMoney((float)$item['received_amount']).(financeTeamCents($item['received_amount'])<financeTeamCents($item['total_amount'])?' · '.financeTeamProofLabel($pdo,(int)$item['id']):'') ?> · <a href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php?charge_id=<?= (int)$item['id'] ?>">Abrir cobranca</a></p></div><?php endforeach; ?></div>
   </section>
  <?php else: ?>
   <form class="c-card team-group-form" method="post" id="teamGroupForm">
@@ -61,6 +64,7 @@ $title='Cobrancas em grupo';ob_start();
     <div class="c-form-group"><label for="teamGroupDue">Data prevista</label><input id="teamGroupDue" class="c-input" type="date" name="due_date" required></div>
     <div class="c-form-group"><label for="teamGroupCategory">Categoria (opcional)</label><select id="teamGroupCategory" class="c-input" name="category_id"><option value="">Sem categoria</option><?php foreach($categories as$category): ?><option value="<?= (int)$category['id'] ?>"><?= htmlspecialchars($category['name']) ?></option><?php endforeach; ?></select></div>
    </div>
+   <?php $matchEntryForm=false;require __DIR__.'/time_match_form.php'; ?>
    <fieldset class="team-group-players"><legend>Jogadores que receberao a cobranca</legend><p class="c-muted">Selecione de 1 a 30 jogadores.</p><div class="c-page-actions"><button type="button" class="c-btn-secondary" id="teamGroupActive">Selecionar ativos</button><button type="button" class="c-btn-secondary" id="teamGroupClear">Limpar selecao</button></div><p id="teamGroupCount" role="status">0 selecionados</p>
     <div class="team-group-checks"><?php foreach($players as$player): ?><label><input type="checkbox" name="player_ids[]" value="<?= (int)$player['id'] ?>" data-active="<?= $player['status']==='active'?'1':'0' ?>"><span><?= htmlspecialchars($player['name']) ?><?= $player['status']!=='active'?' (inativo)':'' ?></span></label><?php endforeach; ?></div>
    </fieldset>

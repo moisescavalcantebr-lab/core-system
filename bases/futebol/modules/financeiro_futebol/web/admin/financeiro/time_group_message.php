@@ -3,17 +3,19 @@
 if(!defined('PROJECT_PATH')){http_response_code(404);exit;}
 $messageRows=[];
 if($plan){foreach($plan['players'] as $player)$messageRows[]=['name'=>$player['name'],'due'=>financeTeamCents($player['amount']),'total'=>financeTeamCents($player['amount'])];}
-else{foreach($items as $item){if($item['status']==='canceled')continue;$total=financeTeamCents($item['total_amount']);$messageRows[]=['name'=>$item['beneficiary_name'],'total'=>$total,'due'=>max(0,$total-financeTeamCents($item['received_amount']))];}}
-$messageData=['preview'=>(bool)$plan,'title'=>($plan??$batch)['title'],'date'=>($plan??$batch)['due_date'],'rows'=>$messageRows];
+else{foreach($items as $item){if($item['status']==='canceled')continue;$total=financeTeamCents($item['total_amount']);$messageRows[]=['name'=>$item['beneficiary_name'],'total'=>$total,'due'=>max(0,$total-financeTeamCents($item['received_amount'])),'review'=>financeTeamProofLabel($pdo,(int)$item['id'])];}}
+$messageContext=$plan??$batch;
+$messageData=['match'=>financeTeamActivityMessageLabel($pdo,$messageContext),'preview'=>(bool)$plan,'title'=>($plan??$batch)['title'],'date'=>($plan??$batch)['due_date'],'rows'=>$messageRows];
 $messagePix=financeCorePixSettings();
 ?>
 <section class="c-card team-group-message" id="teamGroupMessage">
- <h3>Lista para WhatsApp</h3><p class="c-muted">Confira a chave e o titular antes de compartilhar. Copiar a lista nao envia mensagens nem confirma pagamentos.</p>
- <?php if($plan): ?><p class="c-muted">Esta e uma previa. As cobrancas so serao registradas ao confirmar a distribuicao acima.</p><?php else: ?><p class="c-muted">A lista mostra o saldo em aberto; pagamentos parciais ja foram descontados e cobrancas canceladas ficam de fora. Reabra o grupo para atualizar os pagamentos.</p><?php endif; ?>
+ <h3><?= !empty($messageSingle)?'Mensagem para WhatsApp':'Lista para WhatsApp' ?></h3><p class="c-muted">Confira a chave e o titular antes de compartilhar. Copiar a lista nao envia mensagens nem confirma pagamentos.</p>
+ <?php if($plan): ?><p class="c-muted">Esta e uma previa. As cobrancas so serao registradas ao confirmar a distribuicao acima.</p><?php else: ?><p class="c-muted">A lista mostra o saldo em aberto; pagamentos parciais ja foram descontados e cobrancas canceladas ficam de fora. Reabra esta pagina para atualizar os pagamentos.</p><?php endif; ?>
  <div class="c-form-grid">
   <div class="c-form-group"><label for="groupMessagePix">Chave Pix do time</label><input id="groupMessagePix" class="c-input" maxlength="255" value="<?= htmlspecialchars($messagePix['upgrade_pix_key']??'') ?>"></div>
   <div class="c-form-group"><label for="groupMessageHolder">Titular do Pix</label><input id="groupMessageHolder" class="c-input" maxlength="150" value="<?= htmlspecialchars($messagePix['upgrade_pix_holder']??'') ?>"></div>
  </div>
+ <label for="groupMessageWhatsapp">WhatsApp para enviar o comprovante</label><input id="groupMessageWhatsapp" class="c-input" type="tel" maxlength="30" placeholder="DDD + numero do responsavel" value="<?= htmlspecialchars($messageContext['receipt_whatsapp']??'') ?>">
  <label for="groupMessageInstructions">Instrucoes para pagamento</label><textarea id="groupMessageInstructions" class="c-input" rows="2" maxlength="500">Envie o comprovante ao responsavel e informe seu nome para identificar o pagamento.</textarea>
  <p class="c-muted">Esses ajustes valem apenas para o texto desta pagina; nao alteram as configuracoes do Pix.</p>
  <label for="groupMessageText">Texto pronto para copiar</label><textarea id="groupMessageText" class="c-input" rows="14" readonly spellcheck="false"></textarea>
@@ -23,10 +25,10 @@ $messagePix=financeCorePixSettings();
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
  const data=<?= json_encode($messageData,JSON_THROW_ON_ERROR|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
- const pix=document.getElementById('groupMessagePix'),holder=document.getElementById('groupMessageHolder'),instructions=document.getElementById('groupMessageInstructions'),text=document.getElementById('groupMessageText'),status=document.getElementById('groupMessageStatus');
+ const whatsapp=document.getElementById('groupMessageWhatsapp'),pix=document.getElementById('groupMessagePix'),holder=document.getElementById('groupMessageHolder'),instructions=document.getElementById('groupMessageInstructions'),text=document.getElementById('groupMessageText'),status=document.getElementById('groupMessageStatus');
  const money=cents=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100),plain=value=>String(value).replace(/[\r\n\t*_~`]+/g,' ').replace(/\s+/g,' ').trim();
- const update=()=>{let due=0;const lines=['*'+plain(data.title)+'*'];if(data.preview)lines.push('PREVIA - cobrancas ainda nao registradas.');lines.push('Pagamento ate: '+data.date.split('-').reverse().join('/'),'');data.rows.forEach((row,index)=>{due+=row.due;lines.push((index+1)+'. '+plain(row.name)+' - '+(row.due===0?'Quitado':money(row.due)+(row.due<row.total?' (restante)':'')));});if(!data.rows.length)lines.push('Nenhuma cobranca ativa neste grupo.');lines.push('','*Total em aberto: '+money(due)+'*');if(due>0){if(pix.value.trim()){lines.push('','*Pagamento via Pix*','Chave: '+plain(pix.value));if(holder.value.trim())lines.push('Titular: '+plain(holder.value));}else lines.push('','Chave Pix nao informada. Consulte o responsavel antes de pagar.');if(instructions.value.trim())lines.push('',instructions.value.trim());lines.push('','Pagamento sujeito a confirmacao do responsavel.');}text.value=lines.join('\n');status.textContent='';};
- [pix,holder,instructions].forEach(input=>input.addEventListener('input',update));update();
+ const update=()=>{let due=0;const lines=['*'+plain(data.title)+'*'];if(data.match)lines.push('Partida: '+plain(data.match));if(data.preview)lines.push('PREVIA - cobrancas ainda nao registradas.');lines.push('Pagamento ate: '+data.date.split('-').reverse().join('/'),'');data.rows.forEach((row,index)=>{due+=row.due;lines.push((index+1)+'. '+plain(row.name)+' - '+(row.due===0?'Quitado':money(row.due)+(row.due<row.total?' (restante)':'')+(row.review?' - '+plain(row.review):'')));});if(!data.rows.length)lines.push('Nenhuma cobranca ativa neste grupo.');lines.push('','*Total em aberto: '+money(due)+'*');if(due>0){if(pix.value.trim()){lines.push('','*Pagamento via Pix*','Chave: '+plain(pix.value));if(holder.value.trim())lines.push('Titular: '+plain(holder.value));}else lines.push('','Chave Pix nao informada. Consulte o responsavel antes de pagar.');if(whatsapp.value.trim())lines.push('','Envie o comprovante para o WhatsApp: '+plain(whatsapp.value),'Informe seu nome e a partida.');if(instructions.value.trim())lines.push('',instructions.value.trim());lines.push('','Pagamento sujeito a confirmacao do responsavel.');}text.value=lines.join('\n');status.textContent='';};
+ [pix,holder,instructions,whatsapp].forEach(input=>input.addEventListener('input',update));update();
  document.getElementById('groupMessageCopy').addEventListener('click',async()=>{try{if(!navigator.clipboard?.writeText)throw Error('clipboard');await navigator.clipboard.writeText(text.value);status.textContent='Lista copiada. Cole na conversa do WhatsApp.';}catch{ text.focus();text.select();text.setSelectionRange(0,text.value.length);status.textContent='Texto selecionado. Use Copiar no celular ou Ctrl+C no computador.';}});
 });
 </script>

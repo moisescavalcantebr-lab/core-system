@@ -170,3 +170,22 @@ CREATE TABLE IF NOT EXISTS finance_team_withdrawal_history (
 INSERT IGNORE INTO finance_categories(name,type,template_key,is_system)
  SELECT 'Saque de crédito','expense','team_credit_withdrawal',1
  WHERE NOT EXISTS(SELECT 1 FROM finance_categories WHERE template_key='team_credit_withdrawal');
+
+-- Optional sporting context; no dependency on installing the match module first.
+CREATE TABLE IF NOT EXISTS finance_team_activity_links (
+ target_kind ENUM('charge','batch','entry') NOT NULL,target_id BIGINT UNSIGNED NOT NULL,
+ match_id INT NULL,match_label VARCHAR(500) NULL,receipt_whatsapp VARCHAR(30) NOT NULL DEFAULT '',
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(target_kind,target_id),INDEX(match_id,target_kind)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS finance_team_payment_proofs (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,charge_id BIGINT UNSIGNED NOT NULL,
+ receipt_path VARCHAR(255) NULL,note VARCHAR(500) NOT NULL,
+ status ENUM('waiting','rejected','confirmed') NOT NULL DEFAULT 'waiting',
+ reason VARCHAR(500) NULL,entry_id INT NULL UNIQUE,actor_user_id INT NOT NULL,
+ reviewed_by_user_id INT NULL,reviewed_at DATETIME NULL,
+ request_key CHAR(64) NOT NULL UNIQUE,fingerprint CHAR(64) NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,INDEX(charge_id,status),
+ FOREIGN KEY(charge_id) REFERENCES finance_team_charges(id) ON DELETE RESTRICT,
+ FOREIGN KEY(entry_id) REFERENCES finance_entries(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

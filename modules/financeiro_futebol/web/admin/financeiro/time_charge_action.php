@@ -12,6 +12,8 @@ try{
         $batchId=financeTeamGroupCreate($pdo,$_POST,$actor,(string)($_SESSION['finance_team_group_secret']??''));
         redirect(PROJECT_URL.'/admin/financeiro/time_grupo.php?batch_id='.$batchId);exit;
     }elseif($action==='create')$id=financeTeamChargeCreate($pdo,$_POST,$actor);
+    elseif($action==='proof_receive'){financeTeamChargeSnapshot($pdo,$id);$receipt=financeTeamProofUpload($_FILES['receipt']??[]);financeTeamProofReceive($pdo,$id,$_POST,$actor,$receipt);}
+    elseif($action==='proof_reject')financeTeamProofReject($pdo,$id,(int)($_POST['proof_id']??0),(string)($_POST['reason']??''),$actor);
     elseif($action==='pay'){
         financeTeamChargeSnapshot($pdo,$id);
         financeTeamParty($pdo,$_POST);

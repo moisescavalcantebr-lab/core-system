@@ -14,7 +14,7 @@ if ($classificationEnabled) {
 }
 
 requireProjectAdmin();
-require_once __DIR__.'/agenda_helpers.php';
+require_once __DIR__.'/lineup_helpers.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -55,7 +55,7 @@ try {
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM match_confirmations WHERE match_id = ? AND finance_entry_id IS NOT NULL");
     $stmt->execute([$id]);
 
-    if ((int)$stmt->fetchColumn() > 0) {
+    if ((int)$stmt->fetchColumn() > 0 || matchLineupHasActivityFinance($pdo,$id)) {
         flash('error', 'Esta partida possui pagamento financeiro vinculado e nao pode ser apagada.');
         redirect($redirectUrl);
     }
@@ -66,9 +66,10 @@ try {
 if(matchAgendaApplies($agendaMatch)){
     matchAgendaLock($pdo);$fresh=matchAgendaGet($pdo,$id,true);
     if(!$fresh||$fresh['status']!=='scheduled'){$pdo->rollBack();flash('error','A partida mudou. Reabra a agenda antes de excluir.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
-}else $pdo->beginTransaction();
+}else{$pdo->beginTransaction();$lock=$pdo->prepare('SELECT id FROM matches WHERE id=? FOR UPDATE');$lock->execute([$id]);}
 
 try {
+    if(matchLineupHasActivityFinance($pdo,$id))throw new DomainException('Partida com vinculo financeiro preservada.');
     foreach ([
         'match_attendance',
         'match_lineup',

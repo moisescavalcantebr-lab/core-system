@@ -334,6 +334,15 @@ try {
         $pdo->exec('UPDATE team_profile SET reserves_count=1 WHERE id=1');matchLineupSyncTeamRosterSnapshot($pdo,$benchMatch,true);
         trackingCheck($savedBench===$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$benchMatch.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),'Configuracao posterior alterou escala salva');
     }
+    // Financial context must protect scheduled games even before they have confirmations.
+    $pdo->exec('CREATE TABLE finance_team_activity_links(match_id INT NOT NULL)');
+    $pdo->exec('INSERT INTO finance_team_activity_links(match_id) VALUES('.$benchMatch.')');
+    trackingRoute($routes.'partidas/delete.php',['_csrf'=>'test'],['id'=>$benchMatch]);
+    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM matches WHERE id='.$benchMatch)->fetchColumn()===1,'Excluiu partida com vinculo financeiro novo');
+    $protectedCompetitionMatch=(int)$pdo->query('SELECT id FROM matches WHERE competition_id='.$champId.' LIMIT 1')->fetchColumn();
+    $pdo->exec('INSERT INTO finance_team_activity_links(match_id) VALUES('.$protectedCompetitionMatch.')');
+    trackingRoute($routes.'competicoes/delete.php',['_csrf'=>'test'],['id'=>$champId]);
+    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM competitions WHERE id='.$champId)->fetchColumn()===1,'Excluiu competicao com vinculo financeiro novo');
     echo "PASS: amistoso com posicao alternativa, Ver Partida/Escalacao sem fatal, vagas vazias, avatares, snapshots preservados, campeonato, treino, classificacao 3/1/0, rollback e permissoes.\n";
 } finally {
     $pdo->exec('DROP DATABASE IF EXISTS `'.$database.'`');

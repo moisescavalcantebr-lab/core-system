@@ -19,6 +19,7 @@ function financeTeamChargeSnapshot(PDO $pdo,int $id): array
     $received=financeTeamChargeReceivedSql();$stmt=$pdo->prepare("SELECT c.*,$received AS received_amount FROM finance_team_charges c WHERE c.id=?");
     $stmt->execute([$id]);$charge=$stmt->fetch(PDO::FETCH_ASSOC);
     if(!$charge)throw new DomainException('Cobranca nao encontrada neste projeto.');
+    $charge['_activity']=financeTeamActivity($pdo,'charge',$id);
     $charge['remaining_amount']=financeTeamDecimal(max(0,financeTeamCents($charge['total_amount'])-financeTeamCents($charge['received_amount'])));
     return $charge;
 }
@@ -53,7 +54,10 @@ function financeTeamChargeCreate(PDO $pdo,array $input,int $actor): int
     }
     financeTeamTransaction($pdo);
     try{
+        $context=financeTeamMatchInput($pdo,$input);
         $id=financeTeamChargeWrite($pdo,$party,$title,$cents,$categoryId?(int)$categoryId:null,$input['due_date'],$actor,$key);
+        if($context['match_id']&&financeTeamMatchGuard($pdo,$context['match_id'],(int)$party['party_id'],$id))throw new DomainException('Ja existe cobranca deste jogador para a partida. Abra a cobranca existente.');
+        financeTeamActivitySave($pdo,'charge',$id,$context);
         $pdo->commit();return $id;
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
@@ -81,6 +85,7 @@ function financeTeamChargePay(PDO $pdo,int $chargeId,array $input,int $actor,?st
     $method=trim((string)($input['payment_method']??''));
     if($method!==''&&!isset(financePaymentMethodOptions()[$method]))throw new DomainException('Forma de pagamento invalida.');
     $fingerprint=hash('sha256',json_encode([$chargeId,$actor,$amount,$input['paid_at'],$party,$method],JSON_THROW_ON_ERROR));
+    if(!empty($input['proof_id']))$fingerprint=hash('sha256',$fingerprint.':proof:'.(int)$input['proof_id']);
     financeTeamTransaction($pdo);
     try{
         $lock=$pdo->prepare('SELECT id FROM finance_team_charges WHERE id=? FOR UPDATE');$lock->execute([$chargeId]);
@@ -92,11 +97,22 @@ function financeTeamChargePay(PDO $pdo,int $chargeId,array $input,int $actor,?st
         }
         $before=financeTeamChargeSnapshot($pdo,$chargeId);
         if($before['status']!=='open')throw new DomainException('Cobranca cancelada.');
+        $proofId=(int)($input['proof_id']??0);
+        if($proofId){
+            if(($input['account_checked']??'')!=='1')throw new DomainException('Confirme que identificou o deposito na conta.');
+            $q=$pdo->prepare('SELECT * FROM finance_team_payment_proofs WHERE id=? AND charge_id=? FOR UPDATE');$q->execute([$proofId,$chargeId]);$proof=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$proof||$proof['status']!=='waiting')throw new DomainException('Comprovante indisponivel ou ja analisado.');
+        }
         if($amount>financeTeamCents($before['remaining_amount']))throw new DomainException('O valor ultrapassa o saldo restante da cobranca.');
         $pdo->prepare("INSERT INTO finance_entries(category_id,type,title,description,amount,party_type,party_module,party_id,party_name,due_date,paid_at,status,source,payment_method,receipt_path,created_by_user_id,updated_by_user_id) VALUES(?,'income',?,?,?,?,?,?,?,?,?,'paid','team_payment',?,?,?,?)")->execute([$before['category_id'],mb_substr('Recebimento: '.$before['title'],0,150),'Cobranca #'.$chargeId.' de '.$before['beneficiary_name'],financeTeamDecimal($amount),$party['party_type'],$party['party_module'],$party['party_id'],$party['party_name'],$before['due_date'],$input['paid_at'],$method?:null,$receipt,$actor,$actor]);
         $id=(int)$pdo->lastInsertId();
+        if(!empty($before['_activity']['match_id']))financeTeamActivitySave($pdo,'entry',$id,$before['_activity']);
+        if(!empty($proofId)){
+            $pdo->prepare("UPDATE finance_team_payment_proofs SET status='confirmed',entry_id=?,reviewed_by_user_id=?,reviewed_at=NOW() WHERE id=?")->execute([$id,$actor,$proofId]);
+        }
         $pdo->prepare('INSERT INTO finance_team_charge_payments(charge_id,entry_id,request_key,request_fingerprint) VALUES(?,?,?,?)')->execute([$chargeId,$id,$key,$fingerprint]);
         financeTeamAudit($pdo,$id,'created',$actor,null,null,(int)($input['account_id']??0));
+        if(!empty($proofId))financeTeamChargeAudit($pdo,$chargeId,'proof_confirmed',$actor,$before,$id,'Comprovante #'.$proofId.' conferido na conta');
         financeTeamChargeAudit($pdo,$chargeId,'payment_recorded',$actor,$before,$id);
         $pdo->commit();return $id;
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
