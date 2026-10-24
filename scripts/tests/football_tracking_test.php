@@ -266,6 +266,11 @@ try {
     trackingCheck($pdo->query('SELECT status FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='finished','Revisao nao foi para historico');
     $pdo->exec("UPDATE matches SET status='finished' WHERE id=$friendlyMatchId");
     trackingCheck(str_contains(trackingRoute($routes.'partidas/show.php',[],['id'=>$friendlyMatchId]),'<small>CA</small>'), 'Historico finalizado perdeu posicao de campo');
+    $dashboard=trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);
+    trackingCheck(substr_count($dashboard,'class="friendly-result"')===2,'Historico nao exibiu os dois resultados');
+    trackingCheck(substr_count($dashboard,'/partidas/create.php?competition_id=')===1,'Criar partida duplicado');
+    trackingCheck(str_contains($dashboard,'friendly-agenda-actions')&&str_contains($dashboard,'Excluir'),'Agenda sem editar/excluir');
+    file_put_contents($root.'/_deploy/football-friendly-dashboard-preview.html',$dashboard);
     file_put_contents($root.'/_deploy/football-friendly-preview.html',$friendlyView);
     file_put_contents($root.'/_deploy/football-friendly-lineup-preview.html',$friendlyLineup);
     file_put_contents($fixture.'/test-plan', 'Plano Start');

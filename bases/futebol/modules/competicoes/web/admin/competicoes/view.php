@@ -218,12 +218,18 @@ function competitionViewResultClass(array $match): string
     };
 }
 
+$friendlyDashboard=$isFriendlyExternal&&matchAgendaFree();
+$recentFinished=$finishedMatchesList;
+usort($recentFinished,static fn($a,$b)=>strcmp((string)($b['match_date']?:$b['created_at']),(string)($a['match_date']?:$a['created_at']))?:((int)$b['id']<=>(int)$a['id']));
+$recentFinished=array_slice($recentFinished,0,4);
+$protectedMatches=[];
+if($friendlyDashboard){$confirmationFields=$pdo->query('SHOW COLUMNS FROM match_confirmations')->fetchAll(PDO::FETCH_COLUMN);if(in_array('finance_entry_id',$confirmationFields,true))$protectedMatches=array_fill_keys($pdo->query('SELECT DISTINCT match_id FROM match_confirmations WHERE finance_entry_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN),true);}
 $title = 'Ver Competicao';
 
 ob_start();
 ?>
 
-<div class="c-page">
+<div class="c-page <?= $friendlyDashboard?'friendly-dashboard':'' ?>">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars((string)$competition['name']) ?></h1>
@@ -380,7 +386,7 @@ ob_start();
                         <h3>Próxima partida</h3>
                         <p>Crie o agendamento e abra Ver partida para preparar a escalacao antes do jogo.</p>
                     </div>
-                    <?php if ($canCreateMatch): ?>
+                    <?php if ($canCreateMatch&&!$friendlyDashboard): ?>
                         <a href="<?= PROJECT_URL ?>/admin/partidas/create.php?competition_id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
                             Criar partida
                         </a>
@@ -399,7 +405,7 @@ ob_start();
                         </div>
                         <div>
                             <span class="c-next-label">Data e hora</span>
-                            <strong><?= htmlspecialchars($nextScheduledMatch['match_date'] ?? '-') ?></strong>
+                            <strong><?= htmlspecialchars($friendlyDashboard&&!empty($nextScheduledMatch['match_date'])?date('d/m/Y · H:i',strtotime($nextScheduledMatch['match_date'])):($nextScheduledMatch['match_date'] ?? '-')) ?></strong>
                         </div>
                         <div>
                             <span class="c-next-label">Local</span>
@@ -421,15 +427,22 @@ ob_start();
 
             <div class="c-card c-history-card">
                 <h3>Histórico</h3>
-                <p><?= count($finishedMatchesList) ?> partida(s) finalizada(s).</p>
+                <?php if($friendlyDashboard): ?>
+                <div class="friendly-results"><p class="friendly-history-caption">Ultimos resultados</p>
+                <?php if(!$recentFinished): ?><p class="friendly-empty">Os resultados aparecerao aqui depois que as partidas forem finalizadas.</p><?php endif; ?>
+                <?php foreach($recentFinished as $result): $hasScore=$result['score_a']!==null&&$result['score_b']!==null;$outcome=!$hasScore?'Sem placar':((int)$result['score_a']>(int)$result['score_b']?'Vitoria':((int)$result['score_a']<(int)$result['score_b']?'Derrota':'Empate')); ?>
+                  <article class="friendly-result"><div class="friendly-result-heading"><time><?= !empty($result['match_date'])?htmlspecialchars(date('d/m/Y',strtotime($result['match_date']))):'Data nao informada' ?></time><span class="friendly-outcome <?= $outcome==='Vitoria'?'is-win':($outcome==='Derrota'?'is-loss':'is-draw') ?>"><?= $outcome ?></span></div><div class="friendly-result-score"><div><strong><?= htmlspecialchars($result['participant_a']) ?></strong><span><?= htmlspecialchars($result['participant_b']??'Adversario') ?></span></div><b><?= $hasScore?(int)$result['score_a'].' × '.(int)$result['score_b']:'—' ?></b></div></article>
+                <?php endforeach; ?></div>
+                <div class="friendly-history-footer"><p><strong><?= count($finishedMatchesList) ?></strong> partida(s) finalizada(s).</p>
+                <?php else: ?><p><?= count($finishedMatchesList) ?> partida(s) finalizada(s).</p><?php endif; ?>
                 <a href="<?= PROJECT_URL ?>/admin/competicoes/finished.php?id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
                     Ver finalizadas
-                </a>
+                </a><?php if($friendlyDashboard): ?></div><?php endif; ?>
             </div>
 
             <div class="c-card c-upcoming-card">
                 <h3>Próximas na agenda</h3>
-                <?php if($reviewMatches): ?><section class="competition-reviews"><h4>Revisoes pendentes</h4><?php foreach($reviewMatches as $review): ?><p><?= htmlspecialchars($review['participant_a'].' x '.($review['participant_b']??'-')) ?> · <?= htmlspecialchars($review['match_date']??'') ?> <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/show.php?id=<?= (int)$review['id'] ?>">Ver partida</a></p><?php endforeach; ?></section><?php endif; ?>
+                <?php if($reviewMatches): ?><section class="competition-reviews"><h4>Revisoes pendentes</h4><?php foreach($reviewMatches as $review): ?><p><?= htmlspecialchars($review['participant_a'].' x '.($review['participant_b']??'-')) ?> · <?= htmlspecialchars($review['match_date']??'') ?> <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= (int)$review['id'] ?>">Revisar</a></p><?php endforeach; ?></section><?php endif; ?>
 
                 <?php if (empty($upcomingMatches)): ?>
                     <p>Nenhuma outra partida agendada.</p>
@@ -455,17 +468,17 @@ ob_start();
                                         <?php if (!$isFriendlyExternal): ?>
                                             <td><?= htmlspecialchars($match['round_name'] ?? '-') ?></td>
                                         <?php endif; ?>
-                                        <td><?= htmlspecialchars($match['match_date'] ?? '-') ?></td>
+                                        <td><?php if($friendlyDashboard&&!empty($match['match_date'])): ?><time><?= htmlspecialchars(date('d/m/Y',strtotime($match['match_date']))) ?><br><small><?= htmlspecialchars(date('H:i',strtotime($match['match_date']))) ?></small></time><?php else: ?><?= htmlspecialchars($match['match_date'] ?? '-') ?><?php endif; ?></td>
                                         <td><?= htmlspecialchars($match['venue'] ?? '-') ?></td>
                                         <td>
                                             <span class="c-badge <?= competitionViewMatchStatusBadge($match['status'] ?? null) ?>">
-                                                <?= htmlspecialchars(($isFriendlyExternal&&matchAgendaFree())?matchAgendaLabel($match):($matchStatusLabels[$match['status']] ?? $match['status'])) ?>
+                                                <?= htmlspecialchars(($isFriendlyExternal&&matchAgendaFree())?(['none'=>'Agendada','draft'=>'Em preparacao','confirmed'=>'Pronta para iniciar'][$match['preparation_state']??'none']??'Agendada'):($matchStatusLabels[$match['status']] ?? $match['status'])) ?>
                                             </span>
                                         </td>
                                         <td>
-                                            <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/show.php?id=<?= (int)$match['id'] ?>">
-                                                Ver partida
-                                            </a>
+                                            <?php if($friendlyDashboard): ?><div class="friendly-agenda-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= (int)$match['id'] ?>">Editar</a>
+                                            <?php if(!isset($protectedMatches[(int)$match['id']])): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/delete.php?id=<?= (int)$match['id'] ?>" onsubmit="return confirm('Excluir este agendamento? Os dados desta partida serao removidos.');"><?= csrf_field() ?><button class="c-btn-secondary friendly-delete">Excluir</button></form><?php endif; ?></div>
+                                            <?php else: ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/show.php?id=<?= (int)$match['id'] ?>">Ver partida</a><?php endif; ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -716,6 +729,17 @@ ob_start();
     }
 }
 </style>
+
+
+<?php if($friendlyDashboard): ?><style>
+.friendly-dashboard .c-page-header{gap:16px;flex-wrap:wrap}.friendly-dashboard .c-page-header>div:last-child{display:flex;gap:8px;align-items:center}
+.friendly-dashboard .c-competition-overview{grid-template-columns:minmax(170px,.55fr) minmax(0,1.2fr) minmax(270px,.9fr);grid-template-areas:"metrics next history" "metrics upcoming history";gap:16px;align-items:start}.friendly-dashboard .c-competition-overview>.c-card{margin:0;border-radius:10px;min-width:0}.friendly-dashboard .c-competition-metrics{grid-area:metrics;gap:12px}.friendly-dashboard .c-competition-metrics .c-dashboard-card{border-radius:8px;margin:0;min-width:0}
+.friendly-dashboard .c-next-match-card{grid-area:next;min-height:0;padding:22px;background:linear-gradient(145deg,rgba(56,189,248,.06),transparent 70%),var(--card-bg,#0f172a);border-top:2px solid #38bdf8}.friendly-dashboard .c-next-match-header{justify-content:center;text-align:center}.friendly-dashboard .c-next-match-header h3{margin:0 0 6px;font-size:16px}.friendly-dashboard .c-next-match-header p{font-size:12px;line-height:1.6;max-width:360px}.friendly-dashboard .c-next-match-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0}.friendly-dashboard .c-next-match-body>div{border-radius:7px;min-width:0}.friendly-dashboard .c-next-match-body>div:first-child{grid-column:1/-1;text-align:center;background:transparent;border:0;padding:6px 0 12px}.friendly-dashboard .c-next-match-body>div:first-child strong{font-size:19px;line-height:1.5;overflow-wrap:anywhere}.friendly-dashboard .c-next-match-body strong{overflow-wrap:anywhere}.friendly-dashboard .c-next-match-actions{justify-content:center}.friendly-dashboard .c-next-match-actions>.c-btn-secondary{min-width:140px;text-align:center;border-color:#38bdf877;background:#38bdf810}
+.friendly-dashboard .c-history-card{grid-area:history;min-height:0;padding:20px;gap:16px;justify-content:flex-start;align-self:stretch}.friendly-dashboard .c-history-card h3{margin:0}.friendly-history-caption{font-size:12px;color:var(--text-secondary,#94a3b8);margin:0 0 8px}.friendly-results{display:grid;gap:10px}.friendly-result{padding:12px;border:1px solid var(--border-color,#334155);border-radius:8px;background:rgba(2,6,23,.18)}.friendly-result-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;color:var(--text-secondary,#94a3b8)}.friendly-result-score{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}.friendly-result-score>div{display:grid;gap:5px;min-width:0}.friendly-result-score strong,.friendly-result-score span{font-size:12px;overflow-wrap:anywhere}.friendly-result-score span{color:var(--text-secondary,#94a3b8)}.friendly-result-score>b{white-space:nowrap;font-size:20px}.friendly-outcome{padding:3px 7px;border-radius:12px;background:#94a3b81a;color:#b9c6d6}.friendly-outcome.is-win{background:#22c55e1a;color:#4ade80}.friendly-outcome.is-loss{background:#ef44441a;color:#fb7185}.friendly-history-footer{margin-top:auto;padding-top:14px;border-top:1px solid var(--border-color,#334155)}.friendly-history-footer p{margin:0 0 12px;font-size:12px;color:var(--text-secondary,#94a3b8)}.friendly-history-footer a{display:block;text-align:center}.friendly-empty{color:var(--text-secondary,#94a3b8);font-size:13px;line-height:1.7}
+.friendly-dashboard .c-upcoming-card{grid-area:upcoming;min-width:0;padding:20px}.friendly-dashboard .c-upcoming-card h3{font-size:15px;margin:0 0 16px}.friendly-dashboard .c-table th,.friendly-dashboard .c-table td{font-size:12px;white-space:normal}.friendly-dashboard .c-table td:first-child{min-width:120px}.friendly-agenda-actions{display:flex;gap:6px;flex-wrap:nowrap;align-items:center}.friendly-agenda-actions .c-btn-secondary{font-size:11px;padding:6px 8px}.friendly-agenda-actions form{margin:0}.friendly-delete{color:#fda4af}.friendly-dashboard .c-upcoming-card .c-badge{font-size:10px;white-space:normal}.friendly-dashboard .competition-reviews{margin-bottom:16px;border-left:2px solid #f59e0b;padding-left:12px}.friendly-dashboard .competition-reviews p{font-size:12px;overflow-wrap:anywhere}
+@media(max-width:1100px){.friendly-dashboard .c-competition-overview{grid-template-columns:minmax(0,1fr) minmax(260px,.8fr);grid-template-areas:"metrics metrics" "next history" "upcoming history"}.friendly-dashboard .c-competition-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.friendly-dashboard .c-competition-overview{grid-template-columns:minmax(0,1fr);grid-template-areas:"next" "metrics" "upcoming" "history";gap:12px}.friendly-dashboard .c-competition-metrics{grid-template-columns:minmax(0,1fr)}.friendly-dashboard .c-next-match-card,.friendly-dashboard .c-upcoming-card,.friendly-dashboard .c-history-card{padding:16px}.friendly-dashboard .c-upcoming-card .c-table-wrapper{overflow:visible}.friendly-dashboard .c-upcoming-card table,.friendly-dashboard .c-upcoming-card tbody,.friendly-dashboard .c-upcoming-card tr,.friendly-dashboard .c-upcoming-card td{display:block;width:auto}.friendly-dashboard .c-upcoming-card thead{display:none}.friendly-dashboard .c-upcoming-card tbody>tr{border:1px solid var(--border-color,#334155);border-radius:8px;padding:10px;margin:10px 0}.friendly-dashboard .c-upcoming-card td{border:0;padding:5px 0}.friendly-dashboard .c-next-match-actions{flex-wrap:wrap}.friendly-dashboard .c-next-match-actions>.c-btn-secondary{flex:0 1 180px}}
+</style><?php endif; ?>
 
 <?php
 $content = ob_get_clean();
