@@ -22,6 +22,7 @@ const root = path.resolve(__dirname,'../..');
         const photo=page.locator('.c-player-row-card[data-player-id="1"] img');
         if(!await photo.evaluate(el=>el.complete&&el.naturalWidth>0))throw Error('Foto nao carregou');
         if(await cards.locator('[data-ranking-state=pending]').count()!==14)throw Error('Ranking ausente');
+        await cards.locator('.c-player-participation strong').evaluateAll(items=>items.forEach((el,i)=>{el.innerHTML=(i<2?'1º':'—')+'<small>'+(i<2?'12 jogos':'0 jogos')+'</small>';}));
         for (const card of await cards.all()) {
           const meta=card.locator('.c-player-card-meta');
           if(await meta.count()!==1)throw Error('Time e posicao separados');

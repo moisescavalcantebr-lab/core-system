@@ -6,6 +6,7 @@ error_reporting(E_ALL);
 require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
 require __DIR__ . '/positions_helper.php';
 require __DIR__ . '/card_helpers.php';
+require __DIR__ . '/participation_helpers.php';
 
 requireProjectAdmin();
 playerEnsureDefaultPositions($pdo);
@@ -34,6 +35,7 @@ $stmt = $pdo->query("
 ");
 $players = $stmt->fetchAll(PDO::FETCH_ASSOC);
 $formationLabels = playerCardFormationLabels($pdo);
+$participationRanking = playerParticipationRanking($pdo);
 
 function playerIndexInitials(string $name): string
 {
@@ -132,9 +134,10 @@ ob_start();
                                 <span class="c-player-meta-separator" aria-hidden="true">·</span>
                                 <span class="c-player-card-position"><?= htmlspecialchars(playerCardPosition($player)) ?></span>
                             </div>
-                            <div class="c-player-participation" data-ranking-state="pending" title="Ranking de participação ainda não calculado">
+                            <?php $participation = $participationRanking[(int)$player['id']] ?? null; ?>
+                            <div class="c-player-participation" data-ranking-state="<?= $participation !== null ? 'calculated' : 'pending' ?>" title="<?= $participation !== null ? 'Participacoes confirmadas em amistosos finalizados. Empates compartilham a posicao.' : 'Ranking de participacao ainda nao calculado' ?>">
                                 <span>Ranking de participação</span>
-                                <strong aria-label="Ainda não calculado">—</strong>
+                                <strong aria-label="<?= $participation !== null ? $participation['count'].' participacoes' : 'Ainda nao calculado' ?>"><?= $participation !== null ? ($participation['position'] !== null ? $participation['position'].'º' : '—').'<small>'.$participation['count'].' jogo'.($participation['count']===1?'':'s').'</small>' : '—' ?></strong>
                             </div>
                             <footer class="c-player-card-actions">
                                 <a href="<?= htmlspecialchars($profileUrl) ?>" class="c-btn-secondary c-player-profile-link">Ver perfil</a>
@@ -185,6 +188,8 @@ ob_start();
 .c-player-participation { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; margin-top: 8px; padding: 8px 0; border-top: 1px solid var(--border-color); font-size: 11px; color: var(--text-secondary); }
 .c-player-participation > span { max-width: 124px; overflow-wrap: anywhere; }
 .c-player-participation > strong { font-size: 20px; font-weight: 500; color: var(--text-primary); }
+.c-player-participation > strong { text-align: right; flex-shrink: 0; }
+.c-player-participation > strong small { display: block; margin-top: 3px; font-size: 10px; font-weight: 400; color: var(--text-secondary); }
 .c-player-card-actions { display: flex; align-items: stretch; gap: 8px; min-width: 0; padding-top: 8px; }
 .c-player-profile-link { display: flex; align-items: center; justify-content: center; flex: 1; min-width: 0; text-align: center; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .c-player-card-options summary { display: grid; place-items: center; width: 40px; min-height: 40px; padding: 0; list-style: none; cursor: pointer; font-size: 22px; line-height: 1; }
