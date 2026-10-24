@@ -9,6 +9,19 @@ $database='test_football_modules_'.bin2hex(random_bytes(5));$server->exec('CREAT
 try {
     $pdo=new PDO('mysql:host='.$db['host'].';dbname='.$database.';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
     $pdo->exec((string)file_get_contents($base.'/app/database/schema.sql'));
+    require_once $root.'/app/services/projects/ProjectInstaller.php';
+    // Exercise the same module installation used by project provisioning.
+    ProjectInstaller::installModuleSchemas($pdo,$base);
+    $invalidRoot=sys_get_temp_dir().'/football_missing_schema_'.bin2hex(random_bytes(6));
+    mkdir($invalidRoot.'/modules/missing',0700,true);
+    try{
+        file_put_contents($invalidRoot.'/modules/missing/module.json',json_encode(['database'=>['schema'=>'database/absent.sql','tables'=>['absent_table']]]));
+        $rejected=false;try{ProjectInstaller::installModuleSchemas($pdo,$invalidRoot);}catch(RuntimeException $e){$rejected=str_contains($e->getMessage(),'Schema de modulo ausente');}
+        footballCheck($rejected,'Instalador aceitou modulo sem schema');
+        file_put_contents($invalidRoot.'/modules/missing/module.json',json_encode(['database'=>['tables'=>['absent_table']]]));
+        $rejected=false;try{ProjectInstaller::installModuleSchemas($pdo,$invalidRoot);}catch(RuntimeException $e){$rejected=str_contains($e->getMessage(),'tabela absent_table');}
+        footballCheck($rejected,'Instalador aceitou tabela declarada ausente');
+    }finally{unlink($invalidRoot.'/modules/missing/module.json');rmdir($invalidRoot.'/modules/missing');rmdir($invalidRoot.'/modules');rmdir($invalidRoot);}
     $modules=[];
     foreach (glob($base.'/modules/*/module.json') as $path) {
         $manifest=json_decode((string)file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
@@ -40,6 +53,7 @@ try {
             }
         }
     }
+    footballCheck(in_array('match_fee',$pdo->query('SHOW COLUMNS FROM matches')->fetchAll(PDO::FETCH_COLUMN),true),'Schema novo sem taxa da partida');
     $pdo->exec((string)file_get_contents($base.'/modules/treino/database/schema.sql'));
     $pdo->exec("INSERT INTO participants (id,name,status) VALUES (101,'Pessoa de teste','active'); INSERT INTO players (id,participant_id,name,status) VALUES (101,101,'Atleta de teste','active'); INSERT INTO team_roster (id,player_id) VALUES (101,101); INSERT INTO training_roster (id,player_id) VALUES (101,101); INSERT INTO competitions (id,name) VALUES (101,'Competicao de teste'); INSERT INTO matches (id,competition_id,participant_a,participant_b) VALUES (101,101,'Meu Time','Visitante'); INSERT INTO finance_entries (id,type,title,amount) VALUES (101,'income','Contribuicao teste',10.00)");
     $tables=['participants','players','team_profile','team_roster','training_roster','competitions','matches','finance_entries'];
@@ -49,6 +63,7 @@ try {
         $schema=$manifest['database']['schema'] ?? '';
         if ($schema!=='') $pdo->exec((string)file_get_contents($base.'/modules/'.$slug.'/'.$schema));
     }
+    ProjectInstaller::installModuleSchemas($pdo,$base);
     foreach ($tables as $table) footballCheck($before[$table]===$pdo->query('SELECT * FROM '.$table.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),'Schema alterou dados: '.$table);
     footballCheck($pdo->query("SELECT setting_value FROM finance_settings WHERE setting_key='finance_mode'")->fetchColumn()==='esportivo','Configuracao financeira alterada');
     define('PROJECT_PATH',$base);

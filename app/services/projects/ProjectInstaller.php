@@ -124,6 +124,36 @@ class ProjectInstaller
         return $synced;
     }
 
+    /** Install schemas bundled with a new project, parents before addons. */
+    public static function installModuleSchemas(PDO $projectPdo,string $projectPath): void
+    {
+        $modules=[];$states=[];
+        foreach(glob($projectPath.'/modules/*/module.json')?:[] as $path){
+            $manifest=json_decode((string)file_get_contents($path),true,512,JSON_THROW_ON_ERROR);
+            if(!is_array($manifest))throw new RuntimeException('Manifesto de modulo invalido.');
+            $modules[basename(dirname($path))]=['path'=>dirname($path),'manifest'=>$manifest];
+        }
+        $install=function(string $slug)use(&$install,&$states,$modules,$projectPdo):void{
+            if(($states[$slug]??0)===2)return;
+            if(($states[$slug]??0)===1)throw new RuntimeException('Dependencia circular de modulos: '.$slug);
+            $states[$slug]=1;$module=$modules[$slug];$manifest=$module['manifest'];
+            foreach($manifest['attach_to']??[] as $parent)if(isset($modules[$parent]))$install($parent);
+            $schema=$manifest['database']['schema']??'';
+            if($schema!==''){
+                $moduleRoot=realpath($module['path']);$schemaPath=realpath($module['path'].'/'.$schema);
+                if(!$schemaPath||!str_starts_with($schemaPath,$moduleRoot.DIRECTORY_SEPARATOR)||!is_file($schemaPath))throw new RuntimeException('Schema de modulo ausente ou invalido: '.$slug);
+                $sql=file_get_contents($schemaPath);if($sql===false)throw new RuntimeException('Nao foi possivel ler o schema: '.$slug);
+                $projectPdo->exec($sql);
+            }
+            foreach($manifest['database']['tables']??[] as $table){
+                $q=$projectPdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?');$q->execute([$table]);
+                if(!(int)$q->fetchColumn())throw new RuntimeException('Instalacao incompleta do modulo '.$slug.': tabela '.$table);
+            }
+            $states[$slug]=2;
+        };
+        foreach(array_keys($modules) as $slug)$install($slug);
+    }
+
     private static function recursiveCopy(string $source, string $destination): void
     {
         if (!is_dir($source)) {

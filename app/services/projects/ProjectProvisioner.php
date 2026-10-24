@@ -154,6 +154,9 @@ class ProjectProvisioner
             $installStep = "instalando o schema no banco {$dbName}";
             $projectPdo->exec((string)file_get_contents($schemaPath));
 
+            $installStep = 'instalando os schemas dos modulos da base';
+            ProjectInstaller::installModuleSchemas($projectPdo, $physicalPath);
+
             $installStep = 'criando arquivo de configuracao do projeto';
             self::writeDatabaseConfig($physicalPath, [
                 'host' => $dbHost,

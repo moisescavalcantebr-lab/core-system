@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS matches (
     round_name VARCHAR(80) NULL,
     status ENUM('scheduled','live','finished','canceled') DEFAULT 'scheduled',
     lineup_mode enum('team_roster','arrival_order','automatic') NOT NULL DEFAULT 'team_roster',
+    match_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     field_type_snapshot VARCHAR(40) NULL,
     field_slots_snapshot_json TEXT NULL,
     lineup_snapshot_at DATETIME NULL,
