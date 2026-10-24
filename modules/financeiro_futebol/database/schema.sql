@@ -148,3 +148,25 @@ CREATE TABLE IF NOT EXISTS finance_team_credit_transfer_history (
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,INDEX(transfer_id),
  FOREIGN KEY(transfer_id) REFERENCES finance_team_credit_transfers(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS finance_team_withdrawals (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,player_id INT NOT NULL,player_name VARCHAR(150) NOT NULL,
+ amount DECIMAL(12,2) NOT NULL,pix_key VARCHAR(255) NOT NULL,pix_holder VARCHAR(150) NOT NULL,
+ reason VARCHAR(500) NOT NULL,status ENUM('pending','approved','paid','rejected','canceled') NOT NULL DEFAULT 'pending',
+ requested_by_user_id INT NOT NULL,requested_via ENUM('player','admin') NOT NULL,
+ reviewed_by_user_id INT NULL,paid_by_user_id INT NULL,paid_date DATE NULL,receipt_path VARCHAR(255) NULL,
+ entry_id INT NULL UNIQUE,credit_movement_id BIGINT UNSIGNED NULL UNIQUE,
+ request_key CHAR(64) NOT NULL UNIQUE,fingerprint CHAR(64) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,INDEX(player_id,status),
+ FOREIGN KEY(entry_id) REFERENCES finance_entries(id) ON DELETE RESTRICT,
+ FOREIGN KEY(credit_movement_id) REFERENCES finance_team_credit_movements(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS finance_team_withdrawal_history (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,withdrawal_id BIGINT UNSIGNED NOT NULL,
+ action VARCHAR(24) NOT NULL,actor_user_id INT NOT NULL,reason VARCHAR(500) NOT NULL,
+ snapshot_json MEDIUMTEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(withdrawal_id),FOREIGN KEY(withdrawal_id) REFERENCES finance_team_withdrawals(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT IGNORE INTO finance_categories(name,type,template_key,is_system)
+ SELECT 'Saque de crédito','expense','team_credit_withdrawal',1
+ WHERE NOT EXISTS(SELECT 1 FROM finance_categories WHERE template_key='team_credit_withdrawal');

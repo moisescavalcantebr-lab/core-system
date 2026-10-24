@@ -31,6 +31,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 
 $currentUser = projectUser();
+if(financeTeamEnabled()&&financeTeamIsWithdrawalCategory($pdo,(int)($_POST['category_id']??0))){http_response_code(422);exit('Use a solicitacao de saque para registrar pagamento com reserva e comprovante.');}
+
 if(financeTeamEnabled()&&financeTeamIsCreditCategory($pdo,(int)($_POST['category_id']??0))){http_response_code(422);exit('Use Adicionar credito para receber e vincular o saldo ao jogador.');}
 
 if(financeTeamEnabled()&&financeTeamRefundKind($pdo,(int)($_POST['category_id']??0))!==null){

@@ -28,7 +28,7 @@
                     <label>Categoria</label>
                     <select name="category_id" class="c-input" id="financeCategory">
                         <option value="" data-type="both" data-model="simple">Sem categoria</option>
-                        <?php foreach ($categories as $category): if($teamForm&&($category['template_key']??'')==='team_credit_deposit')continue;if($teamForm&&!empty($entry['id'])&&in_array($category['template_key']??'',['team_refund_credit','team_refund_payment'],true))continue; ?>
+                        <?php foreach ($categories as $category): if($teamForm&&in_array($category['template_key']??'',['team_credit_deposit','team_credit_withdrawal'],true))continue;if($teamForm&&!empty($entry['id'])&&in_array($category['template_key']??'',['team_refund_credit','team_refund_payment'],true))continue; ?>
                             <option
                                 value="<?= (int)$category['id'] ?>"
                                 data-type="<?= htmlspecialchars($category['type']) ?>"

@@ -642,7 +642,7 @@ function financeUserBalance(PDO $pdo, int $userId): float
 
 function financeAllocatedBalance(PDO $pdo): float
 {
-    if(financeTeamEnabled()){financeTeamEnsureSchema($pdo);$total=0;foreach(financeTeamPlayers($pdo) as $player)$total+=financeTeamCreditBalance($pdo,(int)$player['id']);return $total/100;}
+    if(financeTeamEnabled()){financeTeamEnsureSchema($pdo);$total=0;foreach(financeTeamPlayers($pdo) as $player)$total+=financeTeamCreditGrossBalance($pdo,(int)$player['id']);return $total/100;}
     $row = $pdo->query("
         SELECT
             COALESCE(SUM(CASE WHEN type = 'income' AND source = 'balance_deposit' THEN amount ELSE 0 END), 0) AS deposited_total,

@@ -16,12 +16,12 @@ function ffRoute(string $route,array $post=[],array $get=[],int $actor=991):stri
 }
 // Real multipart uploads through an isolated server bound only to loopback.
 $uploadServer=null;
-function ffUploadRoute(array $post,string $contents='',string $filename='comprovante.png',bool $entryRoute=false):string{
+function ffUploadRoute(array $post,string $contents='',string $filename='comprovante.png',bool $entryRoute=false,string $uploadRoute=""):string{
     global $fixture,$uploadServer,$uploadPort;
     if($uploadServer===null){
         $socket=stream_socket_server('tcp://127.0.0.1:0',$errno,$error);if(!$socket)throw new RuntimeException('Porta de teste indisponivel');
         $uploadPort=(int)substr(strrchr(stream_socket_get_name($socket,false),':'),1);fclose($socket);
-        file_put_contents($fixture.'/upload-router.php','<?php $actor=991;require __DIR__.($_SERVER["REQUEST_URI"]==="/refund"?"/web/admin/financeiro/store.php":"/web/admin/financeiro/time_manage_action.php");');
+        file_put_contents($fixture.'/upload-router.php','<?php $actor=991;require __DIR__.($_SERVER["REQUEST_URI"]==="/withdrawal"?"/web/admin/financeiro/time_saque_action.php":($_SERVER["REQUEST_URI"]==="/refund"?"/web/admin/financeiro/store.php":"/web/admin/financeiro/time_manage_action.php"));');
         $uploadServer=proc_open([PHP_BINARY,'-S','127.0.0.1:'.$uploadPort,$fixture.'/upload-router.php'],[0=>['pipe','r'],1=>['file',$fixture.'/upload-server.log','a'],2=>['file',$fixture.'/upload-server.log','a']],$pipes);
         if(!is_resource($uploadServer))throw new RuntimeException('Servidor de teste indisponivel');fclose($pipes[0]);
         $ready=false;for($i=0;$i<40;$i++){if($conn=@fsockopen('127.0.0.1',$uploadPort,$errno,$error,0.1)){fclose($conn);$ready=true;break;}usleep(50000);}if(!$ready)throw new RuntimeException('Servidor de teste nao iniciou');
@@ -30,7 +30,7 @@ function ffUploadRoute(array $post,string $contents='',string $filename='comprov
     foreach($post as $name=>$value)$body.="--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";
     $body.="--$boundary\r\nContent-Disposition: form-data; name=\"receipt\"; filename=\"$filename\"\r\nContent-Type: application/octet-stream\r\n\r\n".$contents."\r\n--$boundary--\r\n";
     $context=stream_context_create(['http'=>['method'=>'POST','header'=>"Content-Type: multipart/form-data; boundary=$boundary\r\n",'content'=>$body,'ignore_errors'=>true,'timeout'=>15]]);
-    $result=file_get_contents('http://127.0.0.1:'.$uploadPort.($entryRoute?'/refund':'/credit'),false,$context);if($result===false)throw new RuntimeException('Falha no upload de teste');
+    $result=file_get_contents('http://127.0.0.1:'.$uploadPort.($uploadRoute!==''?$uploadRoute:($entryRoute?'/refund':'/credit')),false,$context);if($result===false)throw new RuntimeException('Falha no upload de teste');
     ffCheck(!str_contains($result,'Warning:')&&!str_contains($result,'Fatal error:'),'Erro PHP no upload');return $result;
 }
 $server->exec('CREATE DATABASE `'.$database.'`');
@@ -401,6 +401,61 @@ try{
     ffCheck(financeTeamCreditBalance($pdo,6)===5000&&financeTeamCashSummary($pdo)===$playerTransferCash&&$count()===$transferEntryCount,'Cancelar transferencias nao restaurou o total original');
     $transferPage=ffRoute('time_caixas.php');ffCheck(!str_contains($transferPage,'from_account_id')&&!str_contains($transferPage,'Adicionar caixa')&&!str_contains($transferPage,'Saldo inicial'),'Pagina ainda contem operacoes de contas do caixa');
     file_put_contents($root.'/_deploy/football-finance-treasury-preview.html',ffRoute('time_caixas.php'));file_put_contents($root.'/_deploy/football-finance-credit-preview.html',ffRoute('time_creditos.php'));
+
+    // Withdrawals reserve available credit; only a confirmed Pix changes cash.
+    ffUploadRoute([...$ownerCredit,'credit_player_id'=>10,'amount'=>'50.00','request_key'=>hash('sha256','withdrawal deposit')],$png);
+    $wdDeposit=(int)$pdo->query('SELECT MAX(id) FROM finance_entries')->fetchColumn();
+    $wdCash=financeTeamCashSummary($pdo);$wdEntries=$count();
+    $wd=['_csrf'=>'test','action'=>'request','player_id'=>10,'amount'=>'20.00','pix_key'=>'jogador10@example.test','pix_holder'=>'Jogador Dez','reason'=>'Saque de teste','request_key'=>hash('sha256','withdrawal request')];
+    $wdCount=fn()=>(int)$pdo->query('SELECT COUNT(*) FROM finance_team_withdrawals')->fetchColumn();
+    foreach([['amount'=>'51.00'],['amount'=>'0'],['pix_key'=>''],['pix_holder'=>''],['reason'=>''],['request_key'=>'']] as $invalid){ffRoute('time_saque_action.php',[...$wd,...$invalid]);ffCheck($wdCount()===0&&financeTeamCashSummary($pdo)===$wdCash,'Pedido invalido alterou caixa');}
+    ffCheck(str_contains(ffRoute('time_saque_action.php',[...$wd,'_csrf'=>'wrong']),'CSRF'),'Saque sem CSRF');
+    ffRoute('time_saque_action.php',$wd);$wdId=(int)$pdo->query('SELECT MAX(id) FROM finance_team_withdrawals')->fetchColumn();
+    ffCheck($wdId>0&&financeTeamCreditBalance($pdo,10)===3000&&financeTeamCreditHeld($pdo,10)===2000&&financeTeamCreditGrossBalance($pdo,10)===5000&&financeTeamCashSummary($pdo)===$wdCash&&$count()===$wdEntries,'Reserva movimentou caixa ou saldo incorreto');
+    ffRoute('time_saque_action.php',$wd);ffCheck($wdCount()===1,'Reenvio duplicou pedido');
+    ffCheck(str_contains(ffRoute('time_saque_action.php',[...$wd,'amount'=>'21']),'utilizado'),'Reutilizou chave de saque');
+    ffRoute('time_manage_action.php',[...$playerTransfer,'from_player_id'=>10,'to_player_id'=>11,'amount'=>'40','request_key'=>hash('sha256','reserved transfer')]);
+    ffCheck(financeTeamCreditBalance($pdo,10)===3000&&financeTeamCreditBalance($pdo,11)===0,'Transferencia consumiu reserva');
+    ffRoute('store.php',[...$checkout,'team_player_id'=>10,'amount'=>'40','request_key'=>hash('sha256','reserved checkout')]);
+    ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$wdDeposit,'reason'=>'Deposito reservado']);
+    ffCheck(financeTeamCreditBalance($pdo,10)===3000&&$count()===$wdEntries,'Pagamento ou cancelamento consumiu reserva');
+    $pay=['_csrf'=>'test','action'=>'pay','id'=>$wdId,'account_id'=>$account,'paid_at'=>'2026-10-24'];
+    ffUploadRoute($pay,$png,'pix.png',false,'/withdrawal');ffCheck($count()===$wdEntries,'Pagou pedido sem aprovar');
+    ffCheck(!str_contains(ffRoute('time_saques.php',[],['id'=>$wdId],992),'jogador10@example.test'),'Outro jogador viu chave Pix');
+    $pdo->exec('UPDATE players SET user_id=NULL WHERE id=2');$pdo->exec('UPDATE players SET user_id=992 WHERE id=10');
+    $own=ffRoute('time_saques.php',[],['id'=>$wdId],992);ffCheck(str_contains($own,'jogador10@example.test')&&!str_contains($own,'withdrawalPayForm'),'Dono sem acesso ou pagando o proprio saque');
+    ffRoute('time_saque_action.php',['_csrf'=>'test','action'=>'approve','id'=>$wdId,'reason'=>'Aprovar como jogador'],[],992);
+    ffCheck($pdo->query('SELECT status FROM finance_team_withdrawals WHERE id='.$wdId)->fetchColumn()==='pending','Jogador aprovou saque');
+    $ownRequest=[...$wd,'player_id'=>11,'amount'=>'5','request_key'=>hash('sha256','self withdrawal')];ffRoute('time_saque_action.php',$ownRequest,[],992);$ownId=(int)$pdo->query('SELECT MAX(id) FROM finance_team_withdrawals')->fetchColumn();
+    ffCheck((int)$pdo->query('SELECT player_id FROM finance_team_withdrawals WHERE id='.$ownId)->fetchColumn()===10,'Jogador pediu saque para terceiro');
+    ffRoute('time_saque_action.php',['_csrf'=>'test','action'=>'cancel','id'=>$ownId,'reason'=>'Desisti'],[],992);ffCheck(financeTeamCreditHeld($pdo,10)===2000,'Cancelamento nao liberou reserva');
+    $pdo->exec('UPDATE players SET user_id=NULL WHERE id=10');$pdo->exec('UPDATE players SET user_id=992 WHERE id=2');
+    ffRoute('time_saque_action.php',['_csrf'=>'test','action'=>'approve','id'=>$wdId,'reason'=>'Conferido pelo administrador']);
+    ffCheck(financeTeamCashSummary($pdo)===$wdCash&&$count()===$wdEntries,'Aprovacao movimentou caixa');
+    file_put_contents($root.'/_deploy/football-finance-withdrawal-approved-preview.html',ffRoute('time_saques.php',[],['id'=>$wdId]));
+    foreach([['paid_at'=>''],['account_id'=>99999]] as $invalid){ffUploadRoute([...$pay,...$invalid],$png,'pix.png',false,'/withdrawal');ffCheck($count()===$wdEntries,'Pagamento invalido alterou caixa');}
+    ffRoute('time_saque_action.php',$pay);ffUploadRoute($pay,'texto falso','pix.png',false,'/withdrawal');ffCheck($count()===$wdEntries,'Pagou sem comprovante valido');
+    $privateDir=$fixture.'/web/storage/private/finance_withdrawals';$filesBefore=glob($privateDir.'/*')?:[];
+    $pdo->exec("CREATE TRIGGER fail_withdrawal_audit BEFORE INSERT ON finance_team_withdrawal_history FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic withdrawal failure'");
+    ffUploadRoute($pay,$png,'pix.png',false,'/withdrawal');$pdo->exec('DROP TRIGGER fail_withdrawal_audit');
+    ffCheck($count()===$wdEntries&&financeTeamCashSummary($pdo)===$wdCash&&(glob($privateDir.'/*')?:[])===$filesBefore&&financeTeamCreditHeld($pdo,10)===2000,'Falha deixou pagamento parcial ou comprovante orfao');
+    $out=ffUploadRoute($pay,$png,'pix.png',false,'/withdrawal');$paidWd=$pdo->query('SELECT * FROM finance_team_withdrawals WHERE id='.$wdId)->fetch(PDO::FETCH_ASSOC);
+    ffCheck($paidWd['status']==='paid'&&$count()===$wdEntries+1,'Pagamento falhou: '.$out);
+    $paidCash=financeTeamCashSummary($pdo);ffCheck($paidCash['cash']===$wdCash['cash']-2000&&$paidCash['reserved']===$wdCash['reserved']-2000&&$paidCash['free']===$wdCash['free']&&financeTeamCreditBalance($pdo,10)===3000&&financeTeamCreditHeld($pdo,10)===0,'Pagamento nao baixou caixa e credito uma vez');
+    $paidEntry=$entry((int)$paidWd['entry_id']);ffCheck($paidEntry['source']==='team_credit_withdrawal'&&$paidEntry['payment_method']==='pix'&&(int)$paidEntry['category_id']===financeTeamWithdrawalCategory($pdo),'Saque sem categoria/Pix');
+    ffCheck(is_file($privateDir.'/'.$paidWd['receipt_path'])&&file_get_contents($privateDir.'/.htaccess')==="Require all denied\n",'Comprovante sem protecao');
+    ffCheck(ffRoute('time_saque_receipt.php',[],['id'=>$wdId])===$png&&str_contains(ffRoute('time_saque_receipt.php',[],['id'=>$wdId],992),'indisponivel'),'Comprovante nao isolado por permissao');
+    $pdo->exec('UPDATE players SET user_id=NULL WHERE id=2');$pdo->exec('UPDATE players SET user_id=992 WHERE id=10');ffCheck(ffRoute('time_saque_receipt.php',[],['id'=>$wdId],992)===$png,'Dono nao acessou comprovante');file_put_contents($root.'/_deploy/football-finance-withdrawal-own-preview.html',ffRoute('time_saques.php',[],[],992));$pdo->exec('UPDATE players SET user_id=NULL WHERE id=10');$pdo->exec('UPDATE players SET user_id=992 WHERE id=2');
+    ffUploadRoute($pay,$png,'pix.png',false,'/withdrawal');ffRoute('time_saque_action.php',['_csrf'=>'test','action'=>'cancel','id'=>$wdId,'reason'=>'Nao pode cancelar pago']);ffRoute('time_cancel.php',['_csrf'=>'test','id'=>$paidWd['entry_id'],'reason'=>'Nao pode cancelar pago']);
+    ffCheck(financeTeamCashSummary($pdo)===$paidCash&&$count()===$wdEntries+1&&count(glob($privateDir.'/*'))===1,'Reenvio ou cancelamento duplicou/reverteu saque');
+    file_put_contents($root.'/_deploy/football-finance-withdrawal-paid-preview.html',ffRoute('time_saques.php',[],['id'=>$wdId]));
+    file_put_contents($root.'/_deploy/football-finance-withdrawal-list-preview.html',ffRoute('time_saques.php'));
+    // Concurrent requests cannot reserve the same available balance twice.
+    $parallel=[];foreach([1,2] as $n){$post=[...$wd,'request_key'=>hash('sha256','parallel withdrawal '.$n)];$code='$actor=991;$_POST='.var_export($post,true).';$_GET=[];$_FILES=[];$_SERVER["REQUEST_METHOD"]="POST";usleep(100000);require '.var_export($fixture.'/web/admin/financeiro/time_saque_action.php',true).';';$proc=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);$parallel[]=[$proc,$pipes];}
+    $success=0;foreach($parallel as [$proc,$pipes]){$out=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);ffCheck(proc_close($proc)===0&&$err==='','Erro na concorrencia de saques');if(str_contains($out,'REDIRECT:'))$success++;}
+    ffCheck($success===1&&financeTeamCreditHeld($pdo,10)===2000&&financeTeamCreditBalance($pdo,10)===1000,'Reservas concorrentes excederam saldo');
+    $rejectId=(int)$pdo->query('SELECT MAX(id) FROM finance_team_withdrawals')->fetchColumn();ffRoute('time_saque_action.php',['_csrf'=>'test','action'=>'reject','id'=>$rejectId,'reason'=>'Pedido recusado para teste']);ffCheck(financeTeamCreditHeld($pdo,10)===0&&financeTeamCreditBalance($pdo,10)===3000&&financeTeamCashSummary($pdo)===$paidCash,'Recusa nao liberou reserva');
+
     // Backfill only linked deposits; preserve all money, metadata and manual classifications.
     $depositCategory=financeTeamCreditCategoryId($pdo);
     $pdo->exec('UPDATE finance_entries SET category_id=NULL,updated_at=updated_at WHERE id IN ('.$depositEntry.','.$ownerEntry.')');

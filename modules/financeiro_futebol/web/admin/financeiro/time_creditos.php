@@ -5,19 +5,19 @@ require __DIR__.'/helpers.php';
 requireProjectRole(['ADMIN','FINANCE']);
 if(!financeTeamEnabled()){http_response_code(404);exit;}
 financeEnsureEntryMetaSchema($pdo);
-$players=financeTeamPlayers($pdo);$creditTotal=0;$playersWithCredit=0;
-foreach($players as &$player){$player['credit_cents']=financeTeamCreditBalance($pdo,(int)$player['id']);$creditTotal+=$player['credit_cents'];if($player['credit_cents']>0)$playersWithCredit++;}unset($player);
+$players=financeTeamPlayers($pdo);$creditTotal=0;$playersWithCredit=0;$heldTotal=0;
+foreach($players as &$player){$player['credit_cents']=financeTeamCreditBalance($pdo,(int)$player['id']);$player['held_cents']=financeTeamCreditHeld($pdo,(int)$player['id']);$heldTotal+=$player['held_cents'];$creditTotal+=$player['credit_cents'];if($player['credit_cents']>0)$playersWithCredit++;}unset($player);
 $title='Creditos dos jogadores';ob_start();
 ?>
 <div class="c-page team-credit-page">
  <?php financeRenderNavigation($pdo,'time_creditos.php'); ?>
  <div class="c-page-header">
   <div><h1 class="c-page-title">Creditos dos jogadores</h1><p class="credit-muted">Saldos do elenco e utilizacoes de credito</p></div>
-  <div class="credit-header-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/create.php?mode=player_credit">Adicionar credito</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/index.php">Voltar</a></div>
+  <div class="credit-header-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_saques.php">Saques</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/create.php?mode=player_credit">Adicionar credito</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/index.php">Voltar</a></div>
  </div>
  <div class="c-page-content">
   <div class="credit-summary">
-   <div class="c-card credit-summary-total"><span>Credito disponivel do elenco</span><strong><?= financeMoney($creditTotal/100) ?></strong><small>Valor ja incluido no caixa</small></div>
+   <div class="c-card credit-summary-total"><span>Credito disponivel do elenco</span><strong><?= financeMoney($creditTotal/100) ?></strong><small>Reservado para saques: <?= financeMoney($heldTotal/100) ?> · Valores ja incluidos no caixa</small></div>
    <div class="c-card"><span>Jogadores com credito</span><strong><?= $playersWithCredit ?></strong><small>Com saldo para utilizar</small></div>
    <div class="c-card"><span>Jogadores cadastrados</span><strong><?= count($players) ?></strong><small>Elenco acompanhado</small></div>
   </div>
@@ -27,7 +27,7 @@ $title='Creditos dos jogadores';ob_start();
     <?php foreach($players as $player): $nameParts=preg_split('/\s+/u',trim($player['name']));$initials=mb_substr($nameParts[0]??'',0,1).(count($nameParts)>1?mb_substr(end($nameParts),0,1):''); ?>
      <div class="credit-player <?= $player['credit_cents']>0?'has-credit':'' ?>">
       <span class="credit-avatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper($initials)) ?></span>
-      <div><span class="credit-player-name"><?= htmlspecialchars($player['name']) ?></span><strong><?= financeMoney($player['credit_cents']/100) ?></strong></div>
+      <div><span class="credit-player-name"><?= htmlspecialchars($player['name']) ?></span><strong><?= financeMoney($player['credit_cents']/100) ?></strong><?php if($player['held_cents']>0): ?><small>Reservado: <?= financeMoney($player['held_cents']/100) ?></small><?php endif; ?></div>
      </div>
     <?php endforeach; ?>
    </div>
@@ -37,11 +37,11 @@ $title='Creditos dos jogadores';ob_start();
 
   <section class="c-card credit-movements">
    <div class="credit-section-heading"><div><h2>Movimentos recentes</h2><p class="credit-muted">Recebimentos, utilizacoes e devolucoes</p></div></div>
-   <?php $movements=$pdo->query('SELECT * FROM finance_team_credit_movements ORDER BY id DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC); ?>
+   <?php $movements=$pdo->query('SELECT m.*,e.source AS entry_source FROM finance_team_credit_movements m LEFT JOIN finance_entries e ON e.id=m.entry_id ORDER BY m.id DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC); ?>
    <?php if(!$movements): ?><p class="credit-empty">Nenhum movimento registrado.</p><?php endif; ?>
    <?php foreach($movements as $row): ?>
     <article class="credit-movement <?= $row['status']==='active'?'':'is-canceled' ?>">
-     <div class="credit-movement-top"><div><strong class="credit-movement-name"><?= htmlspecialchars($row['player_name']) ?></strong><div class="credit-movement-meta"><span class="credit-kind credit-kind-<?= htmlspecialchars($row['kind']) ?>"><?= ['deposit'=>'Credito recebido','use'=>'Credito utilizado','refund'=>'Credito devolvido'][$row['kind']] ?></span><time><?= htmlspecialchars($row['movement_date']) ?></time><span class="credit-status"><?= $row['status']==='active'?'Confirmado':'Cancelado' ?></span></div></div><strong class="credit-movement-amount"><?= financeMoney((float)$row['amount']) ?></strong></div>
+     <div class="credit-movement-top"><div><strong class="credit-movement-name"><?= htmlspecialchars($row['player_name']) ?></strong><div class="credit-movement-meta"><span class="credit-kind credit-kind-<?= htmlspecialchars($row['kind']) ?>"><?= $row['entry_source']==='team_credit_withdrawal'?'Saque pago':['deposit'=>'Credito recebido','use'=>'Credito utilizado','refund'=>'Credito devolvido'][$row['kind']] ?></span><time><?= htmlspecialchars($row['movement_date']) ?></time><span class="credit-status"><?= $row['status']==='active'?'Confirmado':'Cancelado' ?></span></div></div><strong class="credit-movement-amount"><?= financeMoney((float)$row['amount']) ?></strong></div>
      <div class="credit-movement-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_elenco.php?<?= $row['entry_id']?'entry_id='.(int)$row['entry_id']:'credit_id='.(int)$row['id'] ?>">Ver registro</a></div>
     </article>
    <?php endforeach; ?>
