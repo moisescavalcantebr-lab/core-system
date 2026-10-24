@@ -377,14 +377,22 @@ ob_start();
                         </div>
                     </div>
 
+                    <?php if($agendaFlow): ?><button type="button" class="c-btn-secondary lineup-mobile-field-toggle" data-lineup-field-toggle aria-expanded="false" aria-controls="lineup-field-panel" hidden>Ver campo</button><?php endif; ?>
                     <?php if (empty($matchPlayers)): ?>
                         <p>Nenhum jogador ativo cadastrado.</p>
                     <?php else: ?>
+                        <?php if($agendaFlow): ?>
+                        <div class="lineup-group-tabs" role="tablist" aria-label="Grupos do elenco" data-lineup-tabs="<?= $id ?>" hidden>
+                            <?php foreach($matchPlayerGroups as $key=>$item): if(empty($item['players']))continue; ?>
+                            <button type="button" role="tab" id="lineup-tab-<?= $key ?>" aria-controls="lineup-group-<?= $key ?>" data-lineup-tab="<?= $key ?>"><?= htmlspecialchars($item['title']) ?> <span><?= count($item['players']) ?></span></button>
+                            <?php endforeach; ?>
+                        </div>
+                        <?php endif; ?>
                         <?php foreach ($matchPlayerGroups as $groupKey => $group): ?>
                             <?php if (empty($group['players'])): ?>
                                 <?php continue; ?>
                             <?php endif; ?>
-                            <section class="c-lineup-player-section c-lineup-player-section--<?= htmlspecialchars($groupKey) ?>">
+                            <section <?php if($agendaFlow): ?>id="lineup-group-<?= $groupKey ?>" data-lineup-group="<?= $groupKey ?>"<?php endif; ?> class="c-lineup-player-section c-lineup-player-section--<?= htmlspecialchars($groupKey) ?>">
                                 <h4>
                                     <?= htmlspecialchars($group['title']) ?>
                                     <span><?= count($group['players']) ?></span>
@@ -469,7 +477,7 @@ ob_start();
                     <?php endif; ?>
                 </div>
 
-                <div class="c-lineup-field-panel">
+                <div class="c-lineup-field-panel" <?= $agendaFlow?'id="lineup-field-panel"':'' ?>>
                     <?php renderMatchLineupField($slots, $fieldPlayers, $agendaCanEdit); ?>
                 </div>
             </div>

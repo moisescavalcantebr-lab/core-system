@@ -35,4 +35,55 @@
 @media(max-width:800px){.match-preparation-details{grid-template-columns:repeat(2,minmax(0,1fr))}.match-preparation-page .c-match-lineup-grid{grid-template-columns:minmax(0,1fr)}.match-preparation-page .c-lineup-field-panel,.match-preparation-page .c-lineup-roster-panel{grid-column:1;grid-row:auto}.match-preparation-page .c-lineup-field-panel{grid-row:1}.match-preparation-page .c-lineup-field{max-width:340px}.match-preparation-page .c-lineup-token form{opacity:1}}
 
 .match-preparation-page .c-lineup-presence-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}.match-preparation-page .c-lineup-player-card{grid-template-columns:minmax(0,1fr);gap:10px}.match-preparation-page .c-lineup-player-actions{justify-content:flex-start}
+
+.match-preparation-page .c-page-header{margin-bottom:12px}
+.match-preparation-page .agenda-lineup-controls{padding:12px;margin-bottom:12px}
+.match-preparation-page .match-preparation-details{margin-bottom:10px;gap:8px}
+.match-preparation-page .c-match-lineup-grid{grid-template-columns:minmax(230px,.6fr) minmax(0,1fr);gap:16px}
+.match-preparation-page .c-lineup-field{width:min(100%,calc(clamp(300px,100dvh - 230px,480px)*.75));max-width:360px}
+.match-preparation-page .c-lineup-roster-panel{padding:10px;min-width:0}
+.match-preparation-page .c-lineup-panel-heading{gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.match-preparation-page .c-lineup-panel-heading h3{margin:0;font-size:14px}
+.match-preparation-page .c-lineup-card-note{margin:4px 0;font-size:11px}
+.lineup-group-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.lineup-group-tabs[hidden],.match-preparation-page [data-lineup-group][hidden]{display:none}
+.lineup-group-tabs button{border:1px solid var(--border-color,#334155);border-radius:7px;background:transparent;color:var(--text-secondary,#94a3b8);padding:7px 9px;min-height:36px;font:inherit;font-size:12px;cursor:pointer}
+.lineup-group-tabs button[aria-selected=true]{background:rgba(16,185,129,.1);color:var(--text-primary,#e2e8f0);border-color:rgba(52,211,153,.5);font-weight:600}
+.lineup-group-tabs span{font-size:10px;padding:2px 4px;border-radius:4px;background:rgba(148,163,184,.12)}
+.match-preparation-page.has-lineup-tabs .c-lineup-player-section{margin:0;padding:0;border:0;max-height:clamp(270px,calc(100dvh - 320px),470px);overflow:auto;scrollbar-gutter:stable}
+.match-preparation-page.has-lineup-tabs .c-lineup-player-section h4{display:none}
+.match-preparation-page .c-lineup-presence-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.match-preparation-page .c-lineup-player-card{padding:6px;gap:4px;border-radius:6px}
+.match-preparation-page .c-lineup-player-main{grid-template-columns:28px minmax(0,1fr) auto;gap:5px}
+.match-preparation-page .c-lineup-avatar{width:28px;height:28px;box-sizing:border-box}
+.match-preparation-page .c-lineup-player-main strong{font-size:11px}
+.match-preparation-page .c-lineup-player-actions{gap:4px;flex-wrap:wrap}
+.match-preparation-page .c-lineup-player-actions .c-btn-secondary{min-height:28px;padding:4px 6px}
+.match-preparation-page .c-lineup-scale-form{grid-template-columns:minmax(0,1fr) auto;min-width:0;flex:1}
+.match-preparation-page .c-lineup-position-select{min-width:0;min-height:28px}
+@media(max-width:1000px){.match-preparation-page .c-lineup-presence-grid{grid-template-columns:1fr}.match-preparation-page .c-lineup-player-card{grid-template-columns:minmax(0,1fr) auto}.match-preparation-page .c-lineup-player-section--available .c-lineup-player-card{grid-template-columns:1fr}.match-preparation-page .c-lineup-presence-badge{display:none}}
+@media(max-width:800px){.match-preparation-page .c-match-lineup-grid{grid-template-columns:1fr}.match-preparation-page .c-lineup-field{width:min(100%,246px)}.match-preparation-page .c-lineup-token-avatar{width:30px;height:30px}.match-preparation-page .c-lineup-field{--team-avatar-size:30px}.match-preparation-page .c-lineup-token strong{font-size:9px}.match-preparation-page .c-lineup-player-actions .c-btn-secondary,.match-preparation-page .c-lineup-position-select{min-height:36px}.match-preparation-page .lineup-group-tabs button{min-height:42px}.match-preparation-page.has-lineup-tabs .c-lineup-player-section{max-height:420px}.match-preparation-page .c-lineup-player-main{grid-template-columns:28px minmax(0,1fr)}.match-preparation-page .c-lineup-player-card{gap:6px}.match-preparation-page .c-lineup-mini-summary{gap:4px}}
+.lineup-mobile-field-toggle{display:none}
+@media(max-width:800px){.match-preparation-page.has-lineup-tabs:not(.is-field-visible) .c-lineup-field-panel{display:none}.match-preparation-page .lineup-mobile-field-toggle:not([hidden]){display:inline-flex;align-items:center;min-height:40px;margin-bottom:4px}.match-preparation-page .lineup-group-tabs{margin-top:5px}}
 </style>
+<script>
+(function(){
+ const root=document.querySelector('.match-preparation-page');
+ const nav=root?.querySelector('[data-lineup-tabs]');if(!nav)return;
+ const tabs=[...nav.querySelectorAll('[data-lineup-tab]')];if(!tabs.length)return;
+ const groups=[...root.querySelectorAll('[data-lineup-group]')];
+ const key='football-lineup-group-'+nav.dataset.lineupTabs;
+ function select(value,focus=false){
+  if(!tabs.some(t=>t.dataset.lineupTab===value))value=tabs[0].dataset.lineupTab;
+  tabs.forEach(t=>{const active=t.dataset.lineupTab===value;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;if(active&&focus)t.focus();});
+  groups.forEach(g=>{g.hidden=g.dataset.lineupGroup!==value;g.setAttribute('role','tabpanel');g.setAttribute('aria-labelledby','lineup-tab-'+g.dataset.lineupGroup);g.tabIndex=0;});
+  try{sessionStorage.setItem(key,value)}catch{}
+ }
+ let saved;try{saved=sessionStorage.getItem(key)}catch{}
+ select(saved);root.classList.add('has-lineup-tabs');nav.hidden=false;
+ const fieldToggle=root.querySelector('[data-lineup-field-toggle]');
+ if(fieldToggle){fieldToggle.hidden=false;fieldToggle.addEventListener('click',()=>{const show=root.classList.toggle('is-field-visible');fieldToggle.setAttribute('aria-expanded',String(show));fieldToggle.textContent=show?'Ocultar campo':'Ver campo';});}
+
+ tabs.forEach((tab,i)=>{tab.addEventListener('click',()=>select(tab.dataset.lineupTab));tab.addEventListener('keydown',e=>{let next;if(e.key==='ArrowRight')next=(i+1)%tabs.length;else if(e.key==='ArrowLeft')next=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else return;e.preventDefault();select(tabs[next].dataset.lineupTab,true);});});
+})();
+</script>
