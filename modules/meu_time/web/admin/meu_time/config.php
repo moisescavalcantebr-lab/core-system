@@ -291,6 +291,7 @@ ob_start();
 
             <section class="c-card c-team-config-section">
                 <header class="c-team-config-section-title"><h2>Organização do time</h2><p>Local dos jogos, responsável e preferências.</p></header>
+            <?php if (teamFriendlyCardsAllowed()): ?>
             <div class="c-form-grid c-team-config-details-grid">
                 <div class="c-form-group">
                     <label for="config-friendly_cards_enabled">Cartões no amistoso</label>
@@ -300,6 +301,8 @@ ob_start();
                     </select>
                 </div>
             </div>
+
+            <?php endif; ?>
 
             <div class="c-form-grid c-team-config-details-grid">
                 <div class="c-form-group">

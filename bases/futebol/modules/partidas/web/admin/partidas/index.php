@@ -144,7 +144,7 @@ function matchStatusBadge(?string $status): string
 ob_start();
 ?>
 
-<div class="c-page <?= !matchAgendaFree()?'start-match-page':'' ?>">
+<div class="c-page <?= !matchAgendaFree()?'start-match-page':($nextMatch&&!$currentMatch?'free-prepared-match-page':'') ?>">
     <div class="c-live-compact-header">
         <?php if(!matchAgendaFree()): ?><h1 class="c-page-title"><?= $currentMatch?'Partida em andamento':'Partidas' ?></h1><?php endif; ?>
         <?php if ($currentMatch): ?>
@@ -209,6 +209,7 @@ ob_start();
                             </button>
                         </form>
                     </div>
+                    <?php if(matchAgendaFree()) require __DIR__.'/prepared_lineup.php'; ?>
                 <?php else: ?>
                     <p>Nenhuma partida agendada.</p>
                 <?php endif; ?>

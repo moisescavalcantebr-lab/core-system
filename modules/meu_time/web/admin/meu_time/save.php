@@ -117,7 +117,7 @@ $stmt->execute([
     $formationNames['time_2'],
 ]);
 
-if (function_exists('setSetting')) {
+if (teamFriendlyCardsAllowed() && function_exists('setSetting')) {
     setSetting('friendly_cards_enabled', $friendlyCardsEnabled, 'meu_time');
 }
 

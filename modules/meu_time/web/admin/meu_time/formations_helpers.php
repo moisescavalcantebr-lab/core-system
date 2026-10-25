@@ -11,6 +11,11 @@ function teamSecondFormationAllowed(): bool
     return (bool)preg_match('/\b(start|plus)\b/i', $name) || in_array($cycle, ['monthly', 'annual'], true);
 }
 
+function teamFriendlyCardsAllowed(): bool
+{
+    return teamSecondFormationAllowed();
+}
+
 function teamUsableFormations(array $team): array
 {
     if (!teamSecondFormationAllowed()) $team['formations_count'] = 1;

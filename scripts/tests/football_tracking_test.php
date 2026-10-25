@@ -188,6 +188,15 @@ try {
     trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'action'=>'confirm']);
     trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='confirmed','Nao confirmou escalacao');
     $readyPage=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($readyPage,'Partida preparada')&&str_contains($readyPage,'/partidas/start.php?id='.$friendlyMatchId)&&str_contains($readyPage,'Visitante'),'Partidas nao exibiu o jogo confirmado com inicio');file_put_contents($root.'/_deploy/football-prepared-match-preview.html',$readyPage);
+    trackingCheck(substr_count($readyPage,'class="c-lineup-token"')===2 && substr_count($readyPage,'class="prepared-reserve-player"')===1,'Conferencia nao mostrou apenas titulares e reservas salvos');
+    trackingCheck(str_contains($readyPage,'Revisar escalação') && !str_contains($readyPage,'lineup_remove.php'),'Conferencia deve ser somente leitura com link de revisao');
+    $savedPreparedRows=$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$friendlyMatchId.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $savedRosterRows=$pdo->query('SELECT * FROM team_roster ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $pdo->exec("UPDATE team_roster SET status='inactive'");
+    $readyAfterRosterChange=trackingRoute($routes.'partidas/index.php');
+    trackingCheck(substr_count($readyAfterRosterChange,'class="c-lineup-token"')===2 && substr_count($readyAfterRosterChange,'class="prepared-reserve-player"')===1,'Conferencia usou elenco atual em vez da escalacao da partida');
+    trackingCheck($savedPreparedRows===$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$friendlyMatchId.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),'Conferencia alterou a escalacao');
+    foreach($savedRosterRows as $row)$pdo->prepare('UPDATE team_roster SET status=? WHERE id=?')->execute([$row['status'],$row['id']]);
     trackingCheck(str_contains(trackingRoute($routes.'player/partidas_confirm.php',['_csrf'=>'test','status'=>'declined'],['id'=>$friendlyMatchId],2),'administracao'),'Confirmacao antiga alterou escala administrativa');
     $friendlyRows = $pdo->query('SELECT * FROM match_lineup WHERE match_id='.$friendlyMatchId.' ORDER BY player_id')->fetchAll(PDO::FETCH_ASSOC);
     trackingCheck(array_map('intval',array_column($friendlyRows,'player_id'))===[1,2,5], 'Amistoso incluiu jogadores do segundo time');
