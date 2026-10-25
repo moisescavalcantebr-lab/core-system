@@ -71,21 +71,22 @@ ob_start();
     <div class="c-page-content">
         <?php flash_show(); ?>
 
-        <?php if($isFriendlyMatch&&matchAgendaFree()): ?><p class="c-muted">A escalacao sera definida depois, na pagina Partidas, usando Meu Time como ponto de partida.</p><?php endif; ?>
-        <form action="<?= PROJECT_URL ?>/admin/partidas/store.php" method="POST" class="c-card football-form">
+
+        <form action="<?= PROJECT_URL ?>/admin/partidas/store.php" method="POST" class="football-form football-match-form">
             <?= csrf_field(); ?>
             <input type="hidden" name="competition_id" value="<?= (int)$competitionId ?>">
 
-            <header class="football-form-section-title"><h2>Dados da partida</h2><p>Confira os times, a data e o local do jogo.</p></header>
+            <section class="c-card football-form-section">
+            <header class="football-form-section-title"><h2>Confronto</h2><p>Confira os times que vão disputar a partida.</p></header>
 
             <div class="c-form-grid">
                 <div class="c-form-group">
-                    <label>Time 1</label>
+                    <label><?= $competitionContext === 'internal' ? 'Time 1' : 'Meu Time' ?></label>
                     <input type="text" name="participant_a" class="c-input" value="<?= htmlspecialchars($participantAValue) ?>" readonly required>
                 </div>
 
                 <div class="c-form-group">
-                    <label>Time 2</label>
+                    <label><?= $competitionContext === 'internal' ? 'Time 2' : 'Adversário' ?></label>
                     <input type="text" name="participant_b" class="c-input" value="<?= htmlspecialchars($participantBValue) ?>" required>
                 </div>
 
@@ -99,6 +100,11 @@ ob_start();
                 <?php endif; ?>
             </div>
 
+            <?php if($isFriendlyMatch&&matchAgendaFree()): ?><p class="football-match-note">Depois de agendar, abra Ver partida no Amistoso para preparar a escalação usando Meu Time.</p><?php endif; ?>
+            </section>
+
+            <section class="c-card football-form-section">
+            <header class="football-form-section-title"><h2>Agendamento</h2><p>Defina quando e onde o jogo vai acontecer.</p></header>
             <div class="c-form-grid">
                 <div class="c-form-group">
                     <label>Data e hora</label>
@@ -160,16 +166,30 @@ ob_start();
                 </div>
             <?php endif; ?>
 
+            </section>
+
+            <section class="c-card football-form-section football-match-notes">
+            <header class="football-form-section-title"><h2>Observações</h2><p>Detalhes adicionais para organizar a partida.</p></header>
             <div class="c-form-group">
                 <label>Observações</label>
                 <textarea name="notes" class="c-input" rows="3"></textarea>
             </div>
 
-            <button class="c-btn-secondary">Criar Partida</button>
+            </section>
+
+            <footer class="football-form-actions">
+                <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/view.php?id=<?= (int)$competitionId ?>">Cancelar</a>
+                <button type="submit" class="c-btn-secondary football-form-save">Criar Partida</button>
+            </footer>
         </form>
     </div>
 </div>
 
+<style>
+.football-form.football-match-form{padding:0;background:transparent;border:0;gap:16px}
+.football-match-form .football-match-note{font-size:12px;line-height:1.5;color:var(--text-secondary);margin:0}
+@media(min-width:1000px){.football-form.football-match-form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.football-match-form .football-match-notes,.football-match-form>.football-form-actions{grid-column:1/-1}}
+</style>
 <?php
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';
