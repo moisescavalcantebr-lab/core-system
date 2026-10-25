@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 function matchAgendaFree():bool{return function_exists('footballPlanIsFree')&&footballPlanIsFree();}
-function matchAgendaApplies(array $match):bool{return matchAgendaFree()&&($match['competition_context']??$match['context']??'')==='external'&&($match['competition_type']??$match['type']??'')==='friendly';}
+function matchAgendaApplies(array $match):bool{return ($match['competition_context']??$match['context']??'')==='external'&&($match['competition_type']??$match['type']??'')==='friendly';}
 function matchAgendaToday():string{return (new DateTimeImmutable('now',new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');}
 function matchAgendaReview(array $match):bool{return ($match['status']??'')==='scheduled'&&!empty($match['match_date'])&&substr($match['match_date'],0,10)<matchAgendaToday();}
 function matchAgendaGet(PDO $pdo,int $id,bool $lock=false):array{$q=$pdo->prepare('SELECT m.*,c.context AS competition_context,c.type AS competition_type,c.name AS competition_name FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.id=?'.($lock?' FOR UPDATE':''));$q->execute([$id]);return $q->fetch(PDO::FETCH_ASSOC)?:[];}

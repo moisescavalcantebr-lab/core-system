@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 require_once __DIR__.'/agenda_helpers.php';
 require_once __DIR__.'/free_match_helpers.php';
+require_once __DIR__.'/friendly_event_helpers.php';
 
 function matchLineupEnsureSchema(PDO $pdo): void
 {
+    friendlyEventEnsureSchema($pdo);
     $columns = $pdo->query("SHOW COLUMNS FROM matches")->fetchAll(PDO::FETCH_COLUMN);
     $statusType=$pdo->query("SHOW COLUMNS FROM matches LIKE 'status'")->fetch(PDO::FETCH_ASSOC)['Type'];
     if(!str_contains($statusType,"'review'"))$pdo->exec("ALTER TABLE matches MODIFY status ENUM('scheduled','live','review','finished','canceled') DEFAULT 'scheduled'");

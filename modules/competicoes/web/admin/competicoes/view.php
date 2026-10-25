@@ -151,7 +151,7 @@ foreach ($matches as $match) {
     if(($match['status']??'')==='review')$reviewMatches[]=$match;
     if (($match['status'] ?? '') === 'scheduled') {
         $scheduledMatchesCount++;
-        if($isFriendlyExternal&&matchAgendaFree()&&matchAgendaReview($match))$reviewMatches[]=$match;else $scheduledMatches[] = $match;
+        if($isFriendlyExternal&&matchAgendaReview($match))$reviewMatches[]=$match;else $scheduledMatches[] = $match;
     }
 
     if (($match['status'] ?? '') === 'finished') {
@@ -219,7 +219,7 @@ function competitionViewResultClass(array $match): string
     };
 }
 
-$friendlyDashboard=$isFriendlyExternal&&matchAgendaFree();
+$friendlyDashboard=$isFriendlyExternal;
 $recentFinished=$finishedMatchesList;
 usort($recentFinished,static fn($a,$b)=>strcmp((string)($b['match_date']?:$b['created_at']),(string)($a['match_date']?:$a['created_at']))?:((int)$b['id']<=>(int)$a['id']));
 $recentFinished=array_slice($recentFinished,0,4);
@@ -385,12 +385,12 @@ ob_start();
                 <div class="c-next-match-header">
                     <div>
                         <h3>Próxima partida</h3>
-                        <p><?= matchAgendaFree()?'Crie o agendamento e abra Ver partida para preparar a escalacao antes do jogo.':'Consulte os detalhes e a escalacao do proximo jogo.' ?></p>
+                        <p><?= $friendlyDashboard?'Crie o agendamento e abra Ver partida para preparar a escalacao antes do jogo.':'Consulte os detalhes e a escalacao do proximo jogo.' ?></p>
                     </div>
 
                 </div>
 
-                <?php if ($hasLiveMatch && !($isFriendlyExternal&&matchAgendaFree())): ?>
+                <?php if ($hasLiveMatch && !($isFriendlyExternal)): ?>
                     <p class="c-alert c-alert--info">Existe uma partida em andamento. Finalize a partida aberta antes de iniciar outra.</p>
                 <?php elseif (!$nextScheduledMatch): ?>
                     <p>Nenhuma partida agendada.</p>
@@ -413,7 +413,7 @@ ob_start();
                         <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/show.php?id=<?= (int)$nextScheduledMatch['id'] ?>">
                             Ver partida
                         </a>
-                        <?php if(!($isFriendlyExternal&&matchAgendaFree())): ?>
+                        <?php if(!($isFriendlyExternal)): ?>
                         <form action="<?= PROJECT_URL ?>/admin/partidas/start.php?id=<?= (int)$nextScheduledMatch['id'] ?>" method="POST" onsubmit="return confirm('Iniciar esta partida?');">
                             <?= csrf_field(); ?>
                             <button class="c-btn-secondary">Iniciar partida</button>
@@ -469,7 +469,7 @@ ob_start();
                                         <td><?= htmlspecialchars($match['venue'] ?? '-') ?></td>
                                         <td>
                                             <span class="c-badge <?= competitionViewMatchStatusBadge($match['status'] ?? null) ?>">
-                                                <?= htmlspecialchars(($isFriendlyExternal&&matchAgendaFree())?(['none'=>'Agendada','draft'=>'Em preparacao','confirmed'=>'Pronta para iniciar'][$match['preparation_state']??'none']??'Agendada'):($matchStatusLabels[$match['status']] ?? $match['status'])) ?>
+                                                <?= htmlspecialchars(($isFriendlyExternal)?(['none'=>'Agendada','draft'=>'Em preparacao','confirmed'=>'Pronta para iniciar'][$match['preparation_state']??'none']??'Agendada'):($matchStatusLabels[$match['status']] ?? $match['status'])) ?>
                                             </span>
                                         </td>
                                         <td>

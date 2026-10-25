@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 if (!function_exists('renderMatchLineupField')) {
-    function renderMatchLineupField(array $slots, array $fieldPlayers, bool $editable=true): void
+    function renderMatchLineupField(array $slots, array $fieldPlayers, bool $editable=true, bool $interactive=false): void
     {
         ?>
         <div class="c-lineup-field">
@@ -25,7 +25,7 @@ if (!function_exists('renderMatchLineupField')) {
                 <?php endforeach; ?>
             <?php endforeach; ?>
             <?php foreach ($fieldPlayers as $player): ?>
-                <div class="c-lineup-token" style="left:<?= (int)$player['x'] ?>%;top:<?= (int)$player['y'] ?>%;">
+                <div class="c-lineup-token" <?php if($interactive): ?>role="button" tabindex="0" aria-label="Selecionar <?= htmlspecialchars($player['player_name']) ?>" data-field-player="<?= (int)$player['player_id'] ?>" data-player-name="<?= htmlspecialchars($player['player_name']) ?>"<?php endif; ?> style="left:<?= (int)$player['x'] ?>%;top:<?= (int)$player['y'] ?>%;">
                     <?= matchLineupAvatar($player['avatar'] ?? null, $player['player_name'], 'c-lineup-token-avatar') ?>
                     <strong><?= htmlspecialchars($player['player_name']) ?></strong>
                     <small><?= htmlspecialchars(matchLineupFieldPosition($slots, $player)) ?></small>

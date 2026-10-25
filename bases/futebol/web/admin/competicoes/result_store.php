@@ -32,6 +32,9 @@ if ($competitionId <= 0 || $matchId <= 0) {
     redirect(PROJECT_URL . '/admin/competicoes/index.php');
 }
 
+require_once __DIR__.'/../partidas/lineup_helpers.php';
+if(matchAgendaApplies(matchAgendaGet($pdo,$matchId))){flash('error','Use o acompanhamento e a conferencia do Amistoso para finalizar.');redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$matchId);}
+
 $stmt = $pdo->prepare("
     UPDATE matches
     SET score_a = ?, score_b = ?, status = 'finished'

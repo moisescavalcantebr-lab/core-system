@@ -38,6 +38,8 @@ if (!$match || $playerId <= 0) {
     redirect(PROJECT_URL . '/admin/partidas/index.php');
 }
 
+if($match&&matchAgendaApplies($match))redirect(PROJECT_URL.'/admin/partidas/index.php');
+
 if (($match['competition_context'] ?? '') === 'internal') {
     flash('error', 'Ao vivo sera liberado primeiro para partidas externas.');
     redirect(PROJECT_URL . '/admin/partidas/show.php?id=' . $matchId);

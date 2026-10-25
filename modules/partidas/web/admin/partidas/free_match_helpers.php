@@ -12,18 +12,19 @@ function freeMatchAction(PDO $pdo,int $id,array $input,int $actor):array{
   if($action==='finalize_review'){
    if($match['status']!=='review'&&!matchAgendaReview($match))throw new DomainException('Encerre o jogo antes da conferencia.');
    if(($input['attendance_reviewed']??'')!=='1')throw new DomainException('Confira o placar e quem realmente participou.');
-   $a=freeMatchScore($input['score_a']??'');$b=freeMatchScore($input['score_b']??'');
+   $a=freeMatchScore($input['score_a']??'');$b=freeMatchScore($input['score_b']??'');friendlyEventValidateScore($pdo,$match,$a);
    if(!isset($input['revision'])||!ctype_digit((string)$input['revision'])||(int)$input['revision']!==(int)$match['live_revision'])throw new DomainException('A partida mudou. Reabra a conferencia antes de salvar.');
    $players=freeMatchReviewPlayers($pdo,$id);$allowed=array_fill_keys(array_column($players,'id'),true);$selected=$input['player_ids']??[];
    if(!is_array($selected)||count($selected)>30)throw new DomainException('Selecione ate 30 participantes.');$ids=[];
    foreach($selected as $player){if(!is_scalar($player)||!ctype_digit((string)$player)||!isset($allowed[(int)$player])||isset($ids[(int)$player]))throw new DomainException('Participante invalido.');$ids[(int)$player]=true;}
+   friendlyEventValidatePlayers($pdo,$match,$ids);
    $q=$pdo->prepare("INSERT INTO match_attendance(match_id,player_id,status,points,notes) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),points=VALUES(points),notes=VALUES(notes)");
    foreach($players as $player){$present=isset($ids[(int)$player['id']]);$q->execute([$id,$player['id'],$present?'present':'no_response',$present?'1.0':'0.0','Conferencia final da partida']);}
    $pdo->prepare("UPDATE matches SET score_a=?,score_b=?,status='finished',preparation_state='none',reviewed_at=NOW(),reviewed_by_user_id=?,live_revision=live_revision+1 WHERE id=?")->execute([$a,$b,$actor,$id]);
   }else{
    if($match['status']!=='live')throw new DomainException('O jogo nao esta em andamento. Atualizacoes tardias nao alteram o resultado.');
    if(!isset($input['revision'])||!ctype_digit((string)$input['revision'])||(int)$input['revision']!==(int)$match['live_revision'])throw new DomainException('Placar alterado em outra aba. Reabra a partida para conferir.');
-   $a=freeMatchScore($input['score_a']??'');$b=freeMatchScore($input['score_b']??'');
+   $a=freeMatchScore($input['score_a']??'');$b=freeMatchScore($input['score_b']??'');friendlyEventValidateScore($pdo,$match,$a);
    if($action==='close')$pdo->prepare("UPDATE matches SET score_a=?,score_b=?,status='review',preparation_state='none',closed_at=NOW(),live_revision=live_revision+1 WHERE id=?")->execute([$a,$b,$id]);
    else $pdo->prepare('UPDATE matches SET score_a=?,score_b=?,live_revision=live_revision+1 WHERE id=?')->execute([$a,$b,$id]);
   }

@@ -785,5 +785,6 @@ img.c-match-field-avatar {
 </style>
 
 <?php
+if(friendlyEventsEnabled($match)){echo '<section class="c-card">';$eventMatch=$match;$eventReview=false;require __DIR__.'/friendly_event_history.php';echo '</section>';}
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';

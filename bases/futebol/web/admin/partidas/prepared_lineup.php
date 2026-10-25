@@ -1,5 +1,5 @@
 <?php
-if (!isset($nextMatch, $pdo) || !matchAgendaFree()) return;
+if (!isset($nextMatch, $pdo) || !matchAgendaApplies($nextMatch)) return;
 require_once __DIR__.'/lineup_field.php';
 $preparedSetup = matchLineupFieldSetupForMatch($pdo, $nextMatch);
 $preparedSlots = $preparedSetup['slots'];
@@ -23,13 +23,13 @@ foreach ($preparedQuery->fetchAll(PDO::FETCH_ASSOC) as $member) {
 ?>
 <section class="prepared-lineup" aria-labelledby="prepared-lineup-title">
     <header class="prepared-lineup-heading">
-        <div><h2 id="prepared-lineup-title">Escalação confirmada</h2><p>Confira os titulares e reservas antes de iniciar.</p></div>
-        <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/lineup.php?id=<?= (int)$nextMatch['id'] ?>">Revisar escalação</a>
+        <div><h2 id="prepared-lineup-title"><?= !empty($liveLineup)?'Escalação da partida':'Escalação confirmada' ?></h2><p><?= !empty($liveLineup)?'Selecione um jogador no campo ou entre os reservas.':'Confira os titulares e reservas antes de iniciar.' ?></p></div>
+        <?php if(empty($liveLineup)): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/lineup.php?id=<?= (int)$nextMatch['id'] ?>">Revisar escalação</a><?php endif; ?>
     </header>
     <div class="prepared-lineup-grid">
         <section class="prepared-lineup-starters" aria-label="Titulares">
             <h3>Titulares <span><?= count($preparedStarters) ?></span></h3>
-            <?php renderMatchLineupField($preparedSlots,array_values(array_filter($preparedStarters,static fn($p)=>isset($p['x'],$p['y']))),false); ?>
+            <?php renderMatchLineupField($preparedSlots,array_values(array_filter($preparedStarters,static fn($p)=>isset($p['x'],$p['y']))),false,!empty($liveLineup)); ?>
             <?php foreach ($preparedStarters as $member): if (isset($member['x'])) continue; ?>
                 <p><?= htmlspecialchars($member['player_name']) ?> · Posição a revisar</p>
             <?php endforeach; ?>
@@ -39,11 +39,11 @@ foreach ($preparedQuery->fetchAll(PDO::FETCH_ASSOC) as $member) {
             <?php if (!$preparedReserves): ?><p class="prepared-lineup-empty">Nenhum reserva escalado.</p><?php endif; ?>
             <div class="prepared-reserve-grid">
                 <?php foreach ($preparedReserves as $member): ?>
-                    <div class="prepared-reserve-player">
+                    <<?= !empty($liveLineup)?'button type="button"':'div' ?> class="prepared-reserve-player" <?php if(!empty($liveLineup)): ?>data-field-player="<?= (int)$member['player_id'] ?>" data-player-name="<?= htmlspecialchars($member['player_name']) ?>"<?php endif; ?>>
                         <?= matchLineupAvatar($member['avatar']??null,$member['player_name'],'prepared-reserve-avatar') ?>
                         <div><strong><?= htmlspecialchars($member['player_name']) ?></strong><small><?= htmlspecialchars($member['position_name']??'Reserva') ?></small></div>
                         <span>Reserva</span>
-                    </div>
+                    </<?= !empty($liveLineup)?'button':'div' ?>>
                 <?php endforeach; ?>
             </div>
         </section>

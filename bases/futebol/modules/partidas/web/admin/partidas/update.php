@@ -27,6 +27,7 @@ csrf_verify();
 
 // An upcoming game's edit form only corrects scheduling details; results have their own review flow.
 $scheduleId=(int)($_GET['id']??0);$scheduleMatch=matchAgendaGet($pdo,$scheduleId);
+if(matchAgendaApplies($scheduleMatch)&&in_array($scheduleMatch['status']??'',['live','finished','canceled'],true)){flash('error','Use o acompanhamento e a conferencia da partida para alterar o resultado.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
 if(matchAgendaApplies($scheduleMatch)&&($scheduleMatch['status']==='review'||(matchAgendaReview($scheduleMatch)&&($_POST['form_intent']??'')!=='schedule'))){flash('error','Confira o placar e os participantes na revisao da partida.');redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$scheduleId);}
 if(matchAgendaApplies($scheduleMatch)&&$scheduleMatch['status']==='scheduled'&&(!matchAgendaReview($scheduleMatch)||($_POST['form_intent']??'')==='schedule')){
     try{

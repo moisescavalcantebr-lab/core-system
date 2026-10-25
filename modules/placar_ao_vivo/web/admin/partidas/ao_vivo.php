@@ -7,6 +7,7 @@ require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
 require __DIR__ . '/lineup_helpers.php';
 
 requireProjectAdmin();
+$legacyId=(int)($_GET['id']??0);if($legacyId>0&&matchAgendaApplies(matchAgendaGet($pdo,$legacyId)))redirect(PROJECT_URL.'/admin/partidas/index.php');
 
 if (!function_exists('projectModuleProvides') || !projectModuleProvides('advanced_live')) {
     flash('error', 'Modulo ao vivo ainda nao esta liberado para este projeto.');

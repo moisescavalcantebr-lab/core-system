@@ -1,0 +1,74 @@
+<?php
+declare(strict_types=1);
+function friendlyEventsEnabled(array $match):bool{return !matchAgendaFree()&&matchAgendaApplies($match);}
+function friendlyCardsEnabled():bool{return !function_exists('getSetting')||getSetting('friendly_cards_enabled','1')!=='0';}
+function friendlyEventEnsureSchema(PDO $pdo):void{
+    $pdo->exec(<<<'SQL'
+CREATE TABLE IF NOT EXISTS live_match_events (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    match_id INT NOT NULL,
+    player_id INT NOT NULL,
+    event_type ENUM('goal','yellow_card','red_card') NOT NULL DEFAULT 'goal',
+    team_key ENUM('team_1','team_2') NOT NULL DEFAULT 'team_1',
+    event_minute INT NULL,
+    notes TEXT NULL,
+    created_by_user_id INT NULL,
+    revoked_at DATETIME NULL,
+    revoked_by_user_id INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_live_match_events_match (match_id),
+    INDEX idx_live_match_events_player (player_id),
+    INDEX idx_live_match_events_type (event_type),
+    INDEX idx_live_match_events_team (team_key),
+    INDEX idx_live_match_events_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SQL
+    );
+
+    $columns=$pdo->query('SHOW COLUMNS FROM live_match_events')->fetchAll(PDO::FETCH_COLUMN);
+    $type=$pdo->query("SHOW COLUMNS FROM live_match_events LIKE 'event_type'")->fetch(PDO::FETCH_ASSOC)['Type'];
+    if(!str_contains($type,"'yellow_card'"))$pdo->exec("ALTER TABLE live_match_events MODIFY event_type ENUM('goal','yellow_card','red_card') NOT NULL DEFAULT 'goal'");
+    foreach(['revoked_at'=>'DATETIME NULL','revoked_by_user_id'=>'INT NULL']as$column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE live_match_events ADD COLUMN '.$column.' '.$definition);
+}
+function friendlyEventRows(PDO $pdo,int $id):array{
+    $q=$pdo->prepare("SELECT e.id,e.player_id,e.event_type,e.revoked_at,e.created_at,COALESCE(NULLIF(p.nickname,''),p.name) AS player_name FROM live_match_events e LEFT JOIN players p ON p.id=e.player_id WHERE e.match_id=? AND e.team_key='team_1' ORDER BY e.id DESC LIMIT 100");$q->execute([$id]);return $q->fetchAll(PDO::FETCH_ASSOC);
+}
+function friendlyEventValidateScore(PDO $pdo,array $match,int $score):void{
+    if(!friendlyEventsEnabled($match))return;
+    $q=$pdo->prepare("SELECT COUNT(*) FROM live_match_events WHERE match_id=? AND team_key='team_1' AND event_type='goal' AND revoked_at IS NULL");$q->execute([$match['id']]);
+    if($score<(int)$q->fetchColumn())throw new DomainException('O placar nao pode ser menor que os gols por jogador. Desfaça os eventos incorretos antes de corrigir.');
+}
+function friendlyEventValidatePlayers(PDO $pdo,array $match,array $selected):void{
+    if(!friendlyEventsEnabled($match))return;
+    $q=$pdo->prepare("SELECT DISTINCT player_id FROM live_match_events WHERE match_id=? AND team_key='team_1' AND revoked_at IS NULL");$q->execute([$match['id']]);
+    foreach($q->fetchAll(PDO::FETCH_COLUMN)as$id)if(!isset($selected[(int)$id]))throw new DomainException('Um jogador com gol ou cartao registrado precisa constar entre os participantes. Confira ou desfaça o evento incorreto.');
+}
+function friendlyEventAction(PDO $pdo,int $id,array $input,int $actor):array{
+    if($actor<=0)throw new DomainException('Responsavel invalido.');$action=(string)($input['action']??'');
+    if(!in_array($action,['player_event','undo_event'],true))throw new DomainException('Acao invalida.');
+    matchAgendaLock($pdo);
+    try{
+        $match=matchAgendaGet($pdo,$id,true);
+        if(!$match||!friendlyEventsEnabled($match))throw new DomainException('Eventos por jogador ficam disponiveis no Amistoso do Start.');
+        if(!in_array($match['status'],$action==='undo_event'?['live','review']:['live'],true))throw new DomainException('Esta partida nao permite registrar ou desfazer eventos.');
+        if(!isset($input['revision'])||!ctype_digit((string)$input['revision'])||(int)$input['revision']!==(int)$match['live_revision'])throw new DomainException('A partida mudou. Reabra antes de repetir a acao.');
+        $counters=['goal'=>'score_a','yellow_card'=>'yellow_cards_a','red_card'=>'red_cards_a'];
+        if($action==='player_event'){
+            $kind=(string)($input['event_type']??'');$player=$input['player_id']??'';
+            if(!isset($counters[$kind])||!is_scalar($player)||!ctype_digit((string)$player))throw new DomainException('Selecione um jogador e um evento valido.');
+            if($kind!=='goal'&&!friendlyCardsEnabled())throw new DomainException('Cartoes estao ocultos nas configuracoes de Meu Time.');
+            $q=$pdo->prepare("SELECT COUNT(*) FROM match_lineup WHERE match_id=? AND player_id=? AND status IN ('starter','reserve') AND COALESCE(lineup_team,'team_1')='team_1'");$q->execute([$id,(int)$player]);
+            if(!(int)$q->fetchColumn())throw new DomainException('Selecione um titular ou reserva da escalacao desta partida.');
+            $column=$counters[$kind];if((int)($match[$column]??0)>=999)throw new DomainException('Limite de registros atingido.');
+            $pdo->prepare("INSERT INTO live_match_events(match_id,player_id,event_type,team_key,created_by_user_id) VALUES(?,?,?,'team_1',?)")->execute([$id,(int)$player,$kind,$actor]);$delta=1;
+        }else{
+            $event=$input['event_id']??'';if(!is_scalar($event)||!ctype_digit((string)$event))throw new DomainException('Evento invalido.');
+            $q=$pdo->prepare("SELECT * FROM live_match_events WHERE id=? AND match_id=? AND team_key='team_1' FOR UPDATE");$q->execute([(int)$event,$id]);$row=$q->fetch(PDO::FETCH_ASSOC);
+            if(!$row||$row['revoked_at']!==null)throw new DomainException('Evento indisponivel ou ja desfeito.');
+            $column=$counters[$row['event_type']]??null;if(!$column||(int)($match[$column]??0)<1)throw new DomainException('Confira os totais da partida antes de desfazer este evento.');
+            $pdo->prepare('UPDATE live_match_events SET revoked_at=NOW(),revoked_by_user_id=? WHERE id=?')->execute([$actor,(int)$event]);$delta=-1;
+        }
+        $pdo->prepare('UPDATE matches SET '.$column.'=COALESCE('.$column.',0)+?,live_revision=live_revision+1 WHERE id=?')->execute([$delta,$id]);
+        $updated=matchAgendaGet($pdo,$id);$pdo->commit();return $updated;
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}

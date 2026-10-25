@@ -49,7 +49,7 @@ if ($competitionContext === 'internal' && $competitionType === 'training') {
     $participantBValue = teamFormationName($ownTeam, 'time_2');
 }
 $financeEnabled = projectPlanAllows('finance_enabled', true);
-$liveEnabled = !($isFriendlyMatch&&matchAgendaFree())&&projectPlanAllows('live_match_enabled', false);
+$liveEnabled = !$isFriendlyMatch&&projectPlanAllows('live_match_enabled', false);
 
 $title = 'Criar Partida';
 
@@ -100,7 +100,7 @@ ob_start();
                 <?php endif; ?>
             </div>
 
-            <?php if($isFriendlyMatch&&matchAgendaFree()): ?><p class="football-match-note">Depois de agendar, abra Ver partida no Amistoso para preparar a escalação usando Meu Time.</p><?php endif; ?>
+            <?php if($isFriendlyMatch): ?><p class="football-match-note">Depois de agendar, abra Ver partida no Amistoso para preparar a escalação usando Meu Time.</p><?php endif; ?>
             </section>
 
             <section class="c-card football-form-section">
@@ -123,13 +123,13 @@ ob_start();
                         <?php if ($liveEnabled): ?>
                             <option value="live">Em andamento</option>
                         <?php endif; ?>
-                        <?php if(!($isFriendlyMatch&&matchAgendaFree())): ?><option value="finished">Finalizada</option>
+                        <?php if(!$isFriendlyMatch): ?><option value="finished">Finalizada</option>
                         <option value="canceled">Cancelada</option><?php endif; ?>
                     </select>
                 </div>
             </div>
 
-            <?php if($isFriendlyMatch&&matchAgendaFree()): ?><input type="hidden" name="lineup_mode" value="team_roster"><?php else: ?>
+            <?php if($isFriendlyMatch): ?><input type="hidden" name="lineup_mode" value="team_roster"><?php else: ?>
             <div class="c-form-group">
                 <label>Modo de escalação</label>
                 <?php if ($isFriendlyMatch): ?>
