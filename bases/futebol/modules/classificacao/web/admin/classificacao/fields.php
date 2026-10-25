@@ -282,9 +282,33 @@ function classificationFieldsForCompetition(array $competition): array
     $fields=classificationAvailableFields();
     if(!classificationIsChampionship($competition))return $fields;
     $fields['name']['label']='Time';
-    return array_intersect_key($fields,array_flip(['name','position','group_name','played','wins','draws','losses','goals_for','goals_against','balance','points','percent','notes']));
+    return array_intersect_key($fields,array_flip(['name','position','played','wins','draws','losses','goals_for','goals_against','balance','points','percent']));
 }
 function classificationCompetitionHome(int $competitionId): string
 {
     return PROJECT_URL.'/admin/competicoes/view.php?id='.$competitionId.'#classificacao';
+}
+
+/** Derive the own-team table from reviewed championship matches; never rewrite legacy rows. */
+function classificationChampionshipData(PDO $pdo,array $competition): array
+{
+    $team=$pdo->query('SELECT name FROM team_profile WHERE id=1')->fetchColumn()?:'Meu Time';
+    $q=$pdo->prepare("SELECT score_a,score_b FROM matches WHERE competition_id=? AND status='finished' AND score_a IS NOT NULL AND score_b IS NOT NULL");$q->execute([(int)$competition['id']]);$games=$q->fetchAll(PDO::FETCH_ASSOC);
+    $data=array_fill_keys(['position','played','wins','draws','losses','goals_for','goals_against','balance','points','percent'],null);$data['name']=$team;
+    $initial=(int)($competition['initial_points']??0);
+    if(($competition['tracking_start']??'beginning')==='in_progress'||count($games)>0)$data['position']=$competition['official_position']??null;
+    if($initial>0)$data['points']=$initial;
+    if($games){
+        foreach(['wins','draws','losses','goals_for','goals_against']as$field)$data[$field]=0;
+        foreach($games as$game){$a=(int)$game['score_a'];$b=(int)$game['score_b'];$data['goals_for']+=$a;$data['goals_against']+=$b;$data[$a>$b?'wins':($a<$b?'losses':'draws')]++;}
+        $data['played']=count($games);$data['balance']=$data['goals_for']-$data['goals_against'];$earned=$data['wins']*3+$data['draws'];$data['points']=$initial+$earned;$data['percent']=round($earned/(count($games)*3)*100,1);
+    }
+    return $data;
+}
+function classificationPopulatedColumns(PDO $pdo,array $table,array $competition): array
+{
+    $data=classificationIsChampionship($competition)?[classificationChampionshipData($pdo,$competition)]:[];
+    $q=$pdo->prepare('SELECT data_json FROM classification_rows WHERE table_id=?');$q->execute([(int)$table['id']]);foreach($q->fetchAll(PDO::FETCH_COLUMN)as$json)$data[]=json_decode($json,true)?:[];
+    $populated=[];foreach($data as$row)foreach($row as$field=>$value)if($value!==null&&$value!=='')$populated[$field]=true;
+    return array_keys($populated);
 }

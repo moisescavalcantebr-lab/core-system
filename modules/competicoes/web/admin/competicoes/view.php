@@ -259,6 +259,7 @@ ob_start();
                     Criar Partida
                 </a>
             <?php endif; ?>
+            <?php if($isChampionshipExternal&&$classificationEnabled&&$classification): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/classificacao/view.php?id=<?= (int)$classification['id'] ?>">Classificação</a><?php endif; ?>
             <?php if (($competition['context'] ?? '') !== 'external' && $classificationEnabled): ?>
                 <?php if ($classification): ?>
                     <a href="<?= PROJECT_URL ?>/admin/classificacao/view.php?id=<?= (int)$classification['id'] ?>" class="c-btn-secondary">
@@ -398,6 +399,7 @@ ob_start();
                 </a><?php if($friendlyDashboard): ?></div><?php endif; ?>
             </div>
 
+            <?php if($isChampionshipExternal): ?><div class="championship-center-stack"><?php endif; ?>
             <section class="c-card c-upcoming-card competition-next-only"><h3>Próxima partida da competição</h3>
                 <?php if(!$nextScheduledMatch): ?><p class="friendly-empty">Nenhuma partida agendada.</p><?php else: ?>
                 <strong class="competition-next-teams"><?= htmlspecialchars($nextScheduledMatch['participant_a'].' × '.($nextScheduledMatch['participant_b']??'Adversário')) ?></strong>
@@ -406,12 +408,13 @@ ob_start();
                 <span class="c-badge"><?= htmlspecialchars(matchAgendaLabel($nextScheduledMatch)) ?></span>
                 <?php endif; ?>
             </section>
+            <?php if($isChampionshipExternal): ?><?php if($classificationEnabled)require __DIR__.'/../classificacao/competition_panel.php'; ?></div><?php endif; ?>
         </div>
-        <?php if($isChampionshipExternal&&$classificationEnabled)require __DIR__.'/../classificacao/competition_panel.php'; ?>
     </div>
 </div>
 
 <style>
+.championship-center-stack{grid-column:2;grid-row:1;display:grid;gap:14px;align-content:start;min-width:0}.championship-center-stack .c-upcoming-card{margin:0!important;grid-area:auto!important}.championship-center-stack>.championship-classification{grid-area:auto}.championship-center-stack .championship-classification{padding:16px}.championship-center-stack .c-table-wrapper{max-width:100%;overflow:auto}@media(max-width:1100px){.championship-center-stack{grid-column:1;grid-row:auto}}@media(max-width:700px){.championship-center-stack{width:100%;order:1}}
 .c-competition-overview {
     display: grid;
     grid-template-columns: minmax(170px, .55fr) minmax(0, 1.2fr) minmax(220px, .72fr);

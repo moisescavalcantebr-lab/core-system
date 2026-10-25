@@ -156,6 +156,17 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
         <?php endif; ?>
     </div>
 
+    <?php if($isCreating&&!competitionFreeFriendlyOnly()&&is_file(PROJECT_PATH.'/modules/classificacao/module.json')&&is_file(__DIR__.'/../classificacao/fields.php')): require_once __DIR__.'/../classificacao/fields.php'; ?>
+    <section class="championship-table-setup" id="championshipTableSetup" <?= !$isChampionship?'hidden':'' ?>>
+      <header class="football-form-section-title"><h2>Classificação do Meu Time</h2><p>A tabela acompanha somente o seu time neste campeonato. Os resultados vêm das partidas conferidas.</p></header>
+      <label class="classification-choice"><input type="checkbox" name="create_classification" value="1" id="createClassification"> Adicionar tabela de classificação</label>
+      <fieldset id="classificationInitialFields" hidden disabled><legend>Colunas da tabela</legend><div class="classification-column-options">
+      <?php foreach(classificationFieldsForCompetition(['context'=>'external','type'=>'championship'])as$key=>$field):if(in_array($key,['group_name','notes'],true))continue; ?><label><input type="checkbox" name="classification_fields[]" value="<?= $key ?>" <?= in_array($key,['name','position','points','played','wins','draws','losses','goals_for','goals_against','balance'],true)?'checked':'' ?> <?= $key==='name'?'disabled':'' ?>> <?= htmlspecialchars($field['label']) ?></label><?php endforeach; ?>
+      </div><p>Sem resultados, os indicadores aparecem como “—”. Depois da primeira partida conferida, zero indica que não houve ocorrências.</p></fieldset>
+    </section>
+    <style>.championship-table-setup{border:1px solid var(--border-color,#334155);border-radius:10px;padding:16px}.championship-table-setup[hidden]{display:none}.classification-column-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.classification-choice,.classification-column-options label{display:flex;gap:8px;align-items:center}.championship-table-setup fieldset{border:0;margin:16px 0 0;padding:0}.championship-table-setup legend{margin-bottom:12px}.championship-table-setup p{font-size:12px;color:var(--text-secondary,#94a3b8)}</style>
+    <script>document.addEventListener('DOMContentLoaded',()=>{const section=document.getElementById('championshipTableSetup'),toggle=document.getElementById('createClassification'),fields=document.getElementById('classificationInitialFields'),type=document.getElementById('competitionType');const sync=()=>{const available=!type||type.value==='championship';section.hidden=!available;fields.hidden=!available||!toggle.checked;fields.disabled=!available||!toggle.checked;toggle.disabled=!available;};toggle.addEventListener('change',sync);type?.addEventListener('change',sync);sync();});</script>
+    <?php endif; ?>
     <button class="c-btn-secondary"><?= htmlspecialchars($submitLabel) ?></button>
 </form>
 

@@ -45,6 +45,8 @@ $available = array_keys(classificationFieldsForCompetition($competition));
 $fields = array_values(array_intersect($available, $fields));
 if(classificationIsChampionship($competition)&&!in_array('name',$fields,true))array_unshift($fields,'name');
 if(!$fields){http_response_code(422);exit('Escolha pelo menos um campo valido.');}
+$removed=array_intersect(array_diff(classificationDecodeFields($existingTable['active_fields']),$fields),classificationPopulatedColumns($pdo,$existingTable,$competition));
+if($removed&&($_POST['confirm_remove_columns']??'')!=='1'){http_response_code(409);exit('Confirme a remocao das colunas preenchidas. Os dados e o historico serao preservados.');}
 $sortField = in_array($_POST['sort_field'] ?? '', array_merge(['name'], $available), true) ? $_POST['sort_field'] : 'position';
 $sortDirection = ($_POST['sort_direction'] ?? '') === 'desc' ? 'desc' : 'asc';
 $status = ($_POST['status'] ?? '') === 'inactive' ? 'inactive' : 'active';

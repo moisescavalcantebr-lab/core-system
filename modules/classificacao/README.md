@@ -17,8 +17,12 @@ Depois este modulo pode receber calculo automatico vindo de partidas, inscricoes
 
 ## Campeonato na base Futebol
 
-A classificação do campeonato é acessada dentro de Competições, sem item independente na barra lateral do Futebol. O painel exibe as colunas configuradas e permite criar/configurar a tabela ou gerenciar seus times. O vínculo com a competição fica fixo após a criação.
+A criação de Campeonato oferece a opção de criar sua tabela e escolher colunas. Os dois registros são salvos na mesma transação; se a tabela falhar, o campeonato é revertido. Sem a opção, ainda é possível criar a tabela posteriormente dentro do campeonato.
 
-As linhas do campeonato são informadas manualmente; os resultados do Meu Time e a posição oficial da competição permanecem separados. Consultar o painel não recalcula nem substitui as linhas. O nome do time é obrigatório, inclusive para tabelas antigas sem a coluna name selecionada. Editar uma linha preserva os valores dos campos ocultos. Excluir e editar validam o vínculo entre linha e tabela.
+A tabela acompanha somente o Meu Time. A linha é calculada a partir das partidas finalizadas e conferidas do campeonato, somando a pontuação inicial. Jogos em revisão não contam. Posição oficial vem da configuração do campeonato. Aproveitamento considera somente as partidas acompanhadas. Não são administrados adversários.
 
-A estrutura compartilhada continua reutilizável por outras bases. O cálculo individual existente de treinos é preservado; sua reorganização será uma etapa separada. Não há migração ou alteração de dados na instalação desta adaptação.
+Antes de haver partidas conferidas, os indicadores ficam sem valor (traço), exceto posição/pontos iniciais já informados para campeonato em andamento. Depois da primeira partida, zero é um valor válido. O resumo fica abaixo da próxima partida; a ação Classificação abre a página completa e a configuração das colunas.
+
+Remover uma coluna preenchida exige confirmação no navegador e no servidor. A configuração altera apenas active_fields: os registros das partidas e os valores antigos de classification_rows são preservados. Reativar uma coluna recupera o valor calculado. Colunas sem dados podem sair sem confirmação. O campo Time permanece obrigatório.
+
+Tabelas antigas e suas linhas são preservadas, mas o campeonato passa a exibir apenas o Meu Time. O vínculo com a competição permanece fixo. O menu independente é ocultado somente no Futebol. O cálculo individual de treinos e a estrutura compartilhada de outras bases continuam disponíveis; reorganizar o treino será uma etapa separada.

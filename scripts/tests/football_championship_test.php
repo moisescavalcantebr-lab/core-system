@@ -138,7 +138,7 @@ try {
     trackingCheck($row['points']==21&&$row['notes']==='Preservar campo oculto','Edicao perdeu valores ocultos');
     $dataBefore=$pdo->query('SELECT * FROM classification_rows')->fetchAll(PDO::FETCH_ASSOC);
     $panel=trackingRoute($routes.'competicoes/view.php',[],['id'=>$competition]);
-    trackingCheck(str_contains($panel,'id="classificacao"')&&str_contains($panel,'Time Azul')&&str_contains($panel,'Gerenciar times'),'Tabela nao aparece no campeonato');
+    trackingCheck(str_contains($panel,'id="classificacao"')&&str_contains($panel,'Ver classificação completa')&&str_contains($panel,'Classificação do Meu Time')&&!str_contains($panel,'Time Azul'),'Tabela nao aparece no campeonato');
     trackingCheck($dataBefore===$pdo->query('SELECT * FROM classification_rows')->fetchAll(PDO::FETCH_ASSOC),'Consultar recalculou tabela manual');
     file_put_contents($root.'/_deploy/championship-classification-panel-preview.html',$panel);
     $rowsPage=trackingRoute($routes.'classificacao/rows.php',[],['id'=>$tableId,'row_id'=>$rowId]);
@@ -148,6 +148,24 @@ try {
     trackingCheck(str_contains($move,'pertence a outra')&&(int)$pdo->query('SELECT competition_id FROM classification_tables WHERE id='.$tableId)->fetchColumn()===$competition,'Edicao transferiu tabela');
     trackingRoute($routes.'classificacao/row_delete.php',['_csrf'=>'test'],['id'=>$rowId,'table_id'=>$tableId+999]);
     trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM classification_rows WHERE id='.$rowId)->fetchColumn()===1,'Excluiu linha de outra tabela');
+    $ownData=classificationChampionshipData($pdo,$pdo->query('SELECT * FROM competitions WHERE id='.$competition)->fetch(PDO::FETCH_ASSOC));
+    trackingCheck($ownData['played']===1&&$ownData['wins']===1&&$ownData['losses']===0&&$ownData['points']===15,'Tabela nao acompanha partidas conferidas e saldo inicial');
+    $full=trackingRoute($routes.'classificacao/view.php',[],['id'=>$tableId]);trackingCheck(!str_contains($full,'Time Azul')&&str_contains($full,'Configurar colunas'),'Pagina completa usa linhas adversarias');file_put_contents($root.'/_deploy/championship-classification-full-preview.html',$full);
+    file_put_contents($root.'/_deploy/championship-classification-edit-preview.html',trackingRoute($routes.'classificacao/edit.php',[],['id'=>$tableId]));
+    $blocked=trackingRoute($routes.'classificacao/update.php',['_csrf'=>'test','competition_id'=>$competition,'active_fields'=>['name','position']],['id'=>$tableId]);trackingCheck(str_contains($blocked,'Confirme a remocao'),'Remove coluna preenchida sem confirmacao');
+    $oldRows=$pdo->query('SELECT * FROM classification_rows WHERE table_id='.$tableId)->fetchAll(PDO::FETCH_ASSOC);
+    trackingRoute($routes.'classificacao/update.php',['_csrf'=>'test','competition_id'=>$competition,'active_fields'=>['name','position'],'confirm_remove_columns'=>'1'],['id'=>$tableId]);trackingCheck($oldRows===$pdo->query('SELECT * FROM classification_rows WHERE table_id='.$tableId)->fetchAll(PDO::FETCH_ASSOC),'Remocao apagou dados de coluna');
+    $pdo->exec("UPDATE competitions SET status='finished' WHERE id=".$competition);
+    trackingRoute($routes.'competicoes/store.php',['_csrf'=>'test','name'=>'Novo fluxo','type'=>'championship','tracking_start'=>'beginning','create_classification'=>'1','classification_fields'=>['played','wins','losses','points']]);
+    $newId=(int)$pdo->query("SELECT id FROM competitions WHERE name='Novo fluxo'")->fetchColumn();$newTable=$pdo->query('SELECT * FROM classification_tables WHERE competition_id='.$newId)->fetch(PDO::FETCH_ASSOC);
+    trackingCheck($newId>0&&$newTable&&in_array('name',json_decode($newTable['active_fields'],true),true),'Campeonato nao nasce vinculado a tabela');
+    $fresh=classificationChampionshipData($pdo,$pdo->query('SELECT * FROM competitions WHERE id='.$newId)->fetch(PDO::FETCH_ASSOC));trackingCheck($fresh['played']===null&&$fresh['wins']===null&&$fresh['points']===null,'Tabela nova nao inicia sem dados');
+    $pdo->prepare("INSERT INTO matches(competition_id,participant_a,participant_b,status,score_a,score_b) VALUES(?,'Meu Time','Adversario','review',0,1)")->execute([$newId]);$lossId=(int)$pdo->lastInsertId();$comp=$pdo->query('SELECT * FROM competitions WHERE id='.$newId)->fetch(PDO::FETCH_ASSOC);trackingCheck(classificationChampionshipData($pdo,$comp)['played']===null,'Partida em revisao contou');
+    $pdo->exec("UPDATE matches SET status='finished' WHERE id=".$lossId);$lost=classificationChampionshipData($pdo,$comp);trackingCheck($lost['losses']===1&&$lost['wins']===0&&$lost['points']===0,'Primeira derrota nao diferencia zero de ausencia');
+    // A failure creating the table must roll back the new competition as well.
+    $pdo->exec("UPDATE competitions SET status='finished' WHERE id=".$newId);$pdo->exec('RENAME TABLE classification_tables TO classification_tables_unavailable');
+    trackingRoute($routes.'competicoes/store.php',['_csrf'=>'test','name'=>'Teste atomico','type'=>'championship','create_classification'=>'1','classification_fields'=>['points']]);
+    $pdo->exec('RENAME TABLE classification_tables_unavailable TO classification_tables');trackingCheck((int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE name='Teste atomico'")->fetchColumn()===0,'Falha da tabela deixou campeonato parcial');
     file_put_contents($fixture.'/metadata-plan',json_encode(['plan_name'=>'Plano Gratis','billing_cycle'=>'free']));file_put_contents($fixture.'/test-plan','Plano Gratis');$project=['plan_name'=>'Plano Gratis','billing_cycle'=>'free'];$count=(int)$pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn();trackingRoute($routes.'partidas/store.php',$new);trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn()===$count,'Gratis agendou campeonato');trackingRoute($routes.'partidas/agenda_action.php',[...$prepare,'id'=>$old]);trackingCheck($read($old)['preparation_state']==='none','Gratis preparou campeonato por POST direto');
     echo "PASS: Campeonato agenda sem copiar, Time1, rodada editavel, confirmacao obrigatoria, placar/campo, eventos atomicos, reenvio e permissoes, revisao antes de pontos, legado e Treino preservados, Gratis bloqueado.\n";
 } finally {

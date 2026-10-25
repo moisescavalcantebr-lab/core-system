@@ -3,6 +3,7 @@ $classificationCompetition=classificationCompetition($pdo,$table);
 $championshipClassification=classificationIsChampionship($classificationCompetition);
 $availableFields = classificationFieldsForCompetition($classificationCompetition);
 $activeFields = classificationDecodeFields($table['active_fields'] ?? '[]');
+$columnValues=!empty($table['id'])?classificationPopulatedColumns($pdo,$table,$classificationCompetition):[];
 $selectedCompetitionId = (int)($table['competition_id'] ?? 0);
 $isCreate = empty($table['id']);
 $competitions = [];
@@ -52,6 +53,8 @@ try {
         <form action="<?= htmlspecialchars($formAction) ?>" method="POST">
 
             <?= csrf_field(); ?>
+            <input type="hidden" name="confirm_remove_columns" value="0">
+
 
             <div class="c-card">
                 <h3>Dados</h3>
@@ -113,7 +116,8 @@ try {
                                             type="checkbox"
                                             name="active_fields[]"
                                             value="<?= htmlspecialchars($field) ?>"
-                                            <?= in_array($field, $activeFields, true) ? 'checked' : '' ?>
+                                            <?= in_array($field, $activeFields, true)||($championshipClassification&&$field==='name')?'checked':'' ?>
+                                            <?= $championshipClassification&&$field==='name'?'disabled':'' ?>
                                         >
                                     </td>
                                     <td><strong><?= htmlspecialchars($config['label']) ?></strong></td>
@@ -130,6 +134,11 @@ try {
             </button>
 
         </form>
+        <?php if(!$isCreate): ?><script>
+        (function(){const script=document.currentScript,form=script.previousElementSibling;const original=<?= json_encode($activeFields) ?>,populated=<?= json_encode($columnValues) ?>;
+        form.addEventListener('submit',event=>{const selected=[...form.querySelectorAll('[name="active_fields[]"]:checked')].map(el=>el.value);const removed=original.filter(key=>populated.includes(key)&&!selected.includes(key));const confirmation=form.querySelector('[name="confirm_remove_columns"]');confirmation.value='0';if(removed.length){if(!confirm('Há dados nas colunas removidas. Elas sairão da exibição, mas os dados e o histórico das partidas serão preservados. Deseja continuar?')){event.preventDefault();return;}confirmation.value='1';}});
+        })();</script><?php endif; ?>
+
 
     </div>
 

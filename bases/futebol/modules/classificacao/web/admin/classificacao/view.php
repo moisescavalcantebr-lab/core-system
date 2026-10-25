@@ -25,7 +25,9 @@ if (!$table) {
     exit('Classificacao nao encontrada');
 }
 
-$availableFields = classificationAvailableFields();
+$classificationCompetition=classificationCompetition($pdo,$table);
+$isChampionshipTable=classificationIsChampionship($classificationCompetition);
+$availableFields = classificationFieldsForCompetition($classificationCompetition);
 $activeFields = classificationDecodeFields($table['active_fields'] ?? '[]');
 
 if (($table['competition_context'] ?? '') === 'internal' && !empty($table['competition_id'])) {
@@ -35,6 +37,7 @@ if (($table['competition_context'] ?? '') === 'internal' && !empty($table['compe
 $stmt = $pdo->prepare("SELECT * FROM classification_rows WHERE table_id = ?");
 $stmt->execute([$id]);
 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+if($isChampionshipTable){$ownData=classificationChampionshipData($pdo,$classificationCompetition);$rows=[['name'=>$ownData['name'],'data_json'=>json_encode($ownData)]];if(!in_array('name',$activeFields,true))array_unshift($activeFields,'name');}
 
 $sortField = $table['sort_field'] ?? 'position';
 $sortDirection = $table['sort_direction'] ?? 'asc';
@@ -65,10 +68,11 @@ ob_start();
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars((string)($table['competition_name'] ?: $table['name'])) ?></h1>
-            <p class="c-page-subtitle">Tabela de classificacao</p>
+            <p class="c-page-subtitle"><?= $isChampionshipTable?'Acompanhamento do Meu Time · resultados de partidas conferidas':'Tabela de classificacao' ?></p>
         </div>
 
         <div>
+            <?php if($isChampionshipTable): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/classificacao/edit.php?id=<?= $id ?>">Configurar colunas</a><?php endif; ?>
             <?php if (!empty($table['competition_id'])): ?>
                 <a href="<?= PROJECT_URL ?>/admin/competicoes/view.php?id=<?= (int)$table['competition_id'] ?>" class="c-btn-secondary">
                     Voltar
@@ -96,7 +100,7 @@ ob_start();
                             <tr>
                                 <?php foreach ($activeFields as $field): ?>
                                     <?php if (!isset($availableFields[$field])) continue; ?>
-                                    <th><?= htmlspecialchars($availableFields[$field]['label']) ?></th>
+                                    <th><?= htmlspecialchars($isChampionshipTable&&$field==='position'?'Posição oficial':$availableFields[$field]['label']) ?></th>
                                 <?php endforeach; ?>
                             </tr>
                         </thead>

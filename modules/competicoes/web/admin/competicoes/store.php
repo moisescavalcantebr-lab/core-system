@@ -125,6 +125,17 @@ if (in_array($status, ['draft', 'active'], true)) {
     }
 }
 
+$classificationFields=null;
+if($type==='championship'&&($_POST['create_classification']??'')==='1'){
+    if(!is_file(PROJECT_PATH.'/modules/classificacao/module.json')||!is_file(__DIR__.'/../classificacao/fields.php')){flash('error','Instale Classificacao para adicionar a tabela.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
+    require_once __DIR__.'/../classificacao/fields.php';
+    $submitted=$_POST['classification_fields']??[];
+    if(!is_array($submitted)){http_response_code(422);exit('Colunas invalidas.');}
+    $allowed=array_keys(classificationFieldsForCompetition(['context'=>'external','type'=>'championship']));
+    $classificationFields=array_values(array_unique(array_merge(['name'],array_intersect($allowed,$submitted))));
+}
+try{
+$pdo->beginTransaction();
 $stmt = $pdo->prepare("
     INSERT INTO competitions (name, context, type, season, status, starts_at, ends_at, notes, official_position, tracking_start, initial_points)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -143,5 +154,9 @@ $stmt->execute([
     $starting['initial_points'],
 ]);
 
+$newCompetitionId=(int)$pdo->lastInsertId();
+if($classificationFields!==null){$q=$pdo->prepare("INSERT INTO classification_tables(competition_id,name,active_fields,sort_field,sort_direction,status) VALUES(?,?,?,'position','asc','active')");$q->execute([$newCompetitionId,$name,json_encode($classificationFields)]);}
+$pdo->commit();
+}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash('error','Nao foi possivel criar o campeonato e sua tabela. Nenhum cadastro foi concluido.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
 flash('success', 'Competicao criada com sucesso.');
-redirect(PROJECT_URL . '/admin/competicoes/index.php');
+redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$newCompetitionId);
