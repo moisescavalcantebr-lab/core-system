@@ -237,7 +237,7 @@ function competitionStatusBadge(?string $status): string
 $openCompetitionLimit = projectPlanLimit('competitions_open', 3);
 $openCompetitionCount = 0;
 try {
-    $openCompetitionCount = (int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE status IN ('draft', 'active')")->fetchColumn();
+    $openCompetitionCount = competitionOpenCount($pdo);
 } catch (Throwable $e) {
     $openCompetitionCount = 0;
 }
@@ -392,7 +392,7 @@ ob_start();
                     <div>
                         <div class="c-competition-card-head">
                             <span class="c-badge c-badge--info">Start</span>
-                            <span class="c-event-label"><?= $championshipCompetition ? 'Campeonato ativo' : ($startFeaturesEnabled ? 'Disponível' : 'Em preparo') ?></span>
+                            <span class="c-event-label"><?= $championshipCompetition ? 'Campeonato ativo' : ($startFeaturesEnabled ? ($canCreateCompetition?'Disponível':'Limite atingido') : 'Em preparo') ?></span>
                         </div>
                         <h3>Campeonato</h3>
                         <p>Um campeonato aberto por vez, com partidas, agenda e resumo próprio.</p>
@@ -415,8 +415,10 @@ ob_start();
                             <a class="c-btn-event c-btn-event--championship" href="<?= PROJECT_URL ?>/admin/competicoes/create.php?type=championship">
                                 Criar Campeonato
                             </a>
+                        <?php elseif ($startFeaturesEnabled): ?>
+                            <span class="c-muted">Limite de competições abertas atingido. Finalize ou cancele uma competição para criar outra.</span>
                         <?php else: ?>
-                            <span class="c-muted">Preparado para o Start</span>
+                            <span class="c-muted">Disponível a partir do Start</span>
                         <?php endif; ?>
                     </div>
                 </div>

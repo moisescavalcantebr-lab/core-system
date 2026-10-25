@@ -44,3 +44,9 @@ if (!function_exists('competitionIsDefaultFriendly')) {
             && (string)($competition['type'] ?? '') === 'friendly';
     }
 }
+
+/** Friendly/training are permanent team workspaces, not open championship slots. */
+function competitionOpenCount(PDO $pdo): int
+{
+    return (int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE status IN ('draft','active') AND NOT (context='external' AND type='friendly') AND NOT (context='internal' AND type='training')")->fetchColumn();
+}

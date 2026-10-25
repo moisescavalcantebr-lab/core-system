@@ -116,10 +116,7 @@ if ($context === 'external' && $type === 'championship') {
 
 if (in_array($status, ['draft', 'active'], true)) {
     $openLimit = projectPlanLimit('competitions_open', 3);
-    $stmt = $pdo->prepare("SELECT COUNT(*) FROM competitions WHERE status IN ('draft', 'active')");
-    $stmt->execute();
-
-    if ((int)$stmt->fetchColumn() >= $openLimit) {
+    if (competitionOpenCount($pdo) >= $openLimit) {
         flash('error', 'Limite de ' . $openLimit . ' competicao aberta atingido neste plano. Finalize ou cancele uma competicao para criar outra.');
         redirect(PROJECT_URL . '/admin/competicoes/index.php');
     }

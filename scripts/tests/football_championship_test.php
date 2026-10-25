@@ -67,8 +67,19 @@ try {
 
     $project=['plan_name'=>'Plano Start','billing_cycle'=>'monthly'];
     file_put_contents($fixture.'/app/bootstrap/project_bootstrap.php','function getSetting($key,$default=null){return $key==="friendly_cards_enabled"&&is_file(PROJECT_PATH."/cards-setting")?trim(file_get_contents(PROJECT_PATH."/cards-setting")):$default;}',FILE_APPEND);
+    $bootstrap=file_get_contents($fixture.'/app/bootstrap/project_bootstrap.php');$bootstrap=str_replace('function projectPlanLimit($key,$default=0){return 100;}','function projectPlanLimit($key,$default=0){return $key==="competitions_open"?3:100;}',$bootstrap);file_put_contents($fixture.'/app/bootstrap/project_bootstrap.php',$bootstrap);
+    $pdo->exec("INSERT INTO competitions(name,context,type,status) VALUES('Treino antigo 1','internal','training','active'),('Treino antigo 2','internal','training','active')");
+    $entry=trackingRoute($routes.'competicoes/index.php');trackingCheck(str_contains($entry,'Criar Campeonato'),'Eventos permanentes esconderam o botao de criar Campeonato');
+    file_put_contents($root.'/_deploy/championship-entry-preview.html',$entry);
+    $pdo->exec("INSERT INTO competitions(name,context,type,status) VALUES('Limite teste 1','external','cup','active'),('Limite teste 2','external','cup','active'),('Limite teste 3','external','cup','active')");
+    $full=trackingRoute($routes.'competicoes/index.php');trackingCheck(str_contains($full,'Limite atingido')&&!str_contains($full,'Criar Campeonato'),'Limite real sem explicacao ou ignorado');
+    trackingRoute($routes.'competicoes/store.php',['_csrf'=>'test','name'=>'Bloqueado pelo limite','context'=>'external','type'=>'championship','status'=>'active']);trackingCheck(!(int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE name='Bloqueado pelo limite'")->fetchColumn(),'Servidor ignorou limite real');
+    $pdo->exec("DELETE FROM competitions WHERE name IN ('Limite teste 1','Limite teste 2','Limite teste 3')");
+
     trackingRoute($routes.'competicoes/store.php',['_csrf'=>'test','name'=>'Campeonato Teste','context'=>'external','type'=>'championship','status'=>'active','official_position'=>'7']);
     $competition=(int)$pdo->query("SELECT id FROM competitions WHERE name='Campeonato Teste'")->fetchColumn();
+    trackingCheck($competition>0,'Eventos permanentes bloquearam criacao no servidor');$entry=trackingRoute($routes.'competicoes/index.php');trackingCheck(str_contains($entry,'Entrar no Campeonato')&&!str_contains($entry,'Criar Campeonato'),'Campeonato existente sem acao de entrada');
+    $openBefore=(int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE type='championship'")->fetchColumn();trackingRoute($routes.'competicoes/store.php',['_csrf'=>'test','name'=>'Segundo campeonato','context'=>'external','type'=>'championship','status'=>'active']);trackingCheck((int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE type='championship'")->fetchColumn()===$openBefore,'Permitiu dois campeonatos abertos');
     $future=matchAgendaNow()->modify('+3 days')->setTime(10,0);
     $new=['_csrf'=>'test','competition_id'=>$competition,'participant_a'=>'Indevido','participant_b'=>'Visitante','match_date'=>$future->format('Y-m-d\TH:i'),'round_name'=>'Rodada 1','status'=>'finished','lineup_mode'=>'arrival_order','match_fee'=>'20'];
     $create=trackingRoute($routes.'partidas/create.php',[],['competition_id'=>$competition]);trackingCheck(!str_contains($create,'value="live"')&&!str_contains($create,'value="finished"')&&!str_contains($create,'name="lineup_mode" class="c-input"'),'Criacao ainda oferece atalhos antigos');file_put_contents($root.'/_deploy/championship-create-preview.html',$create);
