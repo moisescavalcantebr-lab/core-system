@@ -37,6 +37,8 @@ $currentLineupMode = (string)($match['lineup_mode'] ?? 'team_roster');
 $liveEnabled = projectPlanAllows('live_match_enabled', false);
 $financeEnabled = projectPlanAllows('finance_enabled', true);
 
+if(matchAgendaApplies($match)&&in_array($match['status'],['finished','canceled'],true))redirect(PROJECT_URL.'/admin/partidas/show.php?id='.$id);
+if(matchAgendaApplies($match)&&$match['status']==='live')redirect(PROJECT_URL.'/admin/partidas/index.php');
 $canReschedule=($match['status']==='review'&&($match['review_source']??'')==='timeout_scheduled'&&($_GET['mode']??'')==='schedule');
 if($match['status']==='review'&&!$canReschedule)redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
 if($canReschedule||(matchAgendaApplies($match)&&$match['status']==='scheduled')){

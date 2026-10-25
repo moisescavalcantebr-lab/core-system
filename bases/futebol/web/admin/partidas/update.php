@@ -27,6 +27,7 @@ csrf_verify();
 
 // An upcoming game's edit form only corrects scheduling details; results have their own review flow.
 $scheduleId=(int)($_GET['id']??0);$scheduleMatch=matchAgendaGet($pdo,$scheduleId);
+if(matchAgendaApplies($scheduleMatch)&&matchAgendaFree()&&!matchAgendaFriendly($scheduleMatch)){flash('error','Campeonato fica disponivel a partir do Start.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
 if(($scheduleMatch['status']??'')==='review'){flash('error','Use a conferencia da partida para validar o resultado.');redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$scheduleId);}
 if(matchAgendaApplies($scheduleMatch)&&in_array($scheduleMatch['status']??'',['live','finished','canceled'],true)){flash('error','Use o acompanhamento e a conferencia da partida para alterar o resultado.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
 if(matchAgendaApplies($scheduleMatch)&&($scheduleMatch['status']==='review'||(matchAgendaReview($scheduleMatch)&&($_POST['form_intent']??'')!=='schedule'))){flash('error','Confira o placar e os participantes na revisao da partida.');redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$scheduleId);}
@@ -41,6 +42,7 @@ if(matchAgendaApplies($scheduleMatch)&&$scheduleMatch['status']==='scheduled'&&(
         if($current['status']!=='scheduled'||(matchAgendaReview($current)&&($_POST['form_intent']??'')!=='schedule'))throw new DomainException('A partida mudou. Reabra a pagina antes de editar.');
         if(matchAgendaReview($current)){if(substr($date,0,10)<matchAgendaToday())throw new DomainException('Informe uma data de hoje em diante para reagendar.');$pdo->prepare("UPDATE matches SET preparation_state='none' WHERE id=?")->execute([$scheduleId]);}
         $date=matchAgendaValidateSchedule($pdo,$date,$scheduleId);
+        if(matchAgendaChampionship($current)){$round=trim((string)($_POST['round_name']??$current['round_name']??''));if(mb_strlen($round)>80)throw new DomainException('Informe uma rodada ou fase com ate 80 caracteres.');$pdo->prepare('UPDATE matches SET round_name=? WHERE id=?')->execute([$round?:null,$scheduleId]);}
         $pdo->prepare('UPDATE matches SET participant_b=?,match_date=?,venue=?,notes=? WHERE id=?')->execute([$opponent,$date,$venue!==''?$venue:null,$notes!==''?$notes:null,$scheduleId]);$pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash('error',$e instanceof DomainException?$e->getMessage():'Nao foi possivel salvar o agendamento. Reabra a pagina antes de repetir.');redirect(PROJECT_URL.'/admin/partidas/edit.php?id='.$scheduleId);}
     flash('success','Agendamento atualizado.');redirect(matchAgendaHome($pdo,$scheduleId));

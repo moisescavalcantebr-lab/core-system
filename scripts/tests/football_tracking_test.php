@@ -106,11 +106,14 @@ try {
     trackingCheck(count($points)===4 && $points[1]==3 && $points[2]==3 && $points[3]==0 && $points[4]==0,'Classificacao individual nao segue resultado da equipe na partida');
     classificationRebuildInternalCompetition($pdo,$trainingId);
     trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM classification_rows')->fetchColumn()===4,'Recalculo duplicou classificacao');
-    foreach ([[2,0],[1,1]] as $scores) {
-        trackingRoute($routes.'partidas/store.php',[...$game,'competition_id'=>$champId,'participant_a'=>'Adversario 1','participant_b'=>'Visitante','lineup_mode'=>'team_roster']);
+    $project=['plan_name'=>'Plano Start','billing_cycle'=>'monthly'];
+    foreach ([[2,0],[1,1]] as $champIndex=>$scores) {
+        trackingRoute($routes.'partidas/store.php',[...$game,'match_date'=>'2026-11-01T'.($champIndex===0?'10:00':'12:00'),'competition_id'=>$champId,'participant_a'=>'Adversario 1','participant_b'=>'Visitante','lineup_mode'=>'team_roster']);
         $id = (int)$pdo->query('SELECT MAX(id) FROM matches')->fetchColumn();
         trackingCheck($pdo->query('SELECT participant_a FROM matches WHERE id='.$id)->fetchColumn()==='Sabia FC','Criou jogo entre adversarios');
         trackingRoute($routes.'competicoes/result_store.php',['_csrf'=>'test','match_id'=>$id,'score_a'=>$scores[0],'score_b'=>$scores[1]],['id'=>$champId]);
+        trackingCheck($pdo->query('SELECT status FROM matches WHERE id='.$id)->fetchColumn()==='scheduled','Resultado antigo ignorou conferencia do Campeonato');
+        matchAgendaAction($pdo,$id,'prepare');matchAgendaAction($pdo,$id,'confirm');matchAgendaAction($pdo,$id,'start');$closed=freeMatchAction($pdo,$id,['action'=>'close','revision'=>'0','score_a'=>(string)$scores[0],'score_b'=>(string)$scores[1]],991);freeMatchAction($pdo,$id,['action'=>'finalize_review','revision'=>(string)$closed['live_revision'],'score_a'=>(string)$scores[0],'score_b'=>(string)$scores[1],'attendance_reviewed'=>'1','player_ids'=>[1,2]],991);
     }
     trackingRoute($routes.'competicoes/update.php',[...$champ,'name'=>'Campeonato 2026','official_position'=>'4'],['id'=>$champId]);
     trackingCheck((int)$pdo->query('SELECT official_position FROM competitions WHERE id='.$champId)->fetchColumn()===4,'Nao atualizou posicao com partidas existentes');
@@ -150,7 +153,7 @@ try {
     $pdo->exec("UPDATE team_roster SET status='active' WHERE player_id IN (3,4)");
     $winger = (int)$pdo->query("SELECT id FROM player_positions WHERE code='PTD1'")->fetchColumn();
     $pdo->prepare('UPDATE players SET position_id=? WHERE id=2')->execute([$winger]);
-    file_put_contents($fixture.'/test-plan', 'Plano Gratis');
+    file_put_contents($fixture.'/test-plan', 'Plano Gratis');$project=['plan_name'=>'Plano Gratis','billing_cycle'=>'free'];
     $freeIndex=trackingRoute($routes.'competicoes/index.php');
     trackingCheck(str_contains($freeIndex,'<h3>Amistoso</h3>')&&!str_contains($freeIndex,'<h3>Campeonato</h3>')&&!str_contains($freeIndex,'<h3>Treino</h3>'),'Gratis mostra competicoes do Start');
     trackingCheck(!str_contains(trackingRoute($routes.'test-menu.php'),'/admin/classificacao/'),'Classificacao aparece no menu Gratis');
@@ -335,7 +338,7 @@ try {
 
     file_put_contents($root.'/_deploy/football-friendly-preview.html',$friendlyView);
     file_put_contents($root.'/_deploy/football-friendly-lineup-preview.html',$friendlyLineup);
-    file_put_contents($fixture.'/test-plan', 'Plano Start');
+    file_put_contents($fixture.'/test-plan', 'Plano Start');$project=['plan_name'=>'Plano Start','billing_cycle'=>'monthly'];
     trackingCheck(str_contains(trackingRoute($routes.'test-menu.php'),'/admin/classificacao/'),'Classificacao desapareceu no Start');
     foreach (['championship'=>$champView,'training'=>$trainingView,'tracking-edit'=>trackingRoute($routes.'competicoes/edit.php',[],['id'=>$champId]),'tracking-index'=>trackingRoute($routes.'competicoes/index.php')] as $key=>$html) file_put_contents($root.'/_deploy/football-'.$key.'-preview.html',$html);
     // Bench capacity must include registered players who have no team_roster row.

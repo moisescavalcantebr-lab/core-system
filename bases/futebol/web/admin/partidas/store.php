@@ -71,7 +71,7 @@ if ($competitionId > 0) {
 $agendaNew=matchAgendaApplies(['competition_context'=>$competitionContext,'competition_type'=>$competitionType]);
 if($agendaNew)$status='scheduled';
 $ownTeam = matchLineupOwnTeam($pdo);
-if ($competitionContext === 'external' && $competitionType === 'friendly') $lineupMode = 'team_roster';
+if ($agendaNew) $lineupMode = 'team_roster';
 if ($competitionContext === 'internal' && $competitionType === 'training') {
     if (!teamSecondFormationAllowed() || (int)($ownTeam['formations_count'] ?? 1) !== 2) {
         flash('error', 'Ative os dois times em Meu Time para criar um treino.');
@@ -83,7 +83,7 @@ if ($competitionContext === 'internal' && $competitionType === 'training') {
     $participantA = trim((string)($ownTeam['name'] ?? '')) ?: 'Meu Time';
 }
 
-if(matchAgendaFree()&&!$agendaNew){flash('error','No Gratis, crie partidas apenas em Amistoso.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
+if(matchAgendaFree()&&!matchAgendaFriendly(['context'=>$competitionContext,'type'=>$competitionType])){flash('error','No Gratis, crie partidas apenas em Amistoso.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
 
 if ($status === 'live') {
     if (!projectPlanAllows('live_match_enabled', false)) {

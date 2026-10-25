@@ -290,7 +290,7 @@ if($match['status']==='canceled'&&!empty($match['cancellation_reason']))echo '<s
         </div>
 
         <div>
-            <a href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= (int)$match['id'] ?>" class="c-btn-secondary">Editar</a>
+            <?php if(!matchAgendaApplies($match)||$match['status']==='scheduled'): ?><a href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= (int)$match['id'] ?>" class="c-btn-secondary">Editar</a><?php endif; ?>
             <?php if ((!$isFriendlyMatch||matchAgendaApplies($match)) && ($match['status'] ?? '') !== 'finished' && (!matchAgendaApplies($match)||(!matchAgendaReview($match)&&$match['status']==='scheduled'&&($match['preparation_state']??'none')!=='none'))): ?>
                 <a href="<?= PROJECT_URL ?>/admin/partidas/lineup.php?id=<?= (int)$match['id'] ?>" class="c-btn-secondary">Escalação</a>
             <?php endif; ?>

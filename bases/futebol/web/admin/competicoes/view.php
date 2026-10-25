@@ -111,8 +111,8 @@ $finishedMatches = 0;
 foreach ($matches as $match) {
     if (($match['status'] ?? '') === 'finished') {
         $finishedMatches++;
-        $yellowCards += (int)($match['yellow_cards_a'] ?? 0) + (int)($match['yellow_cards_b'] ?? 0);
-        $redCards += (int)($match['red_cards_a'] ?? 0) + (int)($match['red_cards_b'] ?? 0);
+        $yellowCards += (int)($match['yellow_cards_a'] ?? 0) + ((($competition['context']??'')==='external'&&($competition['type']??'')==='championship')?0:(int)($match['yellow_cards_b']??0));
+        $redCards += (int)($match['red_cards_a'] ?? 0) + ((($competition['context']??'')==='external'&&($competition['type']??'')==='championship')?0:(int)($match['red_cards_b']??0));
     }
 }
 
@@ -152,7 +152,7 @@ foreach ($matches as $match) {
     if(($match['status']??'')==='review')$reviewMatches[]=$match;
     if (($match['status'] ?? '') === 'scheduled') {
         $scheduledMatchesCount++;
-        if($isFriendlyExternal&&matchAgendaReview($match))$reviewMatches[]=$match;else $scheduledMatches[] = $match;
+        if(($isFriendlyExternal||$isChampionshipExternal)&&matchAgendaReview($match))$reviewMatches[]=$match;else $scheduledMatches[] = $match;
     }
 
     if (($match['status'] ?? '') === 'finished') {
@@ -220,7 +220,7 @@ function competitionViewResultClass(array $match): string
     };
 }
 
-$friendlyDashboard=$isFriendlyExternal;
+$friendlyDashboard=$isFriendlyExternal||$isChampionshipExternal;
 $recentFinished=$finishedMatchesList;
 usort($recentFinished,static fn($a,$b)=>strcmp((string)($b['match_date']?:$b['created_at']),(string)($a['match_date']?:$a['created_at']))?:((int)$b['id']<=>(int)$a['id']));
 $recentFinished=array_slice($recentFinished,0,4);
@@ -231,7 +231,7 @@ $title = 'Ver Competicao';
 ob_start();
 ?>
 
-<div class="c-page competition-simple-overview <?= $friendlyDashboard?'friendly-dashboard':(!matchAgendaFree()?'football-start-dashboard':'') ?>">
+<div class="c-page competition-simple-overview <?= $friendlyDashboard?'friendly-dashboard'.($isChampionshipExternal?' football-start-dashboard championship-dashboard':''):(!matchAgendaFree()?'football-start-dashboard':'') ?>">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars((string)$competition['name']) ?></h1>
@@ -429,7 +429,7 @@ ob_start();
                                         <td><?= htmlspecialchars($match['venue'] ?? '-') ?></td>
                                         <td>
                                             <span class="c-badge <?= competitionViewMatchStatusBadge($match['status'] ?? null) ?>">
-                                                <?= htmlspecialchars(($isFriendlyExternal)?(['none'=>'Agendada','draft'=>'Em preparacao','confirmed'=>'Pronta para iniciar'][$match['preparation_state']??'none']??'Agendada'):($matchStatusLabels[$match['status']] ?? $match['status'])) ?>
+                                                <?= htmlspecialchars(($isFriendlyExternal||$isChampionshipExternal)?(['none'=>'Agendada','draft'=>'Em preparacao','confirmed'=>'Pronta para iniciar'][$match['preparation_state']??'none']??'Agendada'):($matchStatusLabels[$match['status']] ?? $match['status'])) ?>
                                             </span>
                                         </td>
                                         <td>

@@ -3,9 +3,9 @@
 <div><?php $nextMatch=$game;$liveLineup=true;require __DIR__.'/prepared_lineup.php'; ?></div>
 <aside class="friendly-live-actions"><section class="friendly-player-action"><h2>Registrar por jogador</h2><button type="button" id="friendlyPlayerDismiss" aria-label="Fechar ações do jogador">×</button><p id="friendlySelectedPlayer" aria-live="polite">Selecione um jogador no campo ou entre os reservas.</p><div class="friendly-event-buttons">
 <button type="button" data-live-event="goal" disabled>Gol</button>
-<button type="button" data-live-event="yellow_card" data-card-disabled="<?= friendlyCardsEnabled()?'0':'1' ?>" disabled>Cartão amarelo</button>
-<button type="button" data-live-event="red_card" data-card-disabled="<?= friendlyCardsEnabled()?'0':'1' ?>" disabled>Cartão vermelho</button></div><small id="friendlyPlayerMessage" role="status" aria-live="polite"></small><a id="friendlyPlayerReload" href="<?= PROJECT_URL ?>/admin/partidas/index.php" hidden>Reabrir partida para conferir</a>
-<?php if(!friendlyCardsEnabled()): ?><p>Cartões ocultos nas configurações de Meu Time.</p><?php endif; ?>
+<button type="button" data-live-event="yellow_card" data-card-disabled="<?= friendlyCardsEnabled($game)?'0':'1' ?>" disabled>Cartão amarelo</button>
+<button type="button" data-live-event="red_card" data-card-disabled="<?= friendlyCardsEnabled($game)?'0':'1' ?>" disabled>Cartão vermelho</button></div><small id="friendlyPlayerMessage" role="status" aria-live="polite"></small><a id="friendlyPlayerReload" href="<?= PROJECT_URL ?>/admin/partidas/index.php" hidden>Reabrir partida para conferir</a>
+<?php if(!friendlyCardsEnabled($game)): ?><p>Cartões ocultos nas configurações de Meu Time.</p><?php endif; ?>
 <p>O evento atualiza os totais. Para o adversário ou gols sem jogador identificado, use os botões do placar.</p></section>
 <?php $eventMatch=$game;$eventReview=false;require __DIR__.'/friendly_event_history.php'; ?>
 </aside></section>

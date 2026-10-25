@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
-function friendlyEventsEnabled(array $match):bool{return false;}
+function friendlyEventsEnabled(array $match):bool{return !matchAgendaFree()&&matchAgendaChampionship($match);}
 function friendlyEventHistoryAvailable(PDO $pdo,array $match):bool{if(matchAgendaFree())return false;$q=$pdo->prepare('SELECT COUNT(*) FROM live_match_events WHERE match_id=?');$q->execute([$match['id']]);return (int)$q->fetchColumn()>0;}
-function friendlyCardsEnabled():bool{return !function_exists('getSetting')||getSetting('friendly_cards_enabled','1')!=='0';}
+function friendlyCardsEnabled(array $match=[]):bool{return matchAgendaChampionship($match)||!function_exists('getSetting')||getSetting('friendly_cards_enabled','1')!=='0';}
 function friendlyEventEnsureSchema(PDO $pdo):void{
     $pdo->exec(<<<'SQL'
 CREATE TABLE IF NOT EXISTS live_match_events (
@@ -57,7 +57,7 @@ function friendlyEventAction(PDO $pdo,int $id,array $input,int $actor):array{
         if($action==='player_event'){
             $kind=(string)($input['event_type']??'');$player=$input['player_id']??'';
             if(!isset($counters[$kind])||!is_scalar($player)||!ctype_digit((string)$player))throw new DomainException('Selecione um jogador e um evento valido.');
-            if($kind!=='goal'&&!friendlyCardsEnabled())throw new DomainException('Cartoes estao ocultos nas configuracoes de Meu Time.');
+            if($kind!=='goal'&&!friendlyCardsEnabled($match))throw new DomainException('Cartoes estao ocultos nas configuracoes de Meu Time.');
             $q=$pdo->prepare("SELECT COUNT(*) FROM match_lineup WHERE match_id=? AND player_id=? AND status IN ('starter','reserve') AND COALESCE(lineup_team,'team_1')='team_1'");$q->execute([$id,(int)$player]);
             if(!(int)$q->fetchColumn())throw new DomainException('Selecione um titular ou reserva da escalacao desta partida.');
             $column=$counters[$kind];if((int)($match[$column]??0)>=999)throw new DomainException('Limite de registros atingido.');

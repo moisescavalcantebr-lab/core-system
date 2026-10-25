@@ -18,7 +18,7 @@ csrf_verify();
 
 $matchId = (int)($_GET['id'] ?? 0);
 $status = ($_POST['status'] ?? '') === 'declined' ? 'declined' : 'confirmed';
-if(matchAgendaApplies(matchAgendaGet($pdo,$matchId))){flash('error','A escalacao deste amistoso e definida pela administracao na agenda.');redirect(PROJECT_URL.'/admin/player/partidas.php');}
+if(matchAgendaApplies(matchAgendaGet($pdo,$matchId))){flash('error','A escalacao desta partida e definida pela administracao em Partidas.');redirect(PROJECT_URL.'/admin/player/partidas.php');}
 $user = projectUser();
 
 $stmt = $pdo->prepare("SELECT id FROM players WHERE user_id = ? AND status = 'active' LIMIT 1");

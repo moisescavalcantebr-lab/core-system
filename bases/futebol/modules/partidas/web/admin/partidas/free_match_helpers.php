@@ -8,6 +8,7 @@ function freeMatchAction(PDO $pdo,int $id,array $input,int $actor):array{
  matchAgendaLock($pdo);
  try{
   $match=matchAgendaGet($pdo,$id,true);if(!$match||($action!=='finalize_review'&&!matchAgendaApplies($match)))throw new DomainException('Partida indisponivel.');
+  if(matchAgendaApplies($match))matchAgendaAssertPlan($match);
   if(($action==='close'&&$match['status']==='review')||($action==='finalize_review'&&$match['status']==='finished')){$pdo->commit();return $match;}
   if($action==='finalize_review'){
    if($match['status']!=='review'&&!matchAgendaReview($match))throw new DomainException('Encerre o jogo antes da conferencia.');
@@ -25,7 +26,7 @@ function freeMatchAction(PDO $pdo,int $id,array $input,int $actor):array{
    if($match['status']!=='live')throw new DomainException('O jogo nao esta em andamento. Atualizacoes tardias nao alteram o resultado.');
    if(!isset($input['revision'])||!ctype_digit((string)$input['revision'])||(int)$input['revision']!==(int)$match['live_revision'])throw new DomainException('Placar alterado em outra aba. Reabra a partida para conferir.');
    $a=freeMatchScore($input['score_a']??'');$b=freeMatchScore($input['score_b']??'');friendlyEventValidateScore($pdo,$match,$a);
-   if(!matchAgendaFree()&&friendlyCardsEnabled()){
+   if(!matchAgendaFree()&&friendlyCardsEnabled($match)){
     foreach(['yellow_cards_a','yellow_cards_b','red_cards_a','red_cards_b'] as $column){if(array_key_exists($column,$input)){$value=freeMatchScore($input[$column]);if(friendlyEventHistoryAvailable($pdo,$match)){$kind=str_starts_with($column,'yellow')?'yellow_card':'red_card';$side=str_ends_with($column,'_a')?'team_1':'team_2';$q=$pdo->prepare('SELECT COUNT(*) FROM live_match_events WHERE match_id=? AND event_type=? AND team_key=? AND revoked_at IS NULL');$q->execute([$id,$kind,$side]);if($value<(int)$q->fetchColumn())throw new DomainException('Confira os eventos anteriores antes de reduzir os cartoes.');}$pdo->prepare('UPDATE matches SET '.$column.'=? WHERE id=?')->execute([$value,$id]);}}
    }
    if($action==='close')$pdo->prepare("UPDATE matches SET score_a=?,score_b=?,status='review',preparation_state='none',closed_at=NOW(),review_source='manual',live_revision=live_revision+1 WHERE id=?")->execute([$a,$b,$id]);

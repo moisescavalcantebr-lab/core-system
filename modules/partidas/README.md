@@ -73,3 +73,11 @@ Producao: nao instalada nem alterada. Na futura publicacao autorizada, configura
 ### Simplificacao de navegacao (0.6.1)
 
 Os agendamentos permanecem exclusivamente na pagina de cada competicao, na coluna central, com metricas a esquerda e historico a direita. Removido o card intermediario de agenda e o item Agenda do menu. Partidas mantem a escolha global cronologica e um unico card compacto para preparar/continuar/iniciar, com link para a competicao. Pendencias e retornos de conferencia ficam na propria competicao. agenda.php somente redireciona links antigos. A ordenacao global, intervalo de duas horas e rotina de revisao de 24 horas continuam sem alteracao; nao ha migracao de dados nesta simplificacao.
+
+## Campeonato no fluxo de partidas (0.7.0)
+
+Campeonatos externos compartilham com o Amistoso o agendamento sem copia, preparo explicito do Time 1 e reservas, confirmacao, inicio em Partidas e encerramento para conferencia. Criacao agenda apenas; editar corrige adversario, rodada/fase, data e local sem placar. Escalacoes antigas sao reaproveitadas, e pagamentos continuam impedindo refresh que substituiria confirmacoes. O Gratis permanece restrito ao Amistoso. Treinos conservam o fluxo anterior e suas duas formacoes.
+
+Reaproveitado para Campeonato o controle existente de So placar / Placar e campo, sem nova tabela de eventos. Gols e cartoes por titular ou reserva atualizam os totais com revisao otimista e transacao; desfazer preserva o registro. Cartoes do Campeonato nao dependem da preferencia de ocultar cartoes do Amistoso. Inputs agregados acompanham os eventos para evitar enviar um total antigo ao encerrar. Eventos incorretos podem ser desfeitos na conferencia; jogadores com eventos ativos precisam constar como participantes. Apenas resultados finalizados entram em pontos, gols, cartoes e quatro ultimos resultados do painel. Posicao oficial continua informada manualmente; nao se calcula tabela dos adversarios nem artilharia ou suspensoes nesta etapa.
+
+Atualizacao de codigo sem conversao de resultados, reset de escalacoes ou novos schemas. Backup privado antes de instalar localmente. Rotina local de 24h, intervalo de duas horas, fila cronologica global, integridade financeira e protecao contra rotas antigas mantidos. Para rollback, preservar o ledger e estados de revisao; nao reabrir atalhos antigos de finalizacao direta.

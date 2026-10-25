@@ -2,7 +2,10 @@
 declare(strict_types=1);
 require_once __DIR__.'/agenda_lifecycle.php';
 function matchAgendaFree():bool{return function_exists('footballPlanIsFree')&&footballPlanIsFree();}
-function matchAgendaApplies(array $match):bool{return ($match['competition_context']??$match['context']??'')==='external'&&($match['competition_type']??$match['type']??'')==='friendly';}
+function matchAgendaFriendly(array $match):bool{return ($match['competition_context']??$match['context']??'')==='external'&&($match['competition_type']??$match['type']??'')==='friendly';}
+function matchAgendaChampionship(array $match):bool{return ($match['competition_context']??$match['context']??'')==='external'&&($match['competition_type']??$match['type']??'')==='championship';}
+function matchAgendaApplies(array $match):bool{return matchAgendaFriendly($match)||matchAgendaChampionship($match);}
+function matchAgendaAssertPlan(array $match):void{if(matchAgendaFree()&&!matchAgendaFriendly($match))throw new DomainException('Campeonato fica disponivel a partir do Start.');}
 function matchAgendaToday():string{return (new DateTimeImmutable('now',new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');}
 function matchAgendaReview(array $match):bool{return ($match['status']??'')==='scheduled'&&!empty($match['match_date'])&&$match['match_date']<=matchAgendaCutoff();}
 function matchAgendaGet(PDO $pdo,int $id,bool $lock=false):array{$q=$pdo->prepare('SELECT m.*,c.context AS competition_context,c.type AS competition_type,c.name AS competition_name FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.id=?'.($lock?' FOR UPDATE':''));$q->execute([$id]);return $q->fetch(PDO::FETCH_ASSOC)?:[];}
@@ -19,6 +22,7 @@ function matchAgendaAction(PDO $pdo,int $id,string $action):void{
  matchLineupOwnTeam($pdo);matchAgendaLock($pdo);
  try{
   $match=matchAgendaGet($pdo,$id,true);if(!$match||!matchAgendaApplies($match))throw new DomainException('Partida indisponivel neste fluxo.');
+  matchAgendaAssertPlan($match);
   if($action==='start'&&$match['status']==='live'){$pdo->commit();return;}
   if($match['status']==='review')throw new DomainException('Partida em revisao. Confira, reagende ou cancele.');
   if($match['status']!=='scheduled')throw new DomainException('Esta partida nao permite preparar a escalacao.');
@@ -27,6 +31,7 @@ function matchAgendaAction(PDO $pdo,int $id,string $action):void{
   if($action!=='release')matchAgendaRequireNext($pdo,$id);
   if($action==='release'){$pdo->prepare("UPDATE matches SET preparation_state='none' WHERE id=?")->execute([$id]);}
   elseif($action==='prepare'||$action==='refresh'){
+   $pdo->prepare("UPDATE matches SET lineup_mode='team_roster' WHERE id=?")->execute([$id]);
    if($action==='refresh'){
     $q=$pdo->prepare("SELECT COUNT(*) FROM match_confirmations WHERE match_id=? AND (finance_entry_id IS NOT NULL OR payment_status='paid')");$q->execute([$id]);if((int)$q->fetchColumn())throw new DomainException('Existem pagamentos vinculados. Revise individualmente sem substituir a escalacao.');
     $pdo->prepare('DELETE FROM match_lineup WHERE match_id=?')->execute([$id]);$pdo->prepare('DELETE FROM match_confirmations WHERE match_id=?')->execute([$id]);
@@ -46,7 +51,7 @@ function matchAgendaAction(PDO $pdo,int $id,string $action):void{
 }
 /** Editing a prepared lineup is serialized with confirmation/start and invalidates confirmation. */
 function matchAgendaEditBegin(PDO $pdo,int $id):bool{
- $match=matchAgendaGet($pdo,$id);if(!matchAgendaApplies($match))return false;
+ $match=matchAgendaGet($pdo,$id);if(!matchAgendaApplies($match))return false;matchAgendaAssertPlan($match);
  matchAgendaLock($pdo);try{$match=matchAgendaGet($pdo,$id,true);if($match['status']!=='scheduled'||matchAgendaReview($match)||!in_array($match['preparation_state'],['draft','confirmed'],true)||matchAgendaBusy($pdo,$id))throw new DomainException('Prepare esta partida na agenda antes de ajustar os jogadores. Partidas iniciadas ficam preservadas.');$pdo->prepare("UPDATE matches SET preparation_state='draft' WHERE id=?")->execute([$id]);return true;}catch(Throwable $e){$pdo->rollBack();throw $e;}
 }
 function matchAgendaEditGuard(PDO $pdo,int $id):bool{try{return matchAgendaEditBegin($pdo,$id);}catch(DomainException $e){flash('error',$e->getMessage());redirect(matchAgendaHome($pdo,$id));return false;}}
