@@ -107,6 +107,7 @@ if ($matchDate !== null) {
 
 matchAgendaLock($pdo);
 try {
+    $freshCompetition=$pdo->prepare('SELECT status FROM competitions WHERE id=? FOR UPDATE');$freshCompetition->execute([$competitionId]);$freshStatus=$freshCompetition->fetchColumn();if(!$freshStatus||in_array($freshStatus,['finished','canceled'],true))throw new DomainException('Esta competicao esta encerrada ou foi excluida.');
     $matchDate=matchAgendaValidateSchedule($pdo,(string)$matchDate);
     if($status==='scheduled')matchAgendaAssertScheduleCapacity($pdo,$competitionId);
 

@@ -5,6 +5,7 @@ error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
 
+require_once __DIR__.'/competition_helpers.php';
 requireProjectAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -28,6 +29,7 @@ if ($id <= 0 || $title === '') {
 $stmt = $pdo->prepare("SELECT competition_id FROM competition_rules WHERE id = ? LIMIT 1");
 $stmt->execute([$id]);
 $competitionId = (int)($stmt->fetchColumn() ?: 0);
+competitionRequireMutable($pdo,$competitionId);
 
 if ($competitionId <= 0) {
     flash('error', 'Regra nao encontrada.');

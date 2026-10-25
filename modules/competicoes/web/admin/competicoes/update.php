@@ -69,6 +69,8 @@ if(competitionFreeFriendlyOnly()&&(($competition['context']??'')!=='external'||(
     flash('error','O Plano Gratis permite apenas Amistoso.');redirect(PROJECT_URL.'/admin/competicoes/index.php');
 }
 
+if(($competition['type']??'')==='championship'&&$competition['status']==='finished'){flash('error','Campeonato finalizado fica preservado para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);}
+if(($competition['type']??'')==='championship'&&$status==='finished'){redirect(PROJECT_URL.'/admin/competicoes/finish.php?id='.$id);}
 if (competitionIsDefaultFriendly($competition)) {
     flash('error', 'O Amistoso padrão não pode ser editado.');
     redirect(PROJECT_URL . '/admin/competicoes/view.php?id=' . $id);

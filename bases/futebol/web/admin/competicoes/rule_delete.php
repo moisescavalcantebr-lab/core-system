@@ -5,6 +5,7 @@ error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
 
+require_once __DIR__.'/competition_helpers.php';
 requireProjectAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -15,7 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 
 $id = (int)($_GET['id'] ?? 0);
-$competitionId = (int)($_GET['competition_id'] ?? 0);
+$q=$pdo->prepare('SELECT competition_id FROM competition_rules WHERE id=?');$q->execute([$id]);$competitionId=(int)$q->fetchColumn();
+competitionRequireMutable($pdo,$competitionId);
 
 if ($id > 0) {
     $stmt = $pdo->prepare("DELETE FROM competition_rules WHERE id = ?");

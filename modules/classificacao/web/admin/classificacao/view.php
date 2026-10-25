@@ -29,6 +29,7 @@ $classificationCompetition=classificationCompetition($pdo,$table);
 $isChampionshipTable=classificationIsChampionship($classificationCompetition);
 $availableFields = classificationFieldsForCompetition($classificationCompetition);
 $activeFields = classificationDecodeFields($table['active_fields'] ?? '[]');
+$archive=json_decode($classificationCompetition['closed_snapshot']??'null',true)?:[];if(($classificationCompetition['status']??'')==='finished'&&is_array($archive['classification_config']??null)){$table=array_replace($table,$archive['classification_config']);$activeFields=classificationDecodeFields($table['active_fields']);}
 
 if (($table['competition_context'] ?? '') === 'internal' && !empty($table['competition_id'])) {
     classificationRebuildInternalCompetition($pdo, (int)$table['competition_id']);
@@ -72,7 +73,7 @@ ob_start();
         </div>
 
         <div>
-            <?php if($isChampionshipTable): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/classificacao/edit.php?id=<?= $id ?>">Configurar colunas</a><?php endif; ?>
+            <?php if($isChampionshipTable&&($classificationCompetition['status']??'')!=='finished'): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/classificacao/edit.php?id=<?= $id ?>">Configurar colunas</a><?php endif; ?>
             <?php if (!empty($table['competition_id'])): ?>
                 <a href="<?= PROJECT_URL ?>/admin/competicoes/view.php?id=<?= (int)$table['competition_id'] ?>" class="c-btn-secondary">
                     Voltar

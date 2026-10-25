@@ -19,6 +19,7 @@ if (!$table) {
     exit('Classificacao nao encontrada');
 }
 
+classificationRequireOpenCompetition(classificationCompetition($pdo,$table));
 $classificationCompetition=classificationCompetition($pdo,$table);
 $availableFields = classificationFieldsForCompetition($classificationCompetition);
 $isChampionshipTable=classificationIsChampionship($classificationCompetition);

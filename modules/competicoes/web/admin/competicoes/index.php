@@ -318,7 +318,7 @@ ob_start();
         <div>
             <h1 class="c-page-title">Competicoes</h1>
             <p class="c-page-subtitle"><?= competitionFreeFriendlyOnly()?'Partidas amistosas do Meu Time.':'Amistosos, treinos e campeonatos do seu time.' ?></p>
-        </div>
+        </div><?php if(!competitionFreeFriendlyOnly()): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/history.php">Histórico de campeonatos</a><?php endif; ?>
     </div>
 
     <div class="c-page-content">

@@ -31,6 +31,7 @@ if (!$table) {
 
 $activeFields = classificationDecodeFields($table['active_fields'] ?? '[]');
 $classificationCompetition=classificationCompetition($pdo,$table);
+classificationRequireOpenCompetition($classificationCompetition);
 $availableFields = classificationFieldsForCompetition($classificationCompetition);
 if(classificationIsChampionship($classificationCompetition)&&!in_array('name',$activeFields,true))array_unshift($activeFields,'name');
 $submitted = $_POST['fields'] ?? [];

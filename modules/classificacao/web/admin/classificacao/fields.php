@@ -292,6 +292,7 @@ function classificationCompetitionHome(int $competitionId): string
 /** Derive the own-team table from reviewed championship matches; never rewrite legacy rows. */
 function classificationChampionshipData(PDO $pdo,array $competition): array
 {
+    $archive=json_decode($competition['closed_snapshot']??'null',true);if(($competition['status']??'')==='finished'&&is_array($archive['classification_data']??null))return $archive['classification_data'];
     $team=$pdo->query('SELECT name FROM team_profile WHERE id=1')->fetchColumn()?:'Meu Time';
     $q=$pdo->prepare("SELECT score_a,score_b FROM matches WHERE competition_id=? AND status='finished' AND score_a IS NOT NULL AND score_b IS NOT NULL");$q->execute([(int)$competition['id']]);$games=$q->fetchAll(PDO::FETCH_ASSOC);
     $data=array_fill_keys(['position','played','wins','draws','losses','goals_for','goals_against','balance','points','percent'],null);$data['name']=$team;
@@ -311,4 +312,12 @@ function classificationPopulatedColumns(PDO $pdo,array $table,array $competition
     $q=$pdo->prepare('SELECT data_json FROM classification_rows WHERE table_id=?');$q->execute([(int)$table['id']]);foreach($q->fetchAll(PDO::FETCH_COLUMN)as$json)$data[]=json_decode($json,true)?:[];
     $populated=[];foreach($data as$row)foreach($row as$field=>$value)if($value!==null&&$value!=='')$populated[$field]=true;
     return array_keys($populated);
+}
+
+function classificationRequireOpenCompetition(array $competition): void
+{
+    if(classificationIsChampionship($competition)&&($competition['status']??'')==='finished'){
+        flash('error','A classificacao do campeonato finalizado esta preservada para consulta.');
+        redirect(classificationCompetitionHome((int)$competition['id']));
+    }
 }

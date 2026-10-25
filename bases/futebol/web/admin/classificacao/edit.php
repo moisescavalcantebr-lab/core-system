@@ -19,6 +19,7 @@ if (!$table) {
     exit('Classificacao nao encontrada');
 }
 
+classificationRequireOpenCompetition(classificationCompetition($pdo,$table));
 $title = 'Editar Classificacao';
 $formAction = PROJECT_URL . '/admin/classificacao/update.php?id=' . $id;
 $submitLabel = 'Atualizar Classificacao';

@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS competitions (
     official_position INT UNSIGNED NULL,
     tracking_start ENUM('beginning','in_progress') NOT NULL DEFAULT 'beginning',
     initial_points INT UNSIGNED NOT NULL DEFAULT 0,
+    finished_at DATETIME NULL,
+    closed_snapshot JSON NULL,
     expected_participants INT NULL,
     expected_matches INT NULL,
     status ENUM('draft','active','finished','canceled') DEFAULT 'active',

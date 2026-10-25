@@ -30,6 +30,7 @@ $stmt = $pdo->prepare("SELECT * FROM competitions WHERE id = ? LIMIT 1");
 $stmt->execute([$competitionId]);
 $competition = $stmt->fetch(PDO::FETCH_ASSOC);
 $name = (string)($competition['name'] ?? '');
+classificationRequireOpenCompetition($competition?:[]);
 
 if ($name === '') {
     exit('Competicao nao encontrada.');

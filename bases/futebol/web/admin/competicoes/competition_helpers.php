@@ -12,7 +12,7 @@ function competitionEnsureTrackingSchema(PDO $pdo): void
     if (!in_array('official_position', $columns, true)) {
         $pdo->exec('ALTER TABLE competitions ADD COLUMN official_position INT UNSIGNED NULL');
     }
-    foreach(['tracking_start'=>"ENUM('beginning','in_progress') NOT NULL DEFAULT 'beginning'",'initial_points'=>'INT UNSIGNED NOT NULL DEFAULT 0'] as $column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE competitions ADD COLUMN '.$column.' '.$definition);
+    foreach(['finished_at'=>'DATETIME NULL','closed_snapshot'=>'JSON NULL','tracking_start'=>"ENUM('beginning','in_progress') NOT NULL DEFAULT 'beginning'",'initial_points'=>'INT UNSIGNED NOT NULL DEFAULT 0'] as $column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE competitions ADD COLUMN '.$column.' '.$definition);
 }
 
 function competitionTrainingAvailable(PDO $pdo): bool
@@ -62,4 +62,13 @@ function competitionStartingState(array $input): array
     $position=competitionOfficialPosition($input['official_position']??null);
     if($position===null)throw new InvalidArgumentException('Informe a posicao atual do time.');
     return ['tracking_start'=>$mode,'initial_points'=>(int)$points,'official_position'=>$position];
+}
+
+function competitionRequireMutable(PDO $pdo,int $id): void
+{
+    $q=$pdo->prepare('SELECT type,status FROM competitions WHERE id=?');$q->execute([$id]);$competition=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$competition){http_response_code(404);exit('Competicao nao encontrada.');}
+    if($competition['type']==='championship'&&$competition['status']==='finished'){
+        flash('error','Campeonato finalizado fica preservado para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);
+    }
 }

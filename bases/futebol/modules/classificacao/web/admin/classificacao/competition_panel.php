@@ -5,6 +5,7 @@
 <?php else: ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/classificacao/create.php?competition_id=<?= (int)$competition['id'] ?>">Criar classificação</a><?php endif; ?></div></header>
 <?php if(!$classification): ?><p>Crie a tabela e escolha as colunas necessárias para este campeonato.</p>
 <?php else:
+$archive=json_decode($competition['closed_snapshot']??'null',true)?:[];if(($competition['status']??'')==='finished'&&is_array($archive['classification_config']??null))$classification=array_replace($classification,$archive['classification_config']);
 $visibleFields=classificationDecodeFields($classification['active_fields']);if(!in_array('name',$visibleFields,true))array_unshift($visibleFields,'name');$fieldLabels=classificationFieldsForCompetition($competition);
 $ownData=classificationChampionshipData($pdo,$competition);$tableRows=[['name'=>$ownData['name'],'data_json'=>json_encode($ownData)]]; ?>
 <?php if($classification['status']!=='active'): ?><p>Tabela inativa.</p><?php endif; ?>

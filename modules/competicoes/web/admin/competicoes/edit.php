@@ -38,6 +38,7 @@ if (!$competition) {
     exit('Competicao nao encontrada.');
 }
 
+if(($competition['type']??'')==='championship'&&$competition['status']==='finished'){flash('error','Campeonato finalizado fica preservado para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);}
 if (competitionIsDefaultFriendly($competition)) {
     flash('error', 'O Amistoso padrão não pode ser editado.');
     redirect(PROJECT_URL . '/admin/competicoes/view.php?id=' . $id);

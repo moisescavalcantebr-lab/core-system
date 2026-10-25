@@ -240,13 +240,13 @@ ob_start();
                 <?= $isDefaultFriendly
                     ? 'Partidas rápidas e estatísticas simples do seu time'
                     : ($isChampionshipExternal
-                        ? 'Campeonato ativo com partidas, agenda e resumo do Meu Time'
+                        ? ($isClosed?'Campeonato encerrado · histórico preservado':'Campeonato ativo com partidas, agenda e resumo do Meu Time')
                         : htmlspecialchars($contextLabels[$competition['context']] ?? $competition['context']) . ' · ' . htmlspecialchars($typeLabels[$competition['type']] ?? $competition['type'])) ?>
             </p>
         </div>
 
         <div>
-            <?php if (!$isDefaultFriendly): ?>
+            <?php if (!$isDefaultFriendly&&!$isClosed): ?>
                 <a href="<?= PROJECT_URL ?>/admin/competicoes/edit.php?id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
                     Editar
                 </a>
@@ -272,12 +272,10 @@ ob_start();
                 <?php endif; ?>
             <?php endif; ?>
             <?php if (!$isDefaultFriendly): ?>
-                <form action="<?= PROJECT_URL ?>/admin/competicoes/delete.php?id=<?= (int)$competition['id'] ?>" method="POST" style="display:inline;" onsubmit="return confirm('Apagar esta competicao? Todas as partidas e dados vinculados serao apagados. Esta acao nao pode ser desfeita.');">
-                    <?= csrf_field(); ?>
-                    <button class="c-btn-secondary">Excluir</button>
-                </form>
+                <?php if($isChampionshipExternal&&!$isClosed): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/finish.php?id=<?= (int)$competition['id'] ?>">Finalizar campeonato</a><?php endif; ?>
+                <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/delete.php?id=<?= (int)$competition['id'] ?>">Excluir</a>
             <?php endif; ?>
-            <a href="<?= PROJECT_URL ?>/admin/competicoes/index.php" class="c-btn-secondary">
+            <a href="<?= PROJECT_URL ?>/admin/competicoes/<?= $isChampionshipExternal&&$competition['status']==='finished'?'history.php':'index.php' ?>" class="c-btn-secondary">
                 Voltar
             </a>
         </div>
@@ -285,7 +283,7 @@ ob_start();
 
     <div class="c-page-content">
         <?php flash_show(); ?>
-
+        <?php if($isChampionshipExternal&&$competition['status']==='finished'): ?><div class="c-card" style="border-radius:10px;margin-bottom:16px"><strong>Campeonato finalizado</strong><p>Resultados e classificação preservados para consulta.<?php $archived=json_decode($competition['closed_snapshot']??'null',true)?:[];if(!empty($archived['team_name'])): ?> Meu Time no encerramento: <?= htmlspecialchars($archived['team_name']) ?>.<?php endif; ?></p></div><?php endif; ?>
         <div class="c-competition-overview">
             <div class="c-competition-metrics">
                 <?php if (($competition['context'] ?? '') === 'internal'): ?>

@@ -5,6 +5,7 @@ error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
 
+require_once __DIR__.'/competition_helpers.php';
 requireProjectAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -15,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 
 $competitionId = (int)($_GET['id'] ?? 0);
+competitionRequireMutable($pdo,$competitionId);
 $participantType = in_array($_POST['participant_type'] ?? '', ['team', 'player', 'internal_team'], true) ? $_POST['participant_type'] : 'team';
 $playerId = !empty($_POST['player_id']) ? (int)$_POST['player_id'] : null;
 $name = trim((string)($_POST['name'] ?? ''));

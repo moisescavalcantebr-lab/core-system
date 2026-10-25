@@ -13,6 +13,7 @@ if ($classificationEnabled) {
     require_once $classificationFieldsPath;
 }
 
+require_once __DIR__.'/competition_helpers.php';
 requireProjectAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -23,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 
 $competitionId = (int)($_GET['id'] ?? 0);
+competitionRequireMutable($pdo,$competitionId);
 $matchId = (int)($_POST['match_id'] ?? 0);
 $scoreA = max(0, (int)($_POST['score_a'] ?? 0));
 $scoreB = max(0, (int)($_POST['score_b'] ?? 0));

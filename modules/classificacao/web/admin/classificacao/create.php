@@ -22,6 +22,7 @@ if ($competitionId > 0) {
     $competition = $stmt->fetch(PDO::FETCH_ASSOC);
 }
 
+if($competition)classificationRequireOpenCompetition($competition);
 $title = 'Nova Classificacao';
 $table = [
     'id' => null,
