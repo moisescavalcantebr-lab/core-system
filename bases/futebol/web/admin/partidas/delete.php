@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 csrf_verify();
+matchLineupEnsureSchema($pdo);
 
 $id = (int)($_GET['id'] ?? 0);
 
@@ -45,7 +46,7 @@ if (!$match) {
     redirect(PROJECT_URL . '/admin/partidas/index.php');
 }
 
-$agendaMatch=matchAgendaGet($pdo,$id);if(matchAgendaApplies($agendaMatch)&&($agendaMatch['status']!=='scheduled')){flash('error','Revise e finalize esta partida. Jogos em andamento ou encerrados ficam preservados.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
+$agendaMatch=matchAgendaGet($pdo,$id);if(($agendaMatch['status']??'')==='review'||(matchAgendaApplies($agendaMatch)&&($agendaMatch['status']!=='scheduled'))){flash('error','Revise e finalize esta partida. Jogos em andamento ou encerrados ficam preservados.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
 $competitionId = (int)($match['competition_id'] ?? 0);
 $redirectUrl = $competitionId > 0
     ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId

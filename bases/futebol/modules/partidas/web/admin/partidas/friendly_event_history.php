@@ -1,5 +1,5 @@
 <?php
-if(!isset($pdo,$eventMatch)||!friendlyEventsEnabled($eventMatch))return;
+if(!isset($pdo,$eventMatch)||!friendlyEventHistoryAvailable($pdo,$eventMatch))return;
 $eventRows=friendlyEventRows($pdo,(int)$eventMatch['id']);$eventLabels=['goal'=>'Gol','yellow_card'=>'Cartão amarelo','red_card'=>'Cartão vermelho'];
 ?>
 <section class="friendly-event-history"><h3>Eventos da partida</h3>

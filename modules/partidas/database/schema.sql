@@ -38,6 +38,11 @@ CREATE TABLE IF NOT EXISTS matches (
     preparation_state ENUM('none','draft','confirmed') NOT NULL DEFAULT 'none',
     live_revision INT UNSIGNED NOT NULL DEFAULT 0,
     closed_at DATETIME NULL,
+    started_at DATETIME NULL,
+    review_source VARCHAR(32) NULL,
+    cancellation_reason TEXT NULL,
+    canceled_at DATETIME NULL,
+    canceled_by_user_id INT NULL,
     reviewed_at DATETIME NULL,
     reviewed_by_user_id INT NULL,
     notes TEXT NULL,
@@ -138,3 +143,5 @@ CREATE TABLE IF NOT EXISTS live_match_events (
     INDEX idx_live_match_events_team (team_key),
     INDEX idx_live_match_events_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS match_lifecycle_logs(id INT AUTO_INCREMENT PRIMARY KEY,match_id INT NOT NULL,action VARCHAR(32) NOT NULL,actor_user_id INT NULL,details TEXT NULL,created_at DATETIME NOT NULL,INDEX(match_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

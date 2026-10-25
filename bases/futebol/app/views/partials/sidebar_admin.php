@@ -9,6 +9,8 @@ function sidebarCurrentPath(): string
 function sidebarMenuMatches(string $url, string $key): bool
 {
     $currentPath = sidebarCurrentPath();
+    if($key==='agenda')return $currentPath===PROJECT_URL.'/admin/partidas/agenda.php';
+    if($key==='partidas'&&$currentPath===PROJECT_URL.'/admin/partidas/agenda.php')return false;
     $targetPath = (string)(parse_url(PROJECT_URL . $url, PHP_URL_PATH) ?: $url);
     $targetDir = rtrim(str_replace('\\', '/', dirname($targetPath)), '/');
 
@@ -150,6 +152,8 @@ function projectModuleMenus(): array
             'order' => (int)($menu['order'] ?? 100),
         ];
     }
+
+    foreach($menus as $item){if($item['slug']==='partidas'){$agendaItem=$item;$agendaItem['label']='Agenda';$agendaItem['url']='/admin/partidas/agenda.php';$agendaItem['key']='agenda';$agendaItem['order']=$item['order']-1;$menus[]=$agendaItem;break;}}
 
     usort($menus, function ($a, $b) {
         if ($a['order'] === $b['order']) {

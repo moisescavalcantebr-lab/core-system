@@ -49,6 +49,7 @@ if (($match['status'] ?? '') !== 'scheduled') {
     redirect($redirectUrl);
 }
 
+try{matchAgendaLock($pdo);$current=matchAgendaGet($pdo,$id,true);if(($current['status']??'')!=='scheduled')throw new DomainException('A partida mudou. Reabra Partidas.');matchAgendaRequireNext($pdo,$id);
 $stmt = $pdo->prepare("SELECT COUNT(*) FROM matches WHERE status = 'live' AND id <> ?");
 $stmt->execute([$id]);
 if ((int)$stmt->fetchColumn() > 0) {
@@ -68,8 +69,9 @@ if ((int)$stmt->fetchColumn() === 0) {
     }
 }
 
-$stmt = $pdo->prepare("UPDATE matches SET status = 'live' WHERE id = ?");
-$stmt->execute([$id]);
+$stmt = $pdo->prepare("UPDATE matches SET status = 'live',started_at=? WHERE id = ?");
+$stmt->execute([matchAgendaNow()->format('Y-m-d H:i:s'),$id]);
+$pdo->commit();}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash('error',$e instanceof DomainException?$e->getMessage():'Nao foi possivel iniciar.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
 
 flash('success', 'Partida iniciada.');
 redirect(PROJECT_URL . '/admin/partidas/index.php');

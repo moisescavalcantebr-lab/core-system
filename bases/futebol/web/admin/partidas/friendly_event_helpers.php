@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-function friendlyEventsEnabled(array $match):bool{return !matchAgendaFree()&&matchAgendaApplies($match);}
+function friendlyEventsEnabled(array $match):bool{return false;}
+function friendlyEventHistoryAvailable(PDO $pdo,array $match):bool{if(matchAgendaFree())return false;$q=$pdo->prepare('SELECT COUNT(*) FROM live_match_events WHERE match_id=?');$q->execute([$match['id']]);return (int)$q->fetchColumn()>0;}
 function friendlyCardsEnabled():bool{return !function_exists('getSetting')||getSetting('friendly_cards_enabled','1')!=='0';}
 function friendlyEventEnsureSchema(PDO $pdo):void{
     $pdo->exec(<<<'SQL'
@@ -27,19 +28,19 @@ SQL
 
     $columns=$pdo->query('SHOW COLUMNS FROM live_match_events')->fetchAll(PDO::FETCH_COLUMN);
     $type=$pdo->query("SHOW COLUMNS FROM live_match_events LIKE 'event_type'")->fetch(PDO::FETCH_ASSOC)['Type'];
-    if(!str_contains($type,"'yellow_card'"))$pdo->exec("ALTER TABLE live_match_events MODIFY event_type ENUM('goal','yellow_card','red_card') NOT NULL DEFAULT 'goal'");
+    if(!str_contains($type,"'yellow_card'")||!str_contains($type,"'red_card'"))$pdo->exec("ALTER TABLE live_match_events MODIFY event_type ENUM('goal','yellow_card','red_card') NOT NULL DEFAULT 'goal'");
     foreach(['revoked_at'=>'DATETIME NULL','revoked_by_user_id'=>'INT NULL']as$column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE live_match_events ADD COLUMN '.$column.' '.$definition);
 }
 function friendlyEventRows(PDO $pdo,int $id):array{
     $q=$pdo->prepare("SELECT e.id,e.player_id,e.event_type,e.revoked_at,e.created_at,COALESCE(NULLIF(p.nickname,''),p.name) AS player_name FROM live_match_events e LEFT JOIN players p ON p.id=e.player_id WHERE e.match_id=? AND e.team_key='team_1' ORDER BY e.id DESC LIMIT 100");$q->execute([$id]);return $q->fetchAll(PDO::FETCH_ASSOC);
 }
 function friendlyEventValidateScore(PDO $pdo,array $match,int $score):void{
-    if(!friendlyEventsEnabled($match))return;
+    if(!friendlyEventHistoryAvailable($pdo,$match))return;
     $q=$pdo->prepare("SELECT COUNT(*) FROM live_match_events WHERE match_id=? AND team_key='team_1' AND event_type='goal' AND revoked_at IS NULL");$q->execute([$match['id']]);
     if($score<(int)$q->fetchColumn())throw new DomainException('O placar nao pode ser menor que os gols por jogador. Desfaça os eventos incorretos antes de corrigir.');
 }
 function friendlyEventValidatePlayers(PDO $pdo,array $match,array $selected):void{
-    if(!friendlyEventsEnabled($match))return;
+    if(!friendlyEventHistoryAvailable($pdo,$match))return;
     $q=$pdo->prepare("SELECT DISTINCT player_id FROM live_match_events WHERE match_id=? AND team_key='team_1' AND revoked_at IS NULL");$q->execute([$match['id']]);
     foreach($q->fetchAll(PDO::FETCH_COLUMN)as$id)if(!isset($selected[(int)$id]))throw new DomainException('Um jogador com gol ou cartao registrado precisa constar entre os participantes. Confira ou desfaça o evento incorreto.');
 }
@@ -49,7 +50,7 @@ function friendlyEventAction(PDO $pdo,int $id,array $input,int $actor):array{
     matchAgendaLock($pdo);
     try{
         $match=matchAgendaGet($pdo,$id,true);
-        if(!$match||!friendlyEventsEnabled($match))throw new DomainException('Eventos por jogador ficam disponiveis no Amistoso do Start.');
+        if(!$match||($action==='undo_event'?!friendlyEventHistoryAvailable($pdo,$match):!friendlyEventsEnabled($match)))throw new DomainException('O Amistoso usa somente placar. Eventos por jogador nao estao disponiveis.');
         if(!in_array($match['status'],$action==='undo_event'?['live','review']:['live'],true))throw new DomainException('Esta partida nao permite registrar ou desfazer eventos.');
         if(!isset($input['revision'])||!ctype_digit((string)$input['revision'])||(int)$input['revision']!==(int)$match['live_revision'])throw new DomainException('A partida mudou. Reabra antes de repetir a acao.');
         $counters=['goal'=>'score_a','yellow_card'=>'yellow_cards_a','red_card'=>'red_cards_a'];

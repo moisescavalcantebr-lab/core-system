@@ -116,8 +116,13 @@ if ($matchDate !== null) {
     $matchDate = str_replace('T', ' ', $matchDate);
 }
 
-$pdo->beginTransaction();
+matchAgendaLock($pdo);
 try {
+    $matchDate=matchAgendaValidateSchedule($pdo,(string)$matchDate);
+    if($status==='scheduled'){
+        $count=(int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status='scheduled'")->fetchColumn();
+        if($count>=projectPlanLimit('matches_scheduled',4))throw new DomainException('Limite de partidas agendadas atingido.');
+    }
     $stmt = $pdo->prepare("
         INSERT INTO matches (competition_id, participant_a, participant_b, match_date, venue, round_name, status, lineup_mode, match_fee, notes)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -136,6 +141,7 @@ try {
     ]);
 
     $matchId = (int)$pdo->lastInsertId();
+    if($status==='live'){$pdo->prepare('UPDATE matches SET started_at=? WHERE id=?')->execute([matchAgendaNow()->format('Y-m-d H:i:s'),$matchId]);}
 
     if ($competitionContext === 'internal' && $competitionType === 'training') {
         matchLineupSaveTrainingFieldSnapshot($pdo, $matchId, true);
@@ -156,7 +162,7 @@ try {
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     error_log('Match creation failed: '.$e->getMessage());
-    flash('error', 'Nao foi possivel criar a partida. Confira as formacoes de Meu Time.');
+    flash('error', $e instanceof DomainException?$e->getMessage():'Nao foi possivel criar a partida. Confira as formacoes de Meu Time.');
     redirect(PROJECT_URL . '/admin/competicoes/index.php');
 }
 

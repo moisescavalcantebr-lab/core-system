@@ -189,6 +189,8 @@ if (!$match) {
 }
 
 $agendaMatch=matchAgendaGet($pdo,$id);
+if(!in_array($agendaMatch['status']??'',['live'],true)){if(liveUpdateWantsJson())liveUpdateJson(['ok'=>false,'message'=>'O jogo nao esta em andamento. Reabra Partidas.'],409);flash('error','O jogo nao esta em andamento.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
+
 if(matchAgendaApplies($agendaMatch)){
  try{$input=$_POST;$input['action']=['score'=>'save','finish'=>'close'][$action]??'';$updated=freeMatchAction($pdo,$id,$input,(int)projectUser()['id']);}
  catch(Throwable $e){$message=$e instanceof DomainException?$e->getMessage():'Falha ao atualizar a partida.';if(liveUpdateWantsJson())liveUpdateJson(['ok'=>false,'message'=>$message],409);flash('error',$message);redirect(PROJECT_URL.'/admin/partidas/index.php');}
@@ -200,40 +202,16 @@ $returnUrl = !empty($match['competition_id'])
     ? PROJECT_URL . '/admin/competicoes/view.php?id=' . (int)$match['competition_id']
     : PROJECT_URL . '/admin/partidas/index.php';
 
-$postedAttendance = is_array($_POST['attendance'] ?? null) ? $_POST['attendance'] : [];
-if (!empty($postedAttendance)) {
-    saveMatchAttendance($pdo, $id, $postedAttendance);
-}
-
+matchAgendaLock($pdo);
+$current=matchAgendaGet($pdo,$id,true);
+if(($current['status']??'')!=='live'){$pdo->rollBack();if(liveUpdateWantsJson())liveUpdateJson(['ok'=>false,'message'=>'A partida saiu do acompanhamento. Reabra Partidas.'],409);redirect(PROJECT_URL.'/admin/partidas/index.php');}
 if ($action === 'finish') {
-    if (empty($postedAttendance)) {
-        saveDefaultMatchAttendance($pdo, $id);
-    }
-
-    matchLineupSaveFieldSnapshot($pdo, $id);
-
-    $stmt = $pdo->prepare("
-        UPDATE matches
-        SET score_a = ?,
-            score_b = ?,
-            yellow_cards_a = ?,
-            yellow_cards_b = ?,
-            red_cards_a = ?,
-            red_cards_b = ?,
-            status = 'finished'
-        WHERE id = ?
-    ");
-    $stmt->execute([$scoreA, $scoreB, $yellowCardsA, $yellowCardsB, $redCardsA, $redCardsB, $id]);
-
-    if (!empty($match['competition_id']) && $classificationEnabled && function_exists('classificationRebuildInternalCompetition')) {
-        classificationRebuildInternalCompetition($pdo, (int)$match['competition_id']);
-    }
-
-    flash('success', 'Partida finalizada.');
-    redirect($returnUrl);
+    $pdo->prepare("UPDATE matches SET score_a=?,score_b=?,yellow_cards_a=?,yellow_cards_b=?,red_cards_a=?,red_cards_b=?,status='review',preparation_state='none',review_source='manual',closed_at=?,live_revision=live_revision+1 WHERE id=?")->execute([$scoreA,$scoreB,$yellowCardsA,$yellowCardsB,$redCardsA,$redCardsB,matchAgendaNow()->format('Y-m-d H:i:s'),$id]);
+    matchAgendaLog($pdo,$id,'closed',(int)projectUser()['id']);$pdo->commit();
+    flash('success','Jogo encerrado. Confira o resultado e os participantes.');redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
 }
 
-$nextStatus = ($match['status'] ?? '') === 'scheduled' ? 'live' : (string)$match['status'];
+$nextStatus = 'live';
 
 $stmt = $pdo->prepare("
     UPDATE matches
@@ -248,6 +226,7 @@ $stmt = $pdo->prepare("
 ");
 $stmt->execute([$scoreA, $scoreB, $yellowCardsA, $yellowCardsB, $redCardsA, $redCardsB, $nextStatus, $id]);
 
+$pdo->commit();
 if (liveUpdateWantsJson()) {
     liveUpdateJson([
         'ok' => true,

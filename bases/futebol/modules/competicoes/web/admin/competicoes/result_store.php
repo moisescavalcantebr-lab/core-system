@@ -33,7 +33,8 @@ if ($competitionId <= 0 || $matchId <= 0) {
 }
 
 require_once __DIR__.'/../partidas/lineup_helpers.php';
-if(matchAgendaApplies(matchAgendaGet($pdo,$matchId))){flash('error','Use o acompanhamento e a conferencia do Amistoso para finalizar.');redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$matchId);}
+matchLineupEnsureSchema($pdo);$resultMatch=matchAgendaGet($pdo,$matchId);
+if(($resultMatch['status']??'')==='review'||matchAgendaApplies($resultMatch)){flash('error','Use o acompanhamento e a conferencia do Amistoso para finalizar.');redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$matchId);}
 
 $stmt = $pdo->prepare("
     UPDATE matches

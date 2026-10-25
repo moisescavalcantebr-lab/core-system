@@ -73,14 +73,6 @@ function ensureMatchAttendanceSchema(PDO $pdo): void
 ensureMatchCardColumns($pdo);
 ensureMatchAttendanceSchema($pdo);
 
-$readyMatchCount=0;
-if(matchAgendaFree()){$readyQuery=$pdo->prepare("SELECT COUNT(*) FROM matches m JOIN competitions c ON c.id=m.competition_id WHERE m.status='scheduled' AND m.preparation_state='confirmed' AND m.match_date>=? AND c.context='external' AND c.type='friendly'");$readyQuery->execute([matchAgendaToday().' 00:00:00']);$readyMatchCount=(int)$readyQuery->fetchColumn();}
-if(matchAgendaFree()&&!$readyMatchCount&&!(int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status='live'")->fetchColumn()){
-    ob_start(); ?><div class="c-page"><div class="c-page-header"><h1 class="c-page-title">Partida em andamento</h1></div><div class="c-page-content"><?php flash_show(); ?><section class="c-card"><p>Nenhuma partida em andamento.</p><p>A partida aparecera aqui quando a escalacao estiver confirmada, com os detalhes e o botao Iniciar partida.</p><p>Os agendamentos e a preparacao do time ficam dentro de Amistoso.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Abrir competicoes</a></section></div></div><?php $content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
-}
-
-
-
 $currentMatch = $pdo->query("
     SELECT m.*, e.name AS event_name, c.name AS competition_name, c.type AS competition_type, c.context AS competition_context
     FROM matches m
@@ -95,21 +87,8 @@ if (!$currentMatch) {
     $currentMatch = null;
 }
 
-$nextMatch = null;
-if (!$currentMatch) {
-    $nextFilter=matchAgendaFree()?" AND m.preparation_state='confirmed' AND m.match_date>=? AND c.context='external' AND c.type='friendly'":" AND (COALESCE(c.context,'')<>'external' OR COALESCE(c.type,'')<>'friendly' OR (m.preparation_state='confirmed' AND m.match_date>=?))";
-    $nextQuery = $pdo->prepare("
-        SELECT m.*, e.name AS event_name, c.name AS competition_name, c.type AS competition_type, c.context AS competition_context
-        FROM matches m
-        LEFT JOIN match_events e ON e.id = m.event_id
-        LEFT JOIN competitions c ON c.id = m.competition_id
-        WHERE m.status = 'scheduled' {$nextFilter}
-        ORDER BY COALESCE(m.match_date, m.created_at) ASC
-        LIMIT 1
-    ");
-    $nextQuery->execute([matchAgendaToday().' 00:00:00']);
-    $nextMatch=$nextQuery->fetch(PDO::FETCH_ASSOC)?:null;
-}
+$nextMatch = !$currentMatch ? matchAgendaNext($pdo) : null;
+$nextReady=$nextMatch&&(!matchAgendaApplies($nextMatch)||($nextMatch['preparation_state']??'none')==='confirmed');
 
 if($currentMatch&&matchAgendaApplies($currentMatch)){
     $title='Partida em andamento';$rightSidebarEnabled=false;ob_start();require __DIR__.'/free_live.php';$content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';return;
@@ -146,7 +125,7 @@ ob_start();
 
 <div class="c-page <?= !matchAgendaFree()?'start-match-page':($nextMatch&&!$currentMatch?'free-prepared-match-page':'') ?>">
     <div class="c-live-compact-header">
-        <?php if(!matchAgendaFree()): ?><h1 class="c-page-title"><?= $currentMatch?'Partida em andamento':'Partidas' ?></h1><?php endif; ?>
+        <h1 class="c-page-title"><?= $currentMatch?'Partida em andamento':'Partidas' ?></h1>
         <?php if ($currentMatch): ?>
             <span class="c-live-pill">
                 <span>Partida</span>
@@ -157,8 +136,8 @@ ob_start();
             </span>
         <?php elseif ($nextMatch): ?>
             <span class="c-live-pill">
-                <span><?= matchAgendaApplies($nextMatch)?'Preparada':'Proxima' ?></span>
-                <b><?= matchAgendaApplies($nextMatch)?'Escalacao confirmada':'Agendada' ?></b>
+                <span><?= $nextReady?'Preparada':'Proxima' ?></span>
+                <b><?= htmlspecialchars(matchAgendaLabel($nextMatch)) ?></b>
                 <strong><?= htmlspecialchars($nextMatch['participant_a']) ?></strong>
                 <em>x</em>
                 <strong><?= htmlspecialchars($nextMatch['participant_b'] ?? '-') ?></strong>
@@ -172,18 +151,20 @@ ob_start();
     </div>
 
     <div class="c-page-content">
+        <?php flash_show(); ?>
         <?php if (isset($noticeMessages[$notice])): ?>
             <div class="c-alert <?= in_array($notice, ['invalid', 'not_found'], true) ? 'c-alert--error' : 'c-alert--success' ?>">
                 <?= htmlspecialchars($noticeMessages[$notice]) ?>
             </div>
         <?php endif; ?>
 
+        <?php if(!$nextMatch): ?><p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/agenda.php">Agenda e conferencias pendentes</a></p><?php endif; ?>
         <div class="c-live-shell">
             <?php if (!$currentMatch): ?>
                 <?php if ($nextMatch): ?>
                     <div class="c-next-match-card">
                         <div class="c-next-match-main">
-                            <span><?= matchAgendaApplies($nextMatch)?'Partida preparada':'Proxima partida' ?></span>
+                            <span><?= $nextReady?'Partida preparada':'Proxima partida do time' ?></span>
                             <strong><?= htmlspecialchars($nextMatch['participant_a']) ?> <small>x</small> <?= htmlspecialchars($nextMatch['participant_b'] ?? '-') ?></strong>
                         </div>
                         <div class="c-next-match-info">
@@ -202,16 +183,14 @@ ob_start();
                                 <strong><?= htmlspecialchars((string)($nextMatch['venue'] ?? '-')) ?></strong>
                             </div>
                         </div>
-                        <form action="<?= PROJECT_URL ?>/admin/partidas/start.php?id=<?= (int)$nextMatch['id'] ?>" method="POST" class="c-next-match-action">
-                            <?= csrf_field(); ?>
-                            <button class="c-btn-secondary c-live-finish-button" onclick="return confirm('Iniciar esta partida?');">
-                                Iniciar partida
-                            </button>
-                        </form>
+                        <div class="c-next-match-action">
+                        <?php if($nextReady): ?><form action="<?= PROJECT_URL ?>/admin/partidas/start.php?id=<?= (int)$nextMatch['id'] ?>" method="POST"><?= csrf_field() ?><button class="c-btn-secondary c-live-finish-button" onclick="return confirm('Iniciar esta partida?');">Iniciar partida</button></form>
+                        <?php else: ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/lineup.php?id=<?= (int)$nextMatch['id'] ?>"><?= ($nextMatch['preparation_state']??'none')==='draft'?'Continuar preparacao':'Preparar escalacao' ?></a><?php endif; ?>
+                        <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/agenda.php">Ver agenda completa</a></div>
                     </div>
-                    <?php if(matchAgendaApplies($nextMatch)) require __DIR__.'/prepared_lineup.php'; ?>
+                    <?php if($nextReady&&matchAgendaApplies($nextMatch)) require __DIR__.'/prepared_lineup.php'; ?>
                 <?php else: ?>
-                    <p>Nenhuma partida pronta para iniciar. Prepare e confirme a escalação no Amistoso.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Abrir competições</a>
+                    <p>Nenhuma partida agendada. Consulte a agenda ou crie um jogo dentro da sua competicao.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Abrir competições</a>
                 <?php endif; ?>
             <?php else: ?>
                 <form id="liveScoreForm" class="c-live-match" action="<?= PROJECT_URL ?>/admin/partidas/live_update.php?id=<?= (int)$currentMatch['id'] ?>" method="POST">

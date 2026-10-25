@@ -108,7 +108,7 @@ ob_start();
             <div class="c-form-grid">
                 <div class="c-form-group">
                     <label>Data e hora</label>
-                    <input type="datetime-local" name="match_date" class="c-input" required>
+                    <input type="datetime-local" name="match_date" aria-describedby="matchScheduleRule" class="c-input" required>
                 </div>
 
                 <div class="c-form-group">
@@ -181,7 +181,7 @@ ob_start();
                 <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/view.php?id=<?= (int)$competitionId ?>">Cancelar</a>
                 <button type="submit" class="c-btn-secondary football-form-save">Criar Partida</button>
             </footer>
-        </form>
+        <p id="matchScheduleRule" class="c-page-subtitle">Mantenha 2 horas entre os inicios agendados. A duracao real da partida e livre.</p></form>
     </div>
 </div>
 

@@ -5,7 +5,7 @@ require_once __DIR__.'/agenda_helpers.php';
 require_once __DIR__.'/free_match_helpers.php';
 require_once __DIR__.'/friendly_event_helpers.php';
 
-function matchLineupEnsureSchema(PDO $pdo): void
+function matchLineupEnsureSchema(PDO $pdo, bool $processTimeouts = true): void
 {
     friendlyEventEnsureSchema($pdo);
     $columns = $pdo->query("SHOW COLUMNS FROM matches")->fetchAll(PDO::FETCH_COLUMN);
@@ -149,6 +149,8 @@ function matchLineupEnsureSchema(PDO $pdo): void
         $pdo->exec("ALTER TABLE match_lineup ADD COLUMN override_position_id INT NULL AFTER slot_index");
         $pdo->exec("ALTER TABLE match_lineup ADD INDEX idx_match_lineup_override_position (override_position_id)");
     }
+    matchAgendaLifecycleSchema($pdo);
+    if($processTimeouts)matchAgendaProcessTimeouts($pdo);
 }
 
 function matchLineupModeLabel(?string $mode): string

@@ -1,55 +1,56 @@
 {
-    "name":  "partidas",
-    "label":  "Partidas",
-    "description":  "Motor de partidas usado pelas competicoes para criar amistosos e jogos vinculados.",
-    "version":  "0.5.0",
-    "type":  "project",
-    "kind":  "addon",
-    "attach_to":  [
-                      "competicoes"
-                  ],
-    "status":  "draft",
-    "category":  "Esporte",
-    "segments":  [
-                     "geral",
-                     "esporte"
-                 ],
-    "recommended_bases":  [
-                              "futebol"
-                          ],
-    "tags":  [
-                 "partidas",
-                 "eventos",
-                 "confrontos"
-             ],
-    "menu":  {
-                 "section":  "Gestao",
-                 "label":  "Partidas",
-                 "url":  "/admin/partidas/index.php",
-                 "key":  "partidas",
-                 "order":  5
-             },
-    "database":  {
-                     "schema":  "database/schema.sql",
-                     "tables":  [
-                                    "match_events",
-                                    "matches",
-                                    "match_confirmations",
-                                    "match_confirmation_logs",
-                                    "match_lineup",
-                                    "match_attendance",
-                                    "match_agenda_mutex",
-                                    "live_match_events"
-                                ]
-                 },
-    "copy":  [
-                 {
-                     "from":  "web/admin/partidas",
-                     "to":  "web/admin/partidas"
-                 },
-                 {
-                     "from":  "web/admin/player",
-                     "to":  "web/admin/player"
-                 }
-             ]
+    "name": "partidas",
+    "label": "Partidas",
+    "description": "Motor de partidas usado pelas competicoes para criar amistosos e jogos vinculados.",
+    "version": "0.6.0",
+    "type": "project",
+    "kind": "addon",
+    "attach_to": [
+        "competicoes"
+    ],
+    "status": "draft",
+    "category": "Esporte",
+    "segments": [
+        "geral",
+        "esporte"
+    ],
+    "recommended_bases": [
+        "futebol"
+    ],
+    "tags": [
+        "partidas",
+        "eventos",
+        "confrontos"
+    ],
+    "menu": {
+        "section": "Gestao",
+        "label": "Partidas",
+        "url": "/admin/partidas/index.php",
+        "key": "partidas",
+        "order": 5
+    },
+    "database": {
+        "schema": "database/schema.sql",
+        "tables": [
+            "match_events",
+            "matches",
+            "match_confirmations",
+            "match_confirmation_logs",
+            "match_lineup",
+            "match_attendance",
+            "match_agenda_mutex",
+            "live_match_events",
+            "match_lifecycle_logs"
+        ]
+    },
+    "copy": [
+        {
+            "from": "web/admin/partidas",
+            "to": "web/admin/partidas"
+        },
+        {
+            "from": "web/admin/player",
+            "to": "web/admin/player"
+        }
+    ]
 }

@@ -238,7 +238,8 @@ function classificationRebuildInternalCompetition(PDO $pdo, int $competitionId):
             ?: strcmp((string)$a['name'], (string)$b['name']);
     });
 
-    $pdo->beginTransaction();
+    $ownsTransaction=!$pdo->inTransaction();
+    if($ownsTransaction)$pdo->beginTransaction();
 
     try {
         $delete = $pdo->prepare("DELETE FROM classification_rows WHERE table_id = ?");
@@ -259,8 +260,9 @@ function classificationRebuildInternalCompetition(PDO $pdo, int $competitionId):
             ]);
         }
 
-        $pdo->commit();
+        if($ownsTransaction)$pdo->commit();
     } catch (Throwable $e) {
-        $pdo->rollBack();
+        if($ownsTransaction&&$pdo->inTransaction())$pdo->rollBack();
+        if(!$ownsTransaction)throw $e;
     }
 }

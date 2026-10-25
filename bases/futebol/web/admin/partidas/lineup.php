@@ -26,7 +26,7 @@ if (!$match) {
     exit('Partida nao encontrada.');
 }
 
-if(matchAgendaApplies($match)&&($match['status']==='review'||matchAgendaReview($match)))redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
+if($match['status']==='review'||(matchAgendaApplies($match)&&matchAgendaReview($match)))redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
 $agendaFlow=matchAgendaApplies($match);
 $lineupPresentation=$agendaFlow||!matchAgendaFree();
 $agendaCanEdit=!$agendaFlow||($match['status']==='scheduled'&&!matchAgendaReview($match)&&($match['preparation_state']??'none')!=='none'&&!matchAgendaBusy($pdo,$id));

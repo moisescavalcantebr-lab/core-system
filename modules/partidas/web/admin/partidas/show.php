@@ -28,7 +28,7 @@ if (!$match) {
 
 if(matchAgendaApplies($match)&&in_array($match['status'],['scheduled','live'],true))redirect(PROJECT_URL.'/admin/partidas/lineup.php?id='.$id);
 
-if(matchAgendaApplies($match)&&($match['status']==='review'||matchAgendaReview($match)))redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
+if($match['status']==='review'||(matchAgendaApplies($match)&&matchAgendaReview($match)))redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
 $statusLabels = [
     'scheduled' => 'Agendada',
     'live' => 'Em andamento',
@@ -279,6 +279,7 @@ if (!matchAgendaApplies($match) && $isFriendlyMatch && !$isInternalMatch && ($ma
 $title = 'Ver Partida';
 
 ob_start();
+if($match['status']==='canceled'&&!empty($match['cancellation_reason']))echo '<section class="c-card"><h2>Partida cancelada</h2><p>'.htmlspecialchars($match['cancellation_reason']).'</p><small>'.htmlspecialchars($match['canceled_at']??'').'</small></section>';
 ?>
 
 <div class="c-page <?= !matchAgendaFree()?'start-match-details-page':'' ?>">
@@ -785,6 +786,6 @@ img.c-match-field-avatar {
 </style>
 
 <?php
-if(friendlyEventsEnabled($match)){echo '<section class="c-card">';$eventMatch=$match;$eventReview=false;require __DIR__.'/friendly_event_history.php';echo '</section>';}
+if(friendlyEventHistoryAvailable($pdo,$match)){echo '<section class="c-card">';$eventMatch=$match;$eventReview=false;require __DIR__.'/friendly_event_history.php';echo '</section>';}
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';
