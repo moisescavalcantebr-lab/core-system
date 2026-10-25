@@ -79,6 +79,20 @@
 .start-lineup-page.is-training-lineup .c-lineup-info-list span{color:var(--text-secondary);font-size:11px;margin-bottom:5px}
 .start-lineup-page.is-training-lineup .c-lineup-history-button{display:inline-flex;align-items:center;min-height:38px;margin-top:12px;border-radius:7px}
 @media(max-width:700px){.start-lineup-page.is-training-lineup .c-match-lineup-internal-grid{grid-template-columns:1fr}.start-lineup-page.is-training-lineup .c-lineup-info-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Compact roster and match summary. */
+.match-preparation-page .agenda-lineup-controls{border-radius:12px;border-top:2px solid #38bdf8;background:linear-gradient(120deg,#38bdf809,transparent 70%),var(--card-bg,#0f172a);padding:14px}
+.match-preparation-page .match-preparation-details{gap:10px;margin-bottom:12px}
+.match-preparation-page .match-preparation-details>div{border:1px solid var(--border-color,#334155);border-radius:8px;padding:10px 12px;min-width:0;background:#0f172a55}
+.match-preparation-page .match-preparation-details>div:last-child{border-color:#34d39955;background:#34d39908}
+.match-preparation-page .match-preparation-details>div:last-child strong{color:#86efac}
+.match-preparation-page .agenda-actions{border-top:1px solid var(--border-color,#334155);padding-top:12px}
+.match-preparation-page .agenda-actions .c-btn-secondary{min-height:36px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:7px}
+.match-preparation-page .agenda-actions button[value=confirm]{border-color:#34d39977;background:#34d39912;color:#a7f3d0}
+.match-preparation-page .c-lineup-roster-panel{border-radius:10px;background:var(--card-bg,#0f172a)}
+@media(min-width:1101px){.match-preparation-page .c-match-lineup-grid{grid-template-columns:minmax(240px,.46fr) minmax(0,1fr)}.match-preparation-page .c-lineup-presence-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.match-preparation-page .c-lineup-player-card{padding:8px;gap:7px}}
+@media(min-width:801px) and (max-width:1100px){.match-preparation-page .c-lineup-presence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.match-preparation-page .c-lineup-player-card{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.match-preparation-page .agenda-lineup-controls{padding:10px}.match-preparation-page .match-preparation-details{gap:7px}.match-preparation-page .match-preparation-details>div{padding:9px}.match-preparation-page .agenda-actions>form{flex:1 1 140px}.match-preparation-page .agenda-actions button,.match-preparation-page .agenda-actions>a{width:100%;min-height:40px}}
 </style>
 <script>
 (function(){

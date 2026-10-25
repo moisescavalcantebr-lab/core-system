@@ -269,7 +269,7 @@ ob_start();
     <div class="c-page-content">
         <?php flash_show(); ?>
         <?php if($agendaFlow): ?>
-        <section class="c-card agenda-lineup-controls"><div class="match-preparation-details"><div><span>Competicao</span><strong><?= htmlspecialchars($match['competition_name']??'-') ?></strong></div><div><span>Data e hora</span><strong><?= htmlspecialchars($match['match_date']??'-') ?></strong></div><div><span>Local</span><strong><?= htmlspecialchars($match['venue']?:'A definir') ?></strong></div><div><span>Situacao</span><strong><?= htmlspecialchars(matchAgendaLabel($match)) ?></strong></div></div><div class="agenda-actions">
+        <section class="c-card agenda-lineup-controls"><div class="match-preparation-details"><div><span>Competição</span><strong><?= htmlspecialchars($match['competition_name']??'-') ?></strong></div><div><span>Data e hora</span><strong><?= !empty($match['match_date'])?htmlspecialchars(date('d/m/Y · H:i',strtotime($match['match_date']))):'A definir' ?></strong></div><div><span>Local</span><strong><?= htmlspecialchars($match['venue']?:'A definir') ?></strong></div><div><span>Situação</span><strong><?= htmlspecialchars(matchAgendaLabel($match)) ?></strong></div></div><div class="agenda-actions">
         <?php if(matchAgendaReview($match)): ?><p>Este jogo aguarda revisao e nao bloqueia outra preparacao.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= $id ?>">Revisar / finalizar</a>
         <?php elseif($match['status']==='live'): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php">Acompanhar partida em andamento</a>
         <?php elseif($match['status']==='scheduled'&&($match['preparation_state']??'none')==='none'): ?>
