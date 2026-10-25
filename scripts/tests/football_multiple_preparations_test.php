@@ -72,10 +72,12 @@ try {
     for($n=0;$n<6;$n++){$pdo->prepare("INSERT INTO matches(competition_id,participant_a,participant_b,match_date,status,lineup_mode) VALUES(?,'Meu Time',?,?,'scheduled','team_roster')")->execute([$n%2?2:1,'Adversario '.$n,$date->modify('+'.($n*2).' hours')->format('Y-m-d H:i:s')]);$ids[]=(int)$pdo->lastInsertId();}
     $reject=function(callable $fn,string $message){try{$fn();}catch(DomainException $e){return;}throw new RuntimeException($message);};
     foreach(array_slice($ids,0,4) as $id)matchAgendaAction($pdo,$id,'prepare');trackingCheck(matchAgendaPreparationCount($pdo)===4,'Nao permitiu quatro preparacoes');
+    $empty=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($empty,'Nenhuma partida pronta')&&!str_contains($empty,'form action="'.PROJECT_URL.'/admin/partidas/start.php')&&!str_contains($empty,'match-upcoming-panel'),'Partidas ainda lista agendamentos sem confirmacao');
+    matchAgendaAction($pdo,$ids[1],'confirm');trackingCheck((int)matchAgendaNextReady($pdo)['id']===$ids[1],'Primeira confirmada nao foi escolhida com anterior em rascunho');$readyOnly=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($readyOnly,'start.php?id='.$ids[1])&&!str_contains($readyOnly,'start.php?id='.$ids[0]),'Tela diverge da primeira pronta');
     $saved=[];foreach(array_slice($ids,0,4)as$id)$saved[$id]=$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$id.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
     $reject(fn()=>matchAgendaAction($pdo,$ids[4],'prepare'),'Permitiu quinta preparacao');
     matchAgendaAction($pdo,$ids[1],'confirm');trackingCheck(matchAgendaEditBegin($pdo,$ids[1]),'Nao editou preparacao paralela');$pdo->commit();matchAgendaAction($pdo,$ids[1],'confirm');matchAgendaAction($pdo,$ids[0],'confirm');
-    $list=trackingRoute($routes.'partidas/index.php');trackingCheck(substr_count($list,'class="match-upcoming-item"')===3&&substr_count($list,'form action="'.PROJECT_URL.'/admin/partidas/start.php')===1,'Lista nao limita quatro ou permite varios inicios');file_put_contents($root.'/_deploy/multiple-preparations-preview.html',$list);
+    $list=trackingRoute($routes.'partidas/index.php');trackingCheck(substr_count($list,'class="match-upcoming-item"')===0&&substr_count($list,'form action="'.PROJECT_URL.'/admin/partidas/start.php')===1,'Lista nao limita quatro ou permite varios inicios');file_put_contents($root.'/_deploy/multiple-preparations-preview.html',$list);
     $blocked=trackingRoute($routes.'partidas/lineup.php',[],['id'=>$ids[4]]);trackingCheck(str_contains($blocked,'4 partidas em preparacao')&&!str_contains($blocked,'Existe outra partida'),'Mensagem de limite incorreta');
     $reject(fn()=>matchAgendaAction($pdo,$ids[1],'start'),'Iniciou fora de ordem');matchAgendaAction($pdo,$ids[0],'start');$reject(fn()=>matchAgendaAction($pdo,$ids[1],'start'),'Permitiu dois jogos em andamento');
     // The live game no longer occupies a preparation slot; future lineups stay editable.
@@ -89,7 +91,8 @@ try {
     $processes=[];foreach($candidates as$id){$post=['_csrf'=>'test','id'=>$id,'action'=>'prepare'];$code='$_SERVER["REQUEST_METHOD"]="POST";$_POST='.var_export($post,true).';$_GET=[];$actor=1;require '.var_export($routes.'partidas/agenda_action.php',true).';';$proc=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);$processes[]=[$proc,$pipes];}
     foreach($processes as[$proc,$pipes]){$out=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);trackingCheck(proc_close($proc)===0&&$err==='','Falha de concorrencia '.$err);}
     trackingCheck(matchAgendaPreparationCount($pdo)===4,'Concorrencia ultrapassou quatro preparacoes');
-    echo "PASS: quatro preparacoes independentes, edicao com jogo ao vivo, limite atomico, snapshots preservados, lista de quatro e apenas um inicio cronologico.\n";
+    $pdo->exec("UPDATE matches SET status='scheduled',preparation_state='none',started_at=NULL");matchAgendaAction($pdo,$ids[0],'prepare');matchAgendaAction($pdo,$ids[1],'prepare');matchAgendaAction($pdo,$ids[1],'confirm');matchAgendaAction($pdo,$ids[1],'start');trackingCheck($pdo->query('SELECT status FROM matches WHERE id='.$ids[1])->fetchColumn()==='live'&&$pdo->query('SELECT preparation_state FROM matches WHERE id='.$ids[0])->fetchColumn()==='draft','Rascunho anterior bloqueou a primeira pronta');
+    echo "PASS: quatro preparacoes independentes, edicao com jogo ao vivo, limite atomico, snapshots preservados, sem agendamentos em Partidas e apenas uma partida pronta para iniciar.\n";
 } finally {
     $pdo->exec('DROP DATABASE IF EXISTS `'.$database.'`');
     if (is_dir($fixture)) {

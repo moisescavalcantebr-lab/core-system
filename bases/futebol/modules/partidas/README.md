@@ -95,3 +95,7 @@ No Campeonato, So placar usa a apresentacao simples do Gratis: placar e encerram
 Instalado agenda_futebol como addon de Competições/Partidas, com menu próprio e sem tabelas novas. Lista paginada e filtrada reúne agendamentos, jogos ao vivo e conferências; editar/excluir saem do painel da competição. A competição apresenta somente sua próxima partida no card central, sem ações, e mantém métricas e histórico. Partidas preserva a ordem global e as quatro preparações.
 
 Retirado teto global fixo de quatro agendamentos. Política opcional matches_scheduled_per_competition limita por competição, padrão 0 (sem teto específico). Criação e reagendamento conferem essa política sob a trava existente. Rotas de manutenção retornam à Agenda quando instalada, com fallback para a competição em instalações sem addon. agenda.php antigo redireciona à nova Agenda. Não há mudança de plano ou migração de dados.
+
+## Primeira partida pronta (0.10.0)
+
+Removida a lista secundária de agendamentos de Partidas. Preparação fica no addon Agenda. A escolha para iniciar e sua validação no servidor usam matchAgendaNextReady: primeira confirmada por data/id, ignorando rascunhos anteriores, preservando o fluxo legado de tipos ainda não adaptados (Treino). A tela vazia direciona à Agenda. Prévia da escalação confirmada e exclusividade de jogo em andamento preservadas. Sem alterações automáticas nos registros ou escalações.

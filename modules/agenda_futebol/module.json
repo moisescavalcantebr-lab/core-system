@@ -2,7 +2,7 @@
     "name": "agenda_futebol",
     "label": "Agenda",
     "description": "Centraliza os agendamentos e a manutencao dos jogos do time usando os registros de Partidas.",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "type": "project",
     "kind": "addon",
     "attach_to": [

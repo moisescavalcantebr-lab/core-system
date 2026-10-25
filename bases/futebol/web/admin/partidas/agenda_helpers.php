@@ -29,7 +29,7 @@ function matchAgendaAction(PDO $pdo,int $id,string $action):void{
   if($match['status']==='review')throw new DomainException('Partida em revisao. Confira, reagende ou cancele.');
   if($match['status']!=='scheduled')throw new DomainException('Esta partida nao permite preparar a escalacao.');
   if($action!=='release'&&matchAgendaReview($match))throw new DomainException('Partida em revisao. Reagende ou registre o resultado e finalize.');
-  if($action==='start'){if(matchAgendaBusy($pdo,$id))throw new DomainException('Encerre a partida em andamento antes de iniciar outra.');matchAgendaRequireNext($pdo,$id);}
+  if($action==='start'){if(matchAgendaBusy($pdo,$id))throw new DomainException('Encerre a partida em andamento antes de iniciar outra.');if($match['preparation_state']!=='confirmed')throw new DomainException('Confirme a escalacao antes de iniciar.');matchAgendaRequireNext($pdo,$id);}
   if(in_array($action,['prepare','refresh'],true)&&$match['preparation_state']==='none'&&matchAgendaPreparationCount($pdo)>=4)throw new DomainException('Limite de 4 partidas em preparacao. Desfaça uma preparacao ou encerre um jogo para liberar outra.');
   if($action==='release'){$pdo->prepare("UPDATE matches SET preparation_state='none' WHERE id=?")->execute([$id]);}
   elseif($action==='prepare'||$action==='refresh'){

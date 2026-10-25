@@ -87,7 +87,7 @@ if (!$currentMatch) {
     $currentMatch = null;
 }
 
-$nextMatch = !$currentMatch ? matchAgendaNext($pdo) : null;
+$nextMatch = !$currentMatch ? matchAgendaNextReady($pdo) : null;
 $nextReady=$nextMatch&&(!matchAgendaApplies($nextMatch)||($nextMatch['preparation_state']??'none')==='confirmed');
 
 if($currentMatch&&matchAgendaApplies($currentMatch)){
@@ -150,7 +150,6 @@ ob_start();
             </div>
         <?php endif; ?>
 
-        <?php if(!$nextMatch): ?><p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Competições e conferências pendentes</a></p><?php endif; ?>
         <div class="c-live-shell">
             <?php if (!$currentMatch): ?>
                 <?php if ($nextMatch): ?>
@@ -182,7 +181,7 @@ ob_start();
                     </div>
                     <?php if($nextReady&&matchAgendaApplies($nextMatch)) require __DIR__.'/prepared_lineup.php'; ?>
                 <?php else: ?>
-                    <p>Nenhuma partida agendada. Crie um jogo dentro da sua competição.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Abrir competições</a>
+                    <p>Nenhuma partida pronta para iniciar. Prepare e confirme a escalação na Agenda.</p><a class="c-btn-secondary" href="<?= matchAgendaHasAddon()?PROJECT_URL.'/admin/agenda/index.php':PROJECT_URL.'/admin/competicoes/index.php' ?>">Preparar na Agenda</a>
                 <?php endif; ?>
             <?php else: ?>
                 <form id="liveScoreForm" class="c-live-match" action="<?= PROJECT_URL ?>/admin/partidas/live_update.php?id=<?= (int)$currentMatch['id'] ?>" method="POST">
@@ -1032,7 +1031,6 @@ ob_start();
 @media(max-width:1050px){.c-page .match-next-summary{grid-template-columns:minmax(0,1fr) auto}.match-next-summary .c-next-match-main{grid-column:1/-1}.match-next-summary .c-next-match-action{min-width:160px}}
 @media(max-width:620px){.c-page .match-next-summary{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}.match-next-summary .c-next-match-info{grid-template-columns:repeat(2,minmax(0,1fr))}.match-next-summary .c-next-match-info>div:first-child{grid-column:1/-1}.match-next-summary .c-next-match-action{min-width:0}}
 </style>
-<?php require __DIR__.'/upcoming_matches.php'; ?>
 <?php
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';

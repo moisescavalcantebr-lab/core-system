@@ -68,15 +68,15 @@ try {
     $pdo->exec("INSERT INTO live_match_events(match_id,player_id,event_type,team_key,created_by_user_id) VALUES(0,1,'goal','team_1',991)");$legacy=$pdo->query('SELECT * FROM live_match_events WHERE match_id=0')->fetch(PDO::FETCH_ASSOC);friendlyEventEnsureSchema($pdo);trackingCheck($pdo->query('SELECT * FROM live_match_events WHERE match_id=0')->fetch(PDO::FETCH_ASSOC)===$legacy,'Migracao de enum alterou evento antigo');
     $project=['plan_name'=>'Plano Start','billing_cycle'=>'monthly'];
     file_put_contents($fixture.'/app/bootstrap/project_bootstrap.php','function getSetting($key,$default=null){return $key==="friendly_cards_enabled"&&is_file(PROJECT_PATH."/cards-setting")?trim(file_get_contents(PROJECT_PATH."/cards-setting")):$default;}',FILE_APPEND);
-    $pdo->exec("REPLACE INTO competitions(id,name,context,type,status) VALUES(1,'Amistoso','external','friendly','active'),(2,'Copa','external','cup','active'),(3,'Treino','internal','training','active')");
+    $pdo->exec("REPLACE INTO competitions(id,name,context,type,status) VALUES(1,'Amistoso','external','friendly','active'),(2,'Copa','external','championship','active'),(3,'Treino','internal','training','active')");
     $future=matchAgendaNow()->modify('+3 days')->setTime(10,0);
     $insert=function(int $competition,DateTimeImmutable $date,string $status='scheduled',string $prep='none')use($pdo):int{
         $pdo->prepare('INSERT INTO matches(competition_id,participant_a,participant_b,match_date,status,preparation_state) VALUES(?,?,?,?,?,?)')->execute([$competition,'Sabia FC','Visitante '.$competition,$date->format('Y-m-d H:i:s'),$status,$prep]);return (int)$pdo->lastInsertId();
     };
-    $first=$insert(1,$future);$later=$insert(2,$future->modify('+2 hours'),'scheduled','confirmed');
+    $first=$insert(1,$future);$later=$insert(2,$future->modify('+2 hours'),'scheduled','none');
     $read=fn(int $id)=>matchAgendaGet($pdo,$id);
     trackingCheck((int)matchAgendaNext($pdo)['id']===$first,'Jogo posterior preparado passou a frente do anterior');
-    $page=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($page,'Preparar escalacao')&&!str_contains($page,'start.php?id='.$later),'Proxima partida vazia ou inicio posterior liberado');file_put_contents($root.'/_deploy/agenda-next-preview.html',$page);
+    $page=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($page,'Nenhuma partida pronta')&&!str_contains($page,'start.php?id='.$later),'Proxima partida vazia ou inicio posterior liberado');file_put_contents($root.'/_deploy/agenda-next-preview.html',$page);
     $agenda=trackingRoute($routes.'competicoes/view.php',[],['id'=>1]);trackingCheck(str_contains($agenda,'Próxima partida da competição')&&!str_contains($agenda,'Ver na agenda')&&!str_contains($agenda,'Visitante 2'),'Competicao nao manteve apenas seus agendamentos');file_put_contents($root.'/_deploy/agenda-central-preview.html',$agenda);
     trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda.php'),'REDIRECT:'.PROJECT_URL.'/admin/partidas/index.php'),'Link antigo nao redireciona');
     trackingRoute($routes.'partidas/start.php',['_csrf'=>'test'],['id'=>$later]);trackingCheck($read($later)['status']==='scheduled','Iniciou jogo posterior por POST direto');
@@ -118,7 +118,7 @@ try {
     $pdo->exec("INSERT INTO classification_tables(competition_id,name,active_fields,status) VALUES(3,'Ranking treino','[\"name\",\"points\"]','active')");
     $final=freeMatchAction($pdo,$late,['action'=>'finalize_review','revision'=>(string)$read($late)['live_revision'],'score_a'=>'1','score_b'=>'0','attendance_reviewed'=>'1','player_ids'=>[1,2]],991);trackingCheck($final['status']==='finished'&&(int)$pdo->query('SELECT COUNT(*) FROM match_attendance WHERE status=\'present\'')->fetchColumn()===2,'Conferencia de timeout nao validou participacao');
     // Free also sees unprepared next match, but no cards/field.
-    $pdo->exec("UPDATE matches SET status='canceled' WHERE status IN ('live','scheduled')");$freeId=$insert(1,$future);file_put_contents($fixture.'/test-plan','Plano Gratis');$project=['plan_name'=>'Plano Gratis','billing_cycle'=>'free'];$freePage=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($freePage,'Preparar escalacao'),'Gratis continua vazio sem escalacao');
+    $pdo->exec("UPDATE matches SET status='canceled' WHERE status IN ('live','scheduled')");$freeId=$insert(1,$future);file_put_contents($fixture.'/test-plan','Plano Gratis');$project=['plan_name'=>'Plano Gratis','billing_cycle'=>'free'];$freePage=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($freePage,'Nenhuma partida pronta'),'Gratis continua vazio sem escalacao');
     matchAgendaAction($pdo,$freeId,'prepare');matchAgendaAction($pdo,$freeId,'confirm');matchAgendaAction($pdo,$freeId,'start');$freeLive=trackingRoute($routes.'partidas/index.php');trackingCheck(!str_contains($freeLive,'name="yellow_cards_a"')&&!str_contains($freeLive,'Placar e campo'),'Gratis recebeu cartoes ou campo');
     file_put_contents($root.'/_deploy/agenda-free-live-preview.html',$freeLive);
     echo "PASS: agenda global, filtros, ordem cronologica, intervalo 2h, Time1, placar simples, cartoes por plano, timeout 24h, revisao sem pontos, cancelamento auditado, reagendamento e preservacao financeira.\n";

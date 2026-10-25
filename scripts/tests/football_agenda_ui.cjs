@@ -11,7 +11,7 @@ if(name==='friendly-dashboard'){
  assert.equal(await page.getByRole('link',{name:'Ver finalizadas',exact:true}).count(),1);
 }
 if(name==='prepared-match'){assert.equal(await page.locator('.prepared-lineup .c-lineup-token').count(),2);assert.equal(await page.locator('.prepared-reserve-player').count(),1);assert.equal(await page.locator('.prepared-lineup form').count(),0);assert(await page.getByRole('link',{name:'Revisar escalação',exact:true}).isVisible());assert.equal(await page.locator('form[action*="start.php"]').count(),1);assert((await page.locator('body').innerText()).includes('Partida preparada'));assert((await page.locator('body').innerText()).includes('Competição'));assert((await page.locator('body').innerText()).includes('Local'));}
-if(name==='agenda'){assert.equal(await page.locator('.agenda-section').count(),0);assert((await page.locator('body').innerText()).includes('Continuar preparacao'));assert.equal(await page.locator('a[href*="/partidas/create.php"]').count(),0);}
+if(name==='agenda'){assert.equal(await page.locator('.agenda-section').count(),0);assert((await page.locator('body').innerText()).includes('Nenhuma partida pronta'));assert.equal(await page.locator('a[href*="/partidas/create.php"]').count(),0);}
 if(name==='competition-agenda'){assert((await page.locator('body').innerText()).includes('Próxima partida da competição'));assert.equal(await page.getByRole('link',{name:'Ver na agenda',exact:true}).count(),0);assert.equal(await page.getByRole('link',{name:'Escalar / preparar na agenda',exact:true}).count(),0);}
 if(name==='preparation-pending'){assert(await page.locator('[value=prepare]').isVisible());assert.equal(await page.locator('.c-lineup-token').count(),0);assert.equal(await page.locator('[value=confirm]').count(),0);}
 

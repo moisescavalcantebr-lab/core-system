@@ -35,8 +35,12 @@ function matchAgendaUpcoming(PDO $pdo,int $limit=4):array {
     $q=$pdo->prepare("SELECT m.*,c.name AS competition_name,c.context AS competition_context,c.type AS competition_type FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.status='scheduled' AND (m.match_date IS NULL OR m.match_date>?) {$filter} ORDER BY m.match_date IS NULL,m.match_date,m.id LIMIT {$limit}");$q->execute([matchAgendaCutoff()]);return $q->fetchAll(PDO::FETCH_ASSOC);
 }
 function matchAgendaNext(PDO $pdo):?array{return matchAgendaUpcoming($pdo,1)[0]??null;}
+function matchAgendaNextReady(PDO $pdo):?array {
+    $filter=matchAgendaFree()?" AND c.context='external' AND c.type='friendly'":'';
+    $q=$pdo->prepare("SELECT m.*,c.name AS competition_name,c.context AS competition_context,c.type AS competition_type FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.status='scheduled' AND (m.match_date IS NULL OR m.match_date>?) AND (m.preparation_state='confirmed' OR COALESCE(c.context,'')<>'external' OR COALESCE(c.type,'') NOT IN ('friendly','championship')) {$filter} ORDER BY m.match_date IS NULL,m.match_date,m.id LIMIT 1");$q->execute([matchAgendaCutoff()]);return $q->fetch(PDO::FETCH_ASSOC)?:null;
+}
 function matchAgendaRequireNext(PDO $pdo,int $id): void {
-    $next=matchAgendaNext($pdo);if(!$next||(int)$next['id']!==$id)throw new DomainException('Prepare ou encerre a partida anterior primeiro. Consulte a proxima partida em Partidas.');
+    $next=matchAgendaNextReady($pdo);if(!$next||(int)$next['id']!==$id)throw new DomainException('Inicie a primeira partida pronta por ordem de data. Consulte Partidas.');
 }
 /** Serialize creation/edit with matchAgendaLock before calling this guard. */
 function matchAgendaValidateSchedule(PDO $pdo,string $date,int $except=0): string {

@@ -250,7 +250,7 @@ try {
     trackingRoute($routes.'partidas/agenda_action.php',$nextPost);
     trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$nextAgenda)->fetchColumn()==='draft','Revisao bloqueou proxima partida');
     $agendaView=trackingRoute($routes.'partidas/index.php');
-    trackingCheck(str_contains($agendaView,'Continuar preparacao')&&!str_contains($agendaView,'Revisoes pendentes'),'Partidas ainda lista os agendamentos');
+    trackingCheck(str_contains($agendaView,'Nenhuma partida pronta')&&!str_contains($agendaView,'Revisoes pendentes'),'Partidas ainda lista os agendamentos');
     $competitionAgenda=trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);trackingCheck(str_contains($competitionAgenda,'Próxima partida da competição')&&!str_contains($competitionAgenda,'class="friendly-agenda-actions"')&&!str_contains($competitionAgenda,'Escalar / preparar na agenda'),'Amistoso sem agendamentos e revisoes');file_put_contents($root.'/_deploy/football-competition-agenda-preview.html',$competitionAgenda);
     file_put_contents($root.'/_deploy/football-agenda-preview.html',$agendaView);
     $pdo->exec('UPDATE match_confirmations SET finance_entry_id=999 WHERE match_id='.$friendlyMatchId);
