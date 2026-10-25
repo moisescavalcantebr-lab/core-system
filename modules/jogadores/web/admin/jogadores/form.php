@@ -1,4 +1,4 @@
-<div class="c-page">
+<div class="c-page football-form-page">
 
     <div class="c-page-header">
         <div>
@@ -13,7 +13,7 @@
 
     <div class="c-page-content">
 
-        <form action="<?= htmlspecialchars($formAction) ?>" method="POST" class="c-card" enctype="multipart/form-data">
+        <form action="<?= htmlspecialchars($formAction) ?>" method="POST" class="football-form football-player-form" enctype="multipart/form-data">
 
             <?= csrf_field(); ?>
 
@@ -23,30 +23,9 @@
                 $playerHasAccess = !empty($player['user_id']) && (string)($player['user_status'] ?? '') === 'active';
             ?>
 
-            <?php if ($playerAccessAvailable): ?>
-                <div class="c-form-group">
-                    <label>
-                        <input type="checkbox" name="player_access_enabled" value="1" <?= $playerHasAccess ? 'checked' : '' ?> id="playerAccessToggle">
-                        Vincular acesso do jogador
-                    </label>
-                    <small>Disponivel a partir do Start. Para conta existente, informe a senha da conta para confirmar o vinculo.</small>
-                </div>
-            <?php else: ?>
-                <div class="c-form-group">
-                    <span class="c-badge c-badge--neutral">Acesso: Admin</span>
-                    <small>No Gratis, o jogador fica ativo apenas para gerenciamento do admin. Acesso do jogador libera no Start.</small>
-                </div>
-            <?php endif; ?>
-
-            <?php if (!empty($player['id']) && !empty($player['user_id'])): ?>
-                <div class="c-form-group">
-                    <label>
-                        <input type="checkbox" name="remove_user_link" value="1">
-                        Remover vinculo com usuario
-                    </label>
-                </div>
-            <?php endif; ?>
-
+            <section class="c-card football-form-section">
+                <header class="football-form-section-title"><h2>Identificação</h2><p>Nome, contato e imagem do jogador.</p></header>
+                <div class="c-form-grid football-player-identity-grid">
             <div class="c-form-group" id="playerNameField">
                 <label>Nome</label>
                 <input type="text" name="name" class="c-input" value="<?= htmlspecialchars((string)$player['name']) ?>">
@@ -66,6 +45,11 @@
             </div>
 
             <div class="c-form-group">
+                <label>WhatsApp</label>
+                <input type="text" name="whatsapp" class="c-input" value="<?= htmlspecialchars((string)($player['whatsapp'] ?? '')) ?>">
+            </div>
+
+            <div class="c-form-group football-form-wide">
                 <label>Avatar</label>
                 <?php if (!empty($player['avatar'])): ?>
                     <div class="c-player-form-avatar-preview">
@@ -80,32 +64,11 @@
                 <small>Imagem opcional para aparecer no card do jogador.</small>
             </div>
 
-            <div class="c-form-grid" id="playerAccessFields" <?= $playerAccessAvailable ? '' : 'style="display:none;"' ?>>
-                <div class="c-form-group">
-                    <label>Usuário</label>
-                    <input
-                        type="text"
-                        name="username"
-                        class="c-input"
-                        value="<?= htmlspecialchars((string)($player['username'] ?? '')) ?>"
-                        maxlength="30"
-                        pattern="[a-z0-9._-]{3,30}"
-                        title="Use 3 a 30 caracteres: letras minusculas, numeros, ponto, hifen ou underline. Sem espacos."
-                    >
                 </div>
+            </section>
 
-                <div class="c-form-group">
-                    <label>Senha <?= empty($player['id']) ? '' : '(preencha para alterar)' ?></label>
-                    <input type="password" name="password" class="c-input" placeholder="<?= empty($player['id']) ? 'Padrao: 1234' : '' ?>">
-                    <small>Se o usuário já existir, informe a senha atual dele para confirmar o vínculo.</small>
-                </div>
-            </div>
-
-            <div class="c-form-group">
-                <label>WhatsApp</label>
-                <input type="text" name="whatsapp" class="c-input" value="<?= htmlspecialchars((string)($player['whatsapp'] ?? '')) ?>">
-            </div>
-
+            <section class="c-card football-form-section">
+                <header class="football-form-section-title"><h2>Dados do elenco</h2><p>Posição, camisa e informações do jogador no time.</p></header>
             <div class="c-form-grid">
                 <div class="c-form-group">
                 <label>Posição principal</label>
@@ -167,14 +130,62 @@
                         <option value="both" <?= ($player['dominant_foot'] ?? '') === 'both' ? 'selected' : '' ?>>Ambos</option>
                     </select>
                 </div>
-            </div>
-
             <div class="c-form-group">
                 <label>Status</label>
                 <select name="status" class="c-input">
                     <option value="active" <?= ($player['status'] ?? '') === 'active' ? 'selected' : '' ?>>Ativo</option>
                     <option value="inactive" <?= ($player['status'] ?? '') === 'inactive' ? 'selected' : '' ?>>Inativo</option>
                 </select>
+            </div>
+
+            </div>
+            </section>
+
+            <section class="c-card football-form-section">
+                <header class="football-form-section-title"><h2>Acesso e permissões</h2><p>Configurações de acesso vinculadas ao jogador.</p></header>
+            <?php if ($playerAccessAvailable): ?>
+                <div class="c-form-group">
+                    <label>
+                        <input type="checkbox" name="player_access_enabled" value="1" <?= $playerHasAccess ? 'checked' : '' ?> id="playerAccessToggle">
+                        Vincular acesso do jogador
+                    </label>
+                    <small>Disponivel a partir do Start. Para conta existente, informe a senha da conta para confirmar o vinculo.</small>
+                </div>
+            <?php else: ?>
+                <div class="c-form-group">
+                    <span class="c-badge c-badge--neutral">Acesso: Admin</span>
+                    <small>No Gratis, o jogador fica ativo apenas para gerenciamento do admin. Acesso do jogador libera no Start.</small>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($player['id']) && !empty($player['user_id'])): ?>
+                <div class="c-form-group">
+                    <label>
+                        <input type="checkbox" name="remove_user_link" value="1">
+                        Remover vinculo com usuario
+                    </label>
+                </div>
+            <?php endif; ?>
+
+            <div class="c-form-grid" id="playerAccessFields" <?= $playerAccessAvailable ? '' : 'style="display:none;"' ?>>
+                <div class="c-form-group">
+                    <label>Usuário</label>
+                    <input
+                        type="text"
+                        name="username"
+                        class="c-input"
+                        value="<?= htmlspecialchars((string)($player['username'] ?? '')) ?>"
+                        maxlength="30"
+                        pattern="[a-z0-9._-]{3,30}"
+                        title="Use 3 a 30 caracteres: letras minusculas, numeros, ponto, hifen ou underline. Sem espacos."
+                    >
+                </div>
+
+                <div class="c-form-group">
+                    <label>Senha <?= empty($player['id']) ? '' : '(preencha para alterar)' ?></label>
+                    <input type="password" name="password" class="c-input" placeholder="<?= empty($player['id']) ? 'Padrao: 1234' : '' ?>">
+                    <small>Se o usuário já existir, informe a senha atual dele para confirmar o vínculo.</small>
+                </div>
             </div>
 
             <div class="c-form-group">
@@ -187,14 +198,24 @@
                 <?php endif; ?>
             </div>
 
+            </section>
+
+            <section class="c-card football-form-section">
+                <header class="football-form-section-title"><h2>Observações</h2><p>Informações adicionais para a administração do time.</p></header>
             <div class="c-form-group">
                 <label>Observacoes</label>
                 <textarea name="notes" class="c-input" rows="5"><?= htmlspecialchars((string)($player['notes'] ?? '')) ?></textarea>
             </div>
 
-            <button type="submit" class="c-btn-secondary">
+            </section>
+
+            <footer class="football-form-actions">
+                <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/jogadores/index.php">Cancelar</a>
+            <button type="submit" class="c-btn-secondary football-form-save">
                 <?= htmlspecialchars($submitLabel) ?>
             </button>
+
+            </footer>
 
         </form>
 
@@ -221,7 +242,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const syncAccessFields = function () {
-        const accessEnabled = !accessToggle || accessToggle.checked;
+        const accessEnabled = !!accessToggle && accessToggle.checked;
         accessFields.style.display = accessEnabled ? '' : 'none';
     };
 

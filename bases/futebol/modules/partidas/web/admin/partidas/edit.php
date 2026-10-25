@@ -74,8 +74,10 @@ ob_start();
         <?php flash_show(); ?>
         <?php if(matchAgendaReview($match)): ?><p class="c-alert c-alert--info">Revisao pendente: corrija a data para reagendar ou informe os dois placares e finalize. Este jogo nao bloqueia a preparacao de outro.</p><?php endif; ?>
 
-        <form action="<?= PROJECT_URL ?>/admin/partidas/update.php?id=<?= (int)$match['id'] ?>" method="POST" class="c-card">
+        <form action="<?= PROJECT_URL ?>/admin/partidas/update.php?id=<?= (int)$match['id'] ?>" method="POST" class="c-card football-form">
             <?= csrf_field(); ?>
+
+            <header class="football-form-section-title"><h2>Dados da partida</h2><p>Confira os times, a data e o local do jogo.</p></header>
 
             <div class="c-form-grid">
                 <div class="c-form-group">

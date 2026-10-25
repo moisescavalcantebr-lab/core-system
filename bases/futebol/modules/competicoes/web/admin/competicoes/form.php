@@ -45,8 +45,10 @@ if ($context === 'external' && !array_key_exists($type, $externalTypes)) {
 $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ranking', 'other'];
 ?>
 
-<form action="<?= htmlspecialchars($formAction) ?>" method="POST" class="c-card <?= !competitionFreeFriendlyOnly()?'football-start-competition-form':'' ?>">
+<form action="<?= htmlspecialchars($formAction) ?>" method="POST" class="c-card football-form <?= !competitionFreeFriendlyOnly()?'football-start-competition-form':'' ?>">
     <?= csrf_field(); ?>
+
+    <header class="football-form-section-title"><h2>Dados da competição</h2><p>Identificação e período dos jogos.</p></header>
 
     <div class="c-form-grid">
         <div class="c-form-group">

@@ -72,9 +72,11 @@ ob_start();
         <?php flash_show(); ?>
 
         <?php if($isFriendlyMatch&&matchAgendaFree()): ?><p class="c-muted">A escalacao sera definida depois, na pagina Partidas, usando Meu Time como ponto de partida.</p><?php endif; ?>
-        <form action="<?= PROJECT_URL ?>/admin/partidas/store.php" method="POST" class="c-card">
+        <form action="<?= PROJECT_URL ?>/admin/partidas/store.php" method="POST" class="c-card football-form">
             <?= csrf_field(); ?>
             <input type="hidden" name="competition_id" value="<?= (int)$competitionId ?>">
+
+            <header class="football-form-section-title"><h2>Dados da partida</h2><p>Confira os times, a data e o local do jogo.</p></header>
 
             <div class="c-form-grid">
                 <div class="c-form-group">
