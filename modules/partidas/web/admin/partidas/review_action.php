@@ -24,4 +24,4 @@ try{
     }else throw new DomainException('Acao invalida.');
     $pdo->commit();flash('success','Partida atualizada. Os registros financeiros foram preservados.');
 }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash('error',$e instanceof DomainException?$e->getMessage():'Nao foi possivel atualizar. Reabra a partida.');redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);}
-redirect(PROJECT_URL.'/admin/partidas/agenda.php');
+redirect(matchAgendaHome($pdo,$id));

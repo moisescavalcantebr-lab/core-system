@@ -134,15 +134,7 @@ ob_start();
                 <em>x</em>
                 <strong><?= htmlspecialchars($currentMatch['participant_b'] ?? '-') ?></strong>
             </span>
-        <?php elseif ($nextMatch): ?>
-            <span class="c-live-pill">
-                <span><?= $nextReady?'Preparada':'Proxima' ?></span>
-                <b><?= htmlspecialchars(matchAgendaLabel($nextMatch)) ?></b>
-                <strong><?= htmlspecialchars($nextMatch['participant_a']) ?></strong>
-                <em>x</em>
-                <strong><?= htmlspecialchars($nextMatch['participant_b'] ?? '-') ?></strong>
-            </span>
-        <?php else: ?>
+        <?php elseif (!$nextMatch): ?>
             <span class="c-live-pill">
                 <span>Partida</span>
                 <b>Nenhuma em andamento</b>
@@ -158,11 +150,11 @@ ob_start();
             </div>
         <?php endif; ?>
 
-        <?php if(!$nextMatch): ?><p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/agenda.php">Agenda e conferencias pendentes</a></p><?php endif; ?>
+        <?php if(!$nextMatch): ?><p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Competições e conferências pendentes</a></p><?php endif; ?>
         <div class="c-live-shell">
             <?php if (!$currentMatch): ?>
                 <?php if ($nextMatch): ?>
-                    <div class="c-next-match-card">
+                    <div class="c-next-match-card match-next-summary">
                         <div class="c-next-match-main">
                             <span><?= $nextReady?'Partida preparada':'Proxima partida do time' ?></span>
                             <strong><?= htmlspecialchars($nextMatch['participant_a']) ?> <small>x</small> <?= htmlspecialchars($nextMatch['participant_b'] ?? '-') ?></strong>
@@ -186,11 +178,11 @@ ob_start();
                         <div class="c-next-match-action">
                         <?php if($nextReady): ?><form action="<?= PROJECT_URL ?>/admin/partidas/start.php?id=<?= (int)$nextMatch['id'] ?>" method="POST"><?= csrf_field() ?><button class="c-btn-secondary c-live-finish-button" onclick="return confirm('Iniciar esta partida?');">Iniciar partida</button></form>
                         <?php else: ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/lineup.php?id=<?= (int)$nextMatch['id'] ?>"><?= ($nextMatch['preparation_state']??'none')==='draft'?'Continuar preparacao':'Preparar escalacao' ?></a><?php endif; ?>
-                        <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/agenda.php">Ver agenda completa</a></div>
+                        <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/view.php?id=<?= (int)$nextMatch['competition_id'] ?>">Ver competição</a></div>
                     </div>
                     <?php if($nextReady&&matchAgendaApplies($nextMatch)) require __DIR__.'/prepared_lineup.php'; ?>
                 <?php else: ?>
-                    <p>Nenhuma partida agendada. Consulte a agenda ou crie um jogo dentro da sua competicao.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Abrir competições</a>
+                    <p>Nenhuma partida agendada. Crie um jogo dentro da sua competição.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/index.php">Abrir competições</a>
                 <?php endif; ?>
             <?php else: ?>
                 <form id="liveScoreForm" class="c-live-match" action="<?= PROJECT_URL ?>/admin/partidas/live_update.php?id=<?= (int)$currentMatch['id'] ?>" method="POST">
@@ -1034,6 +1026,9 @@ ob_start();
 @media(max-width:760px){.start-match-page .c-live-match{grid-template-columns:1fr}.start-match-page .c-live-panel,.start-match-page .c-next-match-card{padding:16px}.start-match-page .c-counter-btn{min-height:44px;min-width:36px}.start-match-page .c-btn-secondary{min-height:44px}.start-match-page .c-live-scoreboard{grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);gap:6px}.start-match-page .c-live-counter{grid-template-columns:34px minmax(0,1fr) 34px;gap:4px}.start-match-page .c-live-card-controls{gap:8px}.start-match-page .c-live-card-control{min-width:0}}
 </style>
 <?php endif; ?>
+<style>
+.c-page .match-next-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;max-width:680px;margin:0 auto;padding:24px;border:1px solid var(--border-color,#334155);border-top:2px solid #38bdf8;border-radius:12px;background:linear-gradient(145deg,#38bdf80b,transparent 70%),var(--card-bg,#0f172a);box-sizing:border-box;width:100%}.match-next-summary .c-next-match-main{border:0;background:transparent;text-align:center;padding:0;gap:12px}.match-next-summary .c-next-match-main>span{font-size:12px}.match-next-summary .c-next-match-main strong{font-size:22px;line-height:1.5;overflow-wrap:anywhere}.match-next-summary .c-next-match-info{gap:10px}.match-next-summary .c-next-match-info>div{border-radius:8px;padding:12px;min-width:0;overflow-wrap:anywhere}.match-next-summary .c-next-match-info strong{font-size:13px;line-height:1.5}.match-next-summary .c-next-match-action{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;border:0;background:transparent;padding:0}.match-next-summary .c-next-match-action form{margin:0}.match-next-summary .c-next-match-action .c-btn-secondary{text-align:center;min-height:42px;display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;box-sizing:border-box}.match-next-summary .c-next-match-action>a:first-child{border-color:#38bdf877;background:#38bdf810}.c-live-shell:has(>.match-next-summary){padding:0;border:0;background:transparent}@media(max-width:620px){.c-page .match-next-summary{padding:18px;gap:16px}.match-next-summary .c-next-match-main strong{font-size:19px}.match-next-summary .c-next-match-info{grid-template-columns:repeat(2,minmax(0,1fr))}.match-next-summary .c-next-match-info>div:first-child{grid-column:1/-1}.match-next-summary .c-next-match-action>*{flex:1}.match-next-summary .c-next-match-action form button{width:100%}}
+</style>
 <?php
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';

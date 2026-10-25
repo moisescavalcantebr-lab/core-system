@@ -231,7 +231,7 @@ $title = 'Ver Competicao';
 ob_start();
 ?>
 
-<div class="c-page <?= $friendlyDashboard?'friendly-dashboard':(!matchAgendaFree()?'football-start-dashboard':'') ?>">
+<div class="c-page competition-simple-overview <?= $friendlyDashboard?'friendly-dashboard':(!matchAgendaFree()?'football-start-dashboard':'') ?>">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars((string)$competition['name']) ?></h1>
@@ -381,8 +381,6 @@ ob_start();
                     <?php endif; ?>
                 <?php endif; ?>
             </div>
-
-            <div class="c-card c-next-match-card"><div class="c-next-match-header"><div><h3>Agenda da competicao</h3><p>Os jogos desta competicao fazem parte da agenda central do time.</p></div></div><p><strong><?= count($scheduledMatches) ?></strong> partida(s) agendada(s).</p><div class="c-next-match-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/agenda.php?competition_id=<?= (int)$competition['id'] ?>">Ver na agenda</a><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php">Proxima partida do time</a></div></div>
 
             <div class="c-card c-history-card">
                 <h3>Histórico</h3>
@@ -723,6 +721,7 @@ ob_start();
 .football-start-dashboard .c-btn-secondary{border-radius:7px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
 @media(max-width:1100px){.football-start-dashboard .c-competition-overview{grid-template-columns:minmax(0,1fr) minmax(220px,.65fr)}.football-start-dashboard .c-competition-metrics{grid-column:1/-1;grid-row:auto;grid-template-columns:repeat(3,minmax(0,1fr))}.football-start-dashboard .c-next-match-card{grid-column:1;grid-row:auto}.football-start-dashboard .c-history-card{grid-column:2;grid-row:auto}.football-start-dashboard .c-upcoming-card{grid-column:1/-1;grid-row:auto}}
 @media(max-width:700px){.football-start-dashboard .c-competition-overview{display:flex;flex-direction:column}.football-start-dashboard .c-competition-overview>*{width:100%;box-sizing:border-box}.football-start-dashboard .c-next-match-card{order:-1}.football-start-dashboard .c-history-card{order:2}.football-start-dashboard .c-competition-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.football-start-dashboard .c-next-match-card,.football-start-dashboard .c-upcoming-card,.football-start-dashboard .c-history-card{padding:16px}.football-start-dashboard .c-upcoming-card .c-table-wrapper{overflow:visible}.football-start-dashboard .c-upcoming-card table,.football-start-dashboard .c-upcoming-card tbody,.football-start-dashboard .c-upcoming-card tr,.football-start-dashboard .c-upcoming-card td{display:block;width:auto}.football-start-dashboard .c-upcoming-card thead{display:none}.football-start-dashboard .c-upcoming-card tbody>tr{border:1px solid var(--border-color);border-radius:8px;padding:10px;margin-top:10px}.football-start-dashboard .c-upcoming-card td{border:0;padding:5px 0}.football-start-dashboard .c-btn-secondary{min-height:40px}}
+.competition-simple-overview .c-competition-overview{grid-template-columns:minmax(170px,.55fr) minmax(0,1.2fr) minmax(270px,.9fr);grid-template-areas:"metrics scheduled history";align-items:start;gap:16px}.competition-simple-overview .c-competition-metrics{grid-area:metrics}.competition-simple-overview .c-upcoming-card{grid-area:scheduled;margin:0;border-radius:10px;min-width:0}.competition-simple-overview .c-history-card{grid-area:history}.competition-simple-overview .c-upcoming-card>h3{margin-top:0}@media(max-width:1100px){.competition-simple-overview .c-competition-overview{grid-template-columns:minmax(0,1fr) minmax(260px,.8fr);grid-template-areas:"metrics metrics" "scheduled history"}}@media(max-width:760px){.competition-simple-overview .c-competition-overview{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"metrics" "scheduled" "history";gap:12px}.competition-simple-overview .c-competition-overview>*{min-width:0;width:auto}.competition-simple-overview .c-competition-metrics{grid-template-columns:minmax(0,1fr)}}
 </style>
 <?php endif; ?>
 <?php
