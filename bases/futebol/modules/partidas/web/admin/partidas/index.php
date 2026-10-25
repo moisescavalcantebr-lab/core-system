@@ -154,7 +154,7 @@ ob_start();
         <div class="c-live-shell">
             <?php if (!$currentMatch): ?>
                 <?php if ($nextMatch): ?>
-                    <div class="c-next-match-card match-next-summary">
+                    <div class="c-next-match-card match-next-summary <?= $nextReady?'is-ready':'' ?>">
                         <div class="c-next-match-main">
                             <span><?= $nextReady?'Partida preparada':'Proxima partida do time' ?></span>
                             <strong><?= htmlspecialchars($nextMatch['participant_a']) ?> <small>x</small> <?= htmlspecialchars($nextMatch['participant_b'] ?? '-') ?></strong>
@@ -1028,6 +1028,12 @@ ob_start();
 <?php endif; ?>
 <style>
 .c-page .match-next-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;max-width:680px;margin:0 auto;padding:24px;border:1px solid var(--border-color,#334155);border-top:2px solid #38bdf8;border-radius:12px;background:linear-gradient(145deg,#38bdf80b,transparent 70%),var(--card-bg,#0f172a);box-sizing:border-box;width:100%}.match-next-summary .c-next-match-main{border:0;background:transparent;text-align:center;padding:0;gap:12px}.match-next-summary .c-next-match-main>span{font-size:12px}.match-next-summary .c-next-match-main strong{font-size:22px;line-height:1.5;overflow-wrap:anywhere}.match-next-summary .c-next-match-info{gap:10px}.match-next-summary .c-next-match-info>div{border-radius:8px;padding:12px;min-width:0;overflow-wrap:anywhere}.match-next-summary .c-next-match-info strong{font-size:13px;line-height:1.5}.match-next-summary .c-next-match-action{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;border:0;background:transparent;padding:0}.match-next-summary .c-next-match-action form{margin:0}.match-next-summary .c-next-match-action .c-btn-secondary{text-align:center;min-height:42px;display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;box-sizing:border-box}.match-next-summary .c-next-match-action>a:first-child{border-color:#38bdf877;background:#38bdf810}.c-live-shell:has(>.match-next-summary){padding:0;border:0;background:transparent}@media(max-width:620px){.c-page .match-next-summary{padding:18px;gap:16px}.match-next-summary .c-next-match-main strong{font-size:19px}.match-next-summary .c-next-match-info{grid-template-columns:repeat(2,minmax(0,1fr))}.match-next-summary .c-next-match-info>div:first-child{grid-column:1/-1}.match-next-summary .c-next-match-action>*{flex:1}.match-next-summary .c-next-match-action form button{width:100%}}
+
+/* A confirmed lineup switches the compact scheduling card to the final-check layout. */
+.c-page .match-next-summary.is-ready{max-width:none;grid-template-columns:minmax(220px,1.2fr) minmax(0,1.8fr) minmax(160px,.65fr);align-items:center;gap:16px;padding:18px;border-top-color:#34d399;background:linear-gradient(120deg,#34d39908,transparent 65%),var(--card-bg,#0f172a)}
+.match-next-summary.is-ready .c-next-match-main{text-align:left;gap:8px}.match-next-summary.is-ready .c-next-match-main>span{color:#86efac}.match-next-summary.is-ready .c-next-match-main strong{font-size:18px}.match-next-summary.is-ready .c-next-match-info{grid-template-columns:repeat(3,minmax(0,1fr))}.match-next-summary.is-ready .c-next-match-action{display:grid;gap:8px}.match-next-summary.is-ready .c-next-match-action form button,.match-next-summary.is-ready .c-next-match-action>a{width:100%}
+@media(max-width:1050px){.c-page .match-next-summary.is-ready{grid-template-columns:minmax(0,1fr) auto}.match-next-summary.is-ready .c-next-match-main{grid-column:1/-1}.match-next-summary.is-ready .c-next-match-info{min-width:0}.match-next-summary.is-ready .c-next-match-action{min-width:160px}}
+@media(max-width:620px){.c-page .match-next-summary.is-ready{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}.match-next-summary.is-ready .c-next-match-info{grid-template-columns:repeat(2,minmax(0,1fr))}.match-next-summary.is-ready .c-next-match-info>div:first-child{grid-column:1/-1}.match-next-summary.is-ready .c-next-match-action{display:flex;min-width:0}.match-next-summary.is-ready .c-next-match-action>*{flex:1}.match-next-summary.is-ready .c-next-match-action>a{width:auto}}
 </style>
 <?php
 $content = ob_get_clean();
