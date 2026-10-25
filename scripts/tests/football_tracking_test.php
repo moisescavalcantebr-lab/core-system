@@ -339,7 +339,7 @@ try {
     file_put_contents($root.'/_deploy/football-friendly-preview.html',$friendlyView);
     file_put_contents($root.'/_deploy/football-friendly-lineup-preview.html',$friendlyLineup);
     file_put_contents($fixture.'/test-plan', 'Plano Start');$project=['plan_name'=>'Plano Start','billing_cycle'=>'monthly'];
-    trackingCheck(str_contains(trackingRoute($routes.'test-menu.php'),'/admin/classificacao/'),'Classificacao desapareceu no Start');
+    trackingCheck(!str_contains(trackingRoute($routes.'test-menu.php'),'/admin/classificacao/'),'Classificacao ainda aparece como menu independente no Futebol');
     foreach (['championship'=>$champView,'training'=>$trainingView,'tracking-edit'=>trackingRoute($routes.'competicoes/edit.php',[],['id'=>$champId]),'tracking-index'=>trackingRoute($routes.'competicoes/index.php')] as $key=>$html) file_put_contents($root.'/_deploy/football-'.$key.'-preview.html',$html);
     // Bench capacity must include registered players who have no team_roster row.
     for($playerId=6;$playerId<=15;$playerId++)$pdo->prepare("INSERT INTO players(id,name,status) VALUES(?,?,'active')")->execute([$playerId,'Disponivel '.$playerId]);

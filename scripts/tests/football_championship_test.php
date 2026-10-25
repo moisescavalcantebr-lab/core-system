@@ -123,6 +123,31 @@ try {
     $pdo->prepare("INSERT INTO matches(competition_id,participant_a,participant_b,match_date,status,lineup_mode,preparation_state,lineup_snapshot_at) VALUES(?,'Meu Time','Legado',?,'scheduled','arrival_order','none',NOW())")->execute([$competition,$future->modify('+2 hours')->format('Y-m-d H:i:s')]);$old=(int)$pdo->lastInsertId();$pdo->prepare("INSERT INTO match_lineup(match_id,player_id,status,lineup_team,slot_group,slot_index) VALUES(?,1,'starter','team_1','goleiro',0)")->execute([$old]);$saved=$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$old)->fetchAll(PDO::FETCH_ASSOC);matchAgendaAction($pdo,$old,'prepare');trackingCheck($saved===$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$old)->fetchAll(PDO::FETCH_ASSOC),'Preparo reescreveu escalacao antiga');matchAgendaAction($pdo,$old,'release');
     // Training retains its existing two-formation scheduling/snapshot behavior.
     trackingRoute($routes.'competicoes/store.php',['_csrf'=>'test','name'=>'Treino preservado','context'=>'internal','type'=>'training','status'=>'active']);$training=(int)$pdo->query("SELECT id FROM competitions WHERE name='Treino preservado'")->fetchColumn();trackingRoute($routes.'partidas/store.php',[...$new,'competition_id'=>$training,'status'=>'scheduled','match_date'=>$future->modify('+2 days')->format('Y-m-d\TH:i')]);$train=(int)$pdo->query('SELECT MAX(id) FROM matches')->fetchColumn();trackingCheck(!matchAgendaApplies($read($train))&&(int)$pdo->query('SELECT COUNT(*) FROM match_lineup WHERE match_id='.$train)->fetchColumn()===4,'Treino perdeu as duas formacoes');
+    // Championship table is configured and displayed in its competition workspace.
+    $form=trackingRoute($routes.'classificacao/create.php',[],['competition_id'=>$competition]);
+    trackingCheck(str_contains($form,'type="hidden" name="competition_id"')&&!str_contains($form,'<select name="competition_id"'),'Formulario permite trocar campeonato');
+    file_put_contents($root.'/_deploy/championship-classification-form-preview.html',$form);
+    $saved=trackingRoute($routes.'classificacao/store.php',['_csrf'=>'test','competition_id'=>$competition,'active_fields'=>['position','name','points','played'],'sort_field'=>'points','sort_direction'=>'desc']);
+    $tableId=(int)$pdo->query('SELECT id FROM classification_tables WHERE competition_id='.$competition)->fetchColumn();
+    trackingCheck($tableId>0&&str_contains($saved,'view.php?id='.$competition.'#classificacao'),'Salvar nao retorna ao campeonato');
+    trackingRoute($routes.'classificacao/row_store.php',['_csrf'=>'test','fields'=>['name'=>'Time Azul','position'=>1,'points'=>18,'played'=>7]],['id'=>$tableId]);
+    $rowId=(int)$pdo->query('SELECT MAX(id) FROM classification_rows')->fetchColumn();
+    $pdo->exec("UPDATE classification_rows SET data_json=JSON_SET(data_json,'$.notes','Preservar campo oculto') WHERE id=".$rowId);
+    trackingRoute($routes.'classificacao/row_store.php',['_csrf'=>'test','row_id'=>$rowId,'fields'=>['name'=>'Time Azul','position'=>1,'points'=>21,'played'=>8]],['id'=>$tableId]);
+    $row=json_decode($pdo->query('SELECT data_json FROM classification_rows WHERE id='.$rowId)->fetchColumn(),true);
+    trackingCheck($row['points']==21&&$row['notes']==='Preservar campo oculto','Edicao perdeu valores ocultos');
+    $dataBefore=$pdo->query('SELECT * FROM classification_rows')->fetchAll(PDO::FETCH_ASSOC);
+    $panel=trackingRoute($routes.'competicoes/view.php',[],['id'=>$competition]);
+    trackingCheck(str_contains($panel,'id="classificacao"')&&str_contains($panel,'Time Azul')&&str_contains($panel,'Gerenciar times'),'Tabela nao aparece no campeonato');
+    trackingCheck($dataBefore===$pdo->query('SELECT * FROM classification_rows')->fetchAll(PDO::FETCH_ASSOC),'Consultar recalculou tabela manual');
+    file_put_contents($root.'/_deploy/championship-classification-panel-preview.html',$panel);
+    $rowsPage=trackingRoute($routes.'classificacao/rows.php',[],['id'=>$tableId,'row_id'=>$rowId]);
+    trackingCheck(str_contains($rowsPage,'value="Time Azul"')&&str_contains($rowsPage,'#classificacao'),'Editor nao preenche dados ou perde retorno');
+    file_put_contents($root.'/_deploy/championship-classification-rows-preview.html',$rowsPage);
+    $move=trackingRoute($routes.'classificacao/update.php',['_csrf'=>'test','competition_id'=>$training,'active_fields'=>['name','points']],['id'=>$tableId]);
+    trackingCheck(str_contains($move,'pertence a outra')&&(int)$pdo->query('SELECT competition_id FROM classification_tables WHERE id='.$tableId)->fetchColumn()===$competition,'Edicao transferiu tabela');
+    trackingRoute($routes.'classificacao/row_delete.php',['_csrf'=>'test'],['id'=>$rowId,'table_id'=>$tableId+999]);
+    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM classification_rows WHERE id='.$rowId)->fetchColumn()===1,'Excluiu linha de outra tabela');
     file_put_contents($fixture.'/metadata-plan',json_encode(['plan_name'=>'Plano Gratis','billing_cycle'=>'free']));file_put_contents($fixture.'/test-plan','Plano Gratis');$project=['plan_name'=>'Plano Gratis','billing_cycle'=>'free'];$count=(int)$pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn();trackingRoute($routes.'partidas/store.php',$new);trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn()===$count,'Gratis agendou campeonato');trackingRoute($routes.'partidas/agenda_action.php',[...$prepare,'id'=>$old]);trackingCheck($read($old)['preparation_state']==='none','Gratis preparou campeonato por POST direto');
     echo "PASS: Campeonato agenda sem copiar, Time1, rodada editavel, confirmacao obrigatoria, placar/campo, eventos atomicos, reenvio e permissoes, revisao antes de pontos, legado e Treino preservados, Gratis bloqueado.\n";
 } finally {

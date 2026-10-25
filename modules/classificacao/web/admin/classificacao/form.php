@@ -1,5 +1,7 @@
 <?php
-$availableFields = classificationAvailableFields();
+$classificationCompetition=classificationCompetition($pdo,$table);
+$championshipClassification=classificationIsChampionship($classificationCompetition);
+$availableFields = classificationFieldsForCompetition($classificationCompetition);
 $activeFields = classificationDecodeFields($table['active_fields'] ?? '[]');
 $selectedCompetitionId = (int)($table['competition_id'] ?? 0);
 $isCreate = empty($table['id']);
@@ -37,10 +39,10 @@ try {
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars($title) ?></h1>
-            <p class="c-page-subtitle">Escolha os campos que esta base precisa usar</p>
+            <p class="c-page-subtitle">Escolha as colunas e a ordenação da classificação desta competição</p>
         </div>
 
-        <a href="<?= PROJECT_URL ?>/admin/classificacao/index.php" class="c-btn-secondary">
+        <a href="<?= !empty($table['competition_id'])?htmlspecialchars(classificationCompetitionHome((int)$table['competition_id'])):PROJECT_URL.'/admin/classificacao/index.php' ?>" class="c-btn-secondary">
             Voltar
         </a>
     </div>
@@ -56,6 +58,7 @@ try {
 
                 <div class="c-form-group">
                     <label>Competicao</label>
+                    <?php if($selectedCompetitionId>0): ?><input type="hidden" name="competition_id" value="<?= $selectedCompetitionId ?>"><strong><?= htmlspecialchars($classificationCompetition['name']??'') ?></strong><?php else: ?>
                     <select name="competition_id" class="c-input" required>
                         <option value="">Selecione</option>
                         <?php foreach ($competitions as $competition): ?>
@@ -63,7 +66,7 @@ try {
                                 <?= htmlspecialchars($competition['name']) ?>
                             </option>
                         <?php endforeach; ?>
-                    </select>
+                    </select><?php endif; ?>
                 </div>
 
                 <div class="c-form-grid">

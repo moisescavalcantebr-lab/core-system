@@ -407,6 +407,7 @@ ob_start();
                 <?php endif; ?>
             </section>
         </div>
+        <?php if($isChampionshipExternal&&$classificationEnabled)require __DIR__.'/../classificacao/competition_panel.php'; ?>
     </div>
 </div>
 

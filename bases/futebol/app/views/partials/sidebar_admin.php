@@ -113,6 +113,7 @@ function projectModuleMenus(): array
     }
 
     foreach ($installedModules as $moduleSlug) {
+        if($moduleSlug==='classificacao')continue; // Access through its competition workspace.
         if(function_exists('footballPlanModuleVisible')&&!footballPlanModuleVisible($moduleSlug))continue;
         $manifest = $moduleManifests[$moduleSlug] ?? null;
 

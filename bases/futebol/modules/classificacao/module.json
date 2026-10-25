@@ -2,7 +2,7 @@
     "name":  "classificacao",
     "label":  "Classificacao",
     "description":  "Tabelas de classificacao e rankings individuais com campos configuraveis por base.",
-    "version":  "0.1.2",
+    "version":  "0.1.3",
     "type":  "project",
     "kind":  "main",
     "status":  "draft",

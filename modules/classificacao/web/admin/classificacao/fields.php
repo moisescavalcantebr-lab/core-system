@@ -266,3 +266,25 @@ function classificationRebuildInternalCompetition(PDO $pdo, int $competitionId):
         if(!$ownsTransaction)throw $e;
     }
 }
+
+function classificationCompetition(PDO $pdo, array $table): array
+{
+    $q=$pdo->prepare('SELECT * FROM competitions WHERE id=?');
+    $q->execute([(int)($table['competition_id']??0)]);
+    return $q->fetch(PDO::FETCH_ASSOC)?:[];
+}
+function classificationIsChampionship(array $competition): bool
+{
+    return ($competition['context']??'')==='external'&&($competition['type']??'')==='championship';
+}
+function classificationFieldsForCompetition(array $competition): array
+{
+    $fields=classificationAvailableFields();
+    if(!classificationIsChampionship($competition))return $fields;
+    $fields['name']['label']='Time';
+    return array_intersect_key($fields,array_flip(['name','position','group_name','played','wins','draws','losses','goals_for','goals_against','balance','points','percent','notes']));
+}
+function classificationCompetitionHome(int $competitionId): string
+{
+    return PROJECT_URL.'/admin/competicoes/view.php?id='.$competitionId.'#classificacao';
+}

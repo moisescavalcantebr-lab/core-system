@@ -1,0 +1,3 @@
+<style>
+.football-classification-page .c-card{border-radius:10px;padding:18px;min-width:0;margin-bottom:14px}.football-classification-page .c-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px}.football-classification-page .c-form-group{display:grid;gap:6px;min-width:0}.football-classification-page .c-input{width:100%;min-width:0;box-sizing:border-box;min-height:40px;border-radius:7px}.football-classification-page .c-btn-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:36px;margin-top:8px;border-radius:7px;box-sizing:border-box}.football-classification-page td form{display:inline}.football-classification-page .c-table-wrapper{overflow:auto;max-width:100%}
+</style>

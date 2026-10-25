@@ -27,7 +27,7 @@ if ($competitionId <= 0 || !is_array($fields) || empty($fields)) {
     exit('Informe a competicao e pelo menos um campo.');
 }
 
-$stmt = $pdo->prepare("SELECT name, context FROM competitions WHERE id = ? LIMIT 1");
+$stmt = $pdo->prepare("SELECT * FROM competitions WHERE id = ? LIMIT 1");
 $stmt->execute([$competitionId]);
 $competition = $stmt->fetch(PDO::FETCH_ASSOC);
 $name = (string)($competition['name'] ?? '');
@@ -42,8 +42,10 @@ if ($stmt->fetch(PDO::FETCH_ASSOC)) {
     exit('Esta competicao ja possui classificacao.');
 }
 
-$available = array_keys(classificationAvailableFields());
+$available = array_keys(classificationFieldsForCompetition($competition));
 $fields = array_values(array_intersect($available, $fields));
+if(classificationIsChampionship($competition)&&!in_array('name',$fields,true))array_unshift($fields,'name');
+if(!$fields){http_response_code(422);exit('Escolha pelo menos um campo valido.');}
 $sortField = in_array($_POST['sort_field'] ?? '', array_merge(['name'], $available), true) ? $_POST['sort_field'] : 'position';
 $sortDirection = ($_POST['sort_direction'] ?? '') === 'desc' ? 'desc' : 'asc';
 $status = ($_POST['status'] ?? '') === 'inactive' ? 'inactive' : 'active';
@@ -69,5 +71,5 @@ if (($competition['context'] ?? '') === 'internal') {
     classificationRebuildInternalCompetition($pdo, $competitionId);
 }
 
-header('Location: ' . PROJECT_URL . '/admin/classificacao/index.php');
+redirect(classificationCompetitionHome($competitionId));
 exit;

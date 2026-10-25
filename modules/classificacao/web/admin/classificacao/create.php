@@ -28,7 +28,7 @@ $table = [
     'competition_id' => $competition ? (int)$competition['id'] : null,
     'name' => '',
     'description' => '',
-    'active_fields' => json_encode(classificationDefaultFields($competition['context'] ?? null)),
+    'active_fields' => json_encode(classificationIsChampionship($competition?:[])?['position','name','points','played','wins','draws','losses','goals_for','goals_against','balance']:classificationDefaultFields($competition['context'] ?? null)),
     'sort_field' => ($competition['context'] ?? '') === 'internal' ? 'points' : 'position',
     'sort_direction' => ($competition['context'] ?? '') === 'internal' ? 'desc' : 'asc',
     'status' => 'active',
