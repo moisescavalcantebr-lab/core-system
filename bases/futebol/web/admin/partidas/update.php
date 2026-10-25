@@ -158,4 +158,4 @@ if ($status === 'finished' && $competitionId > 0 && $classificationEnabled && fu
 
 if($pdo->inTransaction())$pdo->commit();
 flash('success', 'Partida atualizada.');
-redirect($competitionId > 0 ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId : PROJECT_URL . '/admin/partidas/index.php');
+redirect(matchAgendaManagementHome($competitionId));

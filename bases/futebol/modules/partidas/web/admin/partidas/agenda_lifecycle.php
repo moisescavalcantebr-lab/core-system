@@ -48,3 +48,12 @@ function matchAgendaValidateSchedule(PDO $pdo,string $date,int $except=0): strin
     if($row=$q->fetch(PDO::FETCH_ASSOC))throw new DomainException('Mantenha pelo menos 2 horas entre os inicios. Conflito com '.($row['competition_name']??'Partida').' x '.($row['participant_b']??'adversario').' em '.date('d/m/Y H:i',strtotime($row['match_date'])).'.');
     return $date;
 }
+
+function matchAgendaScheduleLimit():int{return function_exists('projectPlanLimit')?max(0,projectPlanLimit('matches_scheduled_per_competition',0)):0;}
+function matchAgendaAssertScheduleCapacity(PDO $pdo,int $competitionId,int $except=0):void{
+    $limit=matchAgendaScheduleLimit();if(!$limit)return;
+    $q=$pdo->prepare("SELECT COUNT(*) FROM matches WHERE competition_id=? AND status='scheduled' AND id<>?");$q->execute([$competitionId,$except]);
+    if((int)$q->fetchColumn()>=$limit)throw new DomainException('Limite de '.$limit.' partidas agendadas nesta competicao.');
+}
+function matchAgendaHasAddon():bool{return defined('PROJECT_PATH')&&is_file(PROJECT_PATH.'/modules/agenda_futebol/module.json')&&is_file(PROJECT_PATH.'/web/admin/agenda/index.php');}
+function matchAgendaManagementHome(int $competitionId=0):string{return matchAgendaHasAddon()?PROJECT_URL.'/admin/agenda/index.php'.($competitionId?'?competition_id='.$competitionId:''):PROJECT_URL.'/admin/competicoes/'.($competitionId?'view.php?id='.$competitionId:'index.php');}

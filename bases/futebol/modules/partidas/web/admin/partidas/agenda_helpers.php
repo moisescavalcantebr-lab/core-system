@@ -58,4 +58,4 @@ function matchAgendaEditBegin(PDO $pdo,int $id):bool{
 }
 function matchAgendaEditGuard(PDO $pdo,int $id):bool{try{return matchAgendaEditBegin($pdo,$id);}catch(DomainException $e){flash('error',$e->getMessage());redirect(matchAgendaHome($pdo,$id));return false;}}
 
-function matchAgendaHome(PDO $pdo,int $id):string{$match=matchAgendaGet($pdo,$id);return !empty($match['competition_id'])?PROJECT_URL.'/admin/competicoes/view.php?id='.(int)$match['competition_id']:PROJECT_URL.'/admin/partidas/index.php';}
+function matchAgendaHome(PDO $pdo,int $id):string{$match=matchAgendaGet($pdo,$id);return matchAgendaManagementHome((int)($match['competition_id']??0));}

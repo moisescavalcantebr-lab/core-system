@@ -12,7 +12,7 @@ try{
         if(($match['review_source']??'')!=='timeout_scheduled')throw new DomainException('Somente jogos nao iniciados podem ser reagendados.');
         $date=matchAgendaValidateSchedule($pdo,(string)($_POST['match_date']??''),$id);
         if($date<matchAgendaNow()->format('Y-m-d H:i:s'))throw new DomainException('Escolha uma data e hora futuras.');
-        if((int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status='scheduled'")->fetchColumn()>=projectPlanLimit('matches_scheduled',4))throw new DomainException('Limite de partidas agendadas atingido.');
+        matchAgendaAssertScheduleCapacity($pdo,(int)$match['competition_id'],$id);
         $opponent=trim((string)($_POST['participant_b']??''));$venue=trim((string)($_POST['venue']??''));$notes=trim((string)($_POST['notes']??''));
         if($opponent===''||mb_strlen($opponent)>150||mb_strlen($venue)>150||mb_strlen($notes)>5000)throw new DomainException('Confira os dados do agendamento.');
         if(($match['competition_context']??'')==='internal')$opponent=(string)$match['participant_b'];

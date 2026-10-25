@@ -1,0 +1,34 @@
+{
+    "name": "agenda_futebol",
+    "label": "Agenda",
+    "description": "Centraliza os agendamentos e a manutencao dos jogos do time usando os registros de Partidas.",
+    "version": "0.1.0",
+    "type": "project",
+    "kind": "addon",
+    "attach_to": [
+        "competicoes",
+        "partidas"
+    ],
+    "access_scope": "free",
+    "status": "draft",
+    "category": "Esporte",
+    "segments": [
+        "esporte"
+    ],
+    "recommended_bases": [
+        "futebol"
+    ],
+    "menu": {
+        "section": "Gestao",
+        "label": "Agenda",
+        "url": "/admin/agenda/index.php",
+        "key": "agenda",
+        "order": 4
+    },
+    "copy": [
+        {
+            "from": "web/admin/agenda",
+            "to": "web/admin/agenda"
+        }
+    ]
+}

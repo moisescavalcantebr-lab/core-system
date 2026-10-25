@@ -251,7 +251,7 @@ try {
     trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$nextAgenda)->fetchColumn()==='draft','Revisao bloqueou proxima partida');
     $agendaView=trackingRoute($routes.'partidas/index.php');
     trackingCheck(str_contains($agendaView,'Continuar preparacao')&&!str_contains($agendaView,'Revisoes pendentes'),'Partidas ainda lista os agendamentos');
-    $competitionAgenda=trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);trackingCheck(str_contains($competitionAgenda,'Revisoes pendentes')&&str_contains($competitionAgenda,'Partidas agendadas')&&!str_contains($competitionAgenda,'Escalar / preparar na agenda'),'Amistoso sem agendamentos e revisoes');file_put_contents($root.'/_deploy/football-competition-agenda-preview.html',$competitionAgenda);
+    $competitionAgenda=trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);trackingCheck(str_contains($competitionAgenda,'Próxima partida da competição')&&!str_contains($competitionAgenda,'class="friendly-agenda-actions"')&&!str_contains($competitionAgenda,'Escalar / preparar na agenda'),'Amistoso sem agendamentos e revisoes');file_put_contents($root.'/_deploy/football-competition-agenda-preview.html',$competitionAgenda);
     file_put_contents($root.'/_deploy/football-agenda-preview.html',$agendaView);
     $pdo->exec('UPDATE match_confirmations SET finance_entry_id=999 WHERE match_id='.$friendlyMatchId);
     trackingRoute($routes.'partidas/delete.php',['_csrf'=>'test'],['id'=>$friendlyMatchId]);trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()===1,'Excluiu agendamento com vinculo financeiro');
@@ -297,7 +297,7 @@ try {
     trackingCheck($pdo->query('SELECT score_a FROM matches WHERE id='.$nextAgenda)->fetchColumn()===2,'Reenvio ou placar tardio alterou jogo encerrado');
     file_put_contents($root.'/_deploy/football-closed-review-preview.html',trackingRoute($routes.'partidas/review.php',[],['id'=>$nextAgenda]));
     trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_attendance WHERE match_id='.$nextAgenda)->fetchColumn()===0,'Abrir conferencia gravou presencas antes de confirmar');
-    $pendingDashboard=trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);trackingCheck(str_contains($pendingDashboard,'Aguardando conferencia')&&!str_contains($pendingDashboard,'class="friendly-result"'),'Jogo encerrado entrou no historico antes da conferencia');
+    $pendingDashboard=trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);trackingCheck($pdo->query('SELECT status FROM matches WHERE id='.$nextAgenda)->fetchColumn()==='review'&&!str_contains($pendingDashboard,'class="friendly-result"'),'Jogo encerrado entrou no historico antes da conferencia');
     file_put_contents($root.'/_deploy/football-pending-results-preview.html',$pendingDashboard);
     // Parallel preparation requests serialize on a project-wide row lock.
     $parallel=[];$parallelIds=[];foreach([1,2] as $n){$insert->execute([$friendlyId,'Concorrente '.$n,$future]);$parallelId=(int)$pdo->lastInsertId();$parallelIds[]=$parallelId;$post=[...$agendaPost,'id'=>$parallelId];$code='$_SERVER["REQUEST_METHOD"]="POST";$_POST='.var_export($post,true).';$_GET=[];$actor=1;require '.var_export($routes.'partidas/agenda_action.php',true).';';$proc=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);$parallel[]=[$proc,$pipes];}
@@ -329,7 +329,7 @@ try {
     $dashboard=trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);
     trackingCheck(substr_count($dashboard,'class="friendly-result"')===2,'Historico nao exibiu os dois resultados');
     trackingCheck(substr_count($dashboard,'/partidas/create.php?competition_id=')===1,'Criar partida duplicado');
-    trackingCheck(str_contains($dashboard,'friendly-agenda-actions')&&str_contains($dashboard,'Excluir'),'Agenda sem editar/excluir');
+    trackingCheck(!str_contains($dashboard,'class="friendly-agenda-actions"')&&str_contains($dashboard,'Próxima partida da competição'),'Painel ainda mostra acoes de agendamento');
     file_put_contents($root.'/_deploy/football-friendly-dashboard-preview.html',$dashboard);
     // Keep only four latest results in the panel while retaining all finalized games.
     $extraResults=[];for($n=0;$n<5;$n++){$insert->execute([$friendlyId,'Resultado extra '.$n,$future]);$extraId=(int)$pdo->lastInsertId();$extraResults[]=$extraId;$pdo->exec("UPDATE matches SET status='finished',score_a=0,score_b=0 WHERE id=$extraId");}

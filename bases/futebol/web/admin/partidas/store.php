@@ -88,7 +88,7 @@ if(matchAgendaFree()&&!matchAgendaFriendly(['context'=>$competitionContext,'type
 if ($status === 'live') {
     if (!projectPlanAllows('live_match_enabled', false)) {
         flash('error', projectPlanName() . ' nao permite partida ao vivo.');
-        redirect($competitionId > 0 ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId : PROJECT_URL . '/admin/partidas/index.php');
+        redirect(matchAgendaManagementHome($competitionId));
     }
 
     $liveLimit = projectPlanLimit('live_matches_open', 1);
@@ -97,18 +97,7 @@ if ($status === 'live') {
 
     if ((int)$stmt->fetchColumn() >= $liveLimit) {
         flash('error', 'Limite de ' . $liveLimit . ' partida ao vivo atingido neste plano.');
-        redirect($competitionId > 0 ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId : PROJECT_URL . '/admin/partidas/index.php');
-    }
-}
-
-if ($status === 'scheduled') {
-    $scheduledLimit = projectPlanLimit('matches_scheduled', 4);
-    $stmt = $pdo->prepare("SELECT COUNT(*) FROM matches WHERE status = 'scheduled'");
-    $stmt->execute();
-
-    if ((int)$stmt->fetchColumn() >= $scheduledLimit) {
-        flash('error', 'Limite de ' . $scheduledLimit . ' partidas agendadas atingido neste plano. Finalize ou cancele uma partida para criar outra.');
-        redirect($competitionId > 0 ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId : PROJECT_URL . '/admin/partidas/index.php');
+        redirect(matchAgendaManagementHome($competitionId));
     }
 }
 
@@ -119,10 +108,8 @@ if ($matchDate !== null) {
 matchAgendaLock($pdo);
 try {
     $matchDate=matchAgendaValidateSchedule($pdo,(string)$matchDate);
-    if($status==='scheduled'){
-        $count=(int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status='scheduled'")->fetchColumn();
-        if($count>=projectPlanLimit('matches_scheduled',4))throw new DomainException('Limite de partidas agendadas atingido.');
-    }
+    if($status==='scheduled')matchAgendaAssertScheduleCapacity($pdo,$competitionId);
+
     $stmt = $pdo->prepare("
         INSERT INTO matches (competition_id, participant_a, participant_b, match_date, venue, round_name, status, lineup_mode, match_fee, notes)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -167,4 +154,4 @@ try {
 }
 
 flash('success', 'Partida criada.');
-redirect($competitionId > 0 ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId : PROJECT_URL . '/admin/partidas/index.php');
+redirect(matchAgendaManagementHome($competitionId));

@@ -48,9 +48,7 @@ if (!$match) {
 
 $agendaMatch=matchAgendaGet($pdo,$id);if(($agendaMatch['status']??'')==='review'||(matchAgendaApplies($agendaMatch)&&($agendaMatch['status']!=='scheduled'))){flash('error','Revise e finalize esta partida. Jogos em andamento ou encerrados ficam preservados.');redirect(PROJECT_URL.'/admin/partidas/index.php');}
 $competitionId = (int)($match['competition_id'] ?? 0);
-$redirectUrl = $competitionId > 0
-    ? PROJECT_URL . '/admin/competicoes/view.php?id=' . $competitionId
-    : PROJECT_URL . '/admin/partidas/index.php';
+$redirectUrl=matchAgendaManagementHome($competitionId);
 
 try {
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM match_confirmations WHERE match_id = ? AND finance_entry_id IS NOT NULL");

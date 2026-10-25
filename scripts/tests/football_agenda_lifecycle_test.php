@@ -77,7 +77,7 @@ try {
     $read=fn(int $id)=>matchAgendaGet($pdo,$id);
     trackingCheck((int)matchAgendaNext($pdo)['id']===$first,'Jogo posterior preparado passou a frente do anterior');
     $page=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($page,'Preparar escalacao')&&!str_contains($page,'start.php?id='.$later),'Proxima partida vazia ou inicio posterior liberado');file_put_contents($root.'/_deploy/agenda-next-preview.html',$page);
-    $agenda=trackingRoute($routes.'competicoes/view.php',[],['id'=>1]);trackingCheck(str_contains($agenda,'Partidas agendadas')&&!str_contains($agenda,'Ver na agenda')&&!str_contains($agenda,'Visitante 2'),'Competicao nao manteve apenas seus agendamentos');file_put_contents($root.'/_deploy/agenda-central-preview.html',$agenda);
+    $agenda=trackingRoute($routes.'competicoes/view.php',[],['id'=>1]);trackingCheck(str_contains($agenda,'Próxima partida da competição')&&!str_contains($agenda,'Ver na agenda')&&!str_contains($agenda,'Visitante 2'),'Competicao nao manteve apenas seus agendamentos');file_put_contents($root.'/_deploy/agenda-central-preview.html',$agenda);
     trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda.php'),'REDIRECT:'.PROJECT_URL.'/admin/partidas/index.php'),'Link antigo nao redireciona');
     trackingRoute($routes.'partidas/start.php',['_csrf'=>'test'],['id'=>$later]);trackingCheck($read($later)['status']==='scheduled','Iniciou jogo posterior por POST direto');
     $rejected=function(callable $fn,string $msg){try{$fn();}catch(DomainException $e){return;}throw new RuntimeException($msg);};

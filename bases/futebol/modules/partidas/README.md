@@ -89,3 +89,9 @@ Permitidas ate quatro partidas agendadas em preparacao (rascunho ou confirmada),
 O inicio permanece exclusivo e cronologico: so a proxima partida confirmada pode iniciar, e e preciso encerrar a partida ao vivo antes de iniciar outra. Partidas exibe o destaque proximo e ate tres outros agendamentos; durante o jogo, a tela de acompanhamento nao exibe a preparacao das proximas partidas. Nenhuma escalação foi desfeita automaticamente. Expiracao de 24h, intervalo de duas horas e conferencia antes do historico preservados. Atualizacao somente de codigo, sem migracao de dados.
 
 No Campeonato, So placar usa a apresentacao simples do Gratis: placar e encerramento, sem totais/controles de cartoes visiveis. Esses controles permanecem no modo Placar e campo, sem alterar eventos ou dados salvos ao trocar de visualizacao.
+
+## Addon Agenda (0.9.0)
+
+Instalado agenda_futebol como addon de Competições/Partidas, com menu próprio e sem tabelas novas. Lista paginada e filtrada reúne agendamentos, jogos ao vivo e conferências; editar/excluir saem do painel da competição. A competição apresenta somente sua próxima partida no card central, sem ações, e mantém métricas e histórico. Partidas preserva a ordem global e as quatro preparações.
+
+Retirado teto global fixo de quatro agendamentos. Política opcional matches_scheduled_per_competition limita por competição, padrão 0 (sem teto específico). Criação e reagendamento conferem essa política sob a trava existente. Rotas de manutenção retornam à Agenda quando instalada, com fallback para a competição em instalações sem addon. agenda.php antigo redireciona à nova Agenda. Não há mudança de plano ou migração de dados.

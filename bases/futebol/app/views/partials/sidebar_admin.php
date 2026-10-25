@@ -35,6 +35,7 @@ function sidebarIcon(string $key): string
         'meu_time' => '<path d="M4 5h16v10a8 8 0 0 1-8 6 8 8 0 0 1-8-6V5Z"/><path d="M8 9h8"/><path d="M8 13h8"/>',
         'treino' => '<path d="M4 6h16v12H4z"/><path d="M12 6v12"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/>',
         'partidas' => '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M4 10h16"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/>',
+        'agenda' => '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M4 10h16"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/>',
         'player_financeiro' => '<path d="M12 3v18"/><path d="M17 7.5c-.8-1-2.2-1.5-4-1.5-2.2 0-4 1-4 2.7 0 1.8 1.8 2.4 4 2.8 2.4.5 4 1.1 4 2.9 0 1.7-1.8 2.6-4 2.6-2 0-3.6-.6-4.6-1.8"/>',
         'profile' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
         'upgrade' => '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/><path d="M5 21h14"/>',
