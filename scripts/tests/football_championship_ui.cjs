@@ -19,8 +19,8 @@ for(const width of[1280,768,390,360]){
   else if(action==='undo_event'){const event=state.events.find(e=>e.id===Number(get('event_id')));assert(event);event.revoked_at='2026-10-25 20:02:00';state[{goal:'score_a',yellow_card:'yellow_cards_a',red_card:'red_cards_a'}[event.event_type]]--;}
   state.revision++;await route.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,...state,status:'live',url:'http://championship.test/live'})});
  });
- await page.goto('http://championship.test/live');assert.equal(await page.locator('#friendlyLiveField').isVisible(),false);
- await page.locator('[data-live-mode=field]').click();assert(await page.locator('#friendlyLiveField').isVisible());assert.equal(await page.locator('[data-field-player]').count(),3);
+ await page.goto('http://championship.test/live');assert.equal(await page.locator('#friendlyLiveField').isVisible(),false);assert.equal(await page.locator('.friendly-live-cards').isVisible(),false);assert.equal(await page.locator('.friendly-simple-cards').isVisible(),false);assert.equal(await page.locator('.match-upcoming-panel').count(),0);
+ await page.locator('[data-live-mode=field]').click();assert(await page.locator('#friendlyLiveField').isVisible());assert(await page.locator('.friendly-live-cards').isVisible());assert.equal(await page.locator('[data-field-player]').count(),3);
  await page.locator('[data-field-player="1"]').click();assert(await page.locator('[data-live-event=goal]').isEnabled());
  await page.locator('[data-live-event=goal]').click();await page.waitForFunction(()=>document.querySelector('[name=score_a]').value==='1'&&document.getElementById('freeLiveSaveStatus').textContent==='Salvo');
  assert.equal(state.events.length,1);assert.equal(state.events[0].player_id,1);
