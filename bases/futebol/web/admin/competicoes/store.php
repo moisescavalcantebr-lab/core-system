@@ -25,6 +25,7 @@ try {
 
 function competitionStoreProjectPlanIsStart(PDO $pdo): bool
 {
+    if(function_exists('footballPlanIsFree'))return !footballPlanIsFree();
     if (function_exists('projectPlanName')) {
         $planName = strtolower(projectPlanName());
         if (!str_contains($planName, 'gratis')) {
