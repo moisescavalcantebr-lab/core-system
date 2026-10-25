@@ -1032,6 +1032,7 @@ ob_start();
 @media(max-width:1050px){.c-page .match-next-summary{grid-template-columns:minmax(0,1fr) auto}.match-next-summary .c-next-match-main{grid-column:1/-1}.match-next-summary .c-next-match-action{min-width:160px}}
 @media(max-width:620px){.c-page .match-next-summary{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}.match-next-summary .c-next-match-info{grid-template-columns:repeat(2,minmax(0,1fr))}.match-next-summary .c-next-match-info>div:first-child{grid-column:1/-1}.match-next-summary .c-next-match-action{min-width:0}}
 </style>
+<?php require __DIR__.'/upcoming_matches.php'; ?>
 <?php
 $content = ob_get_clean();
 require APP_PATH . '/views/layout_admin.php';

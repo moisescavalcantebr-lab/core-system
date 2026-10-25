@@ -244,7 +244,7 @@ try {
     $insert=$pdo->prepare("INSERT INTO matches(competition_id,participant_a,participant_b,match_date,status,lineup_mode) VALUES(?,'Meu Time',?,?,'scheduled','team_roster')");
     $insert->execute([$friendlyId,'Proximo adversario',$future]);$nextAgenda=(int)$pdo->lastInsertId();
     $nextPost=[...$agendaPost,'id'=>$nextAgenda];
-    trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda_action.php',$nextPost),'outra partida'),'Permitiu duas preparacoes');
+    trackingRoute($routes.'partidas/agenda_action.php',$nextPost);trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$nextAgenda)->fetchColumn()==='draft','Nao permitiu preparacao paralela');
     $pdo->prepare('UPDATE matches SET match_date=? WHERE id=?')->execute([$yesterday,$friendlyMatchId]);
     trackingCheck(str_contains(trackingRoute($routes.'partidas/start.php',['_csrf'=>'test'],['id'=>$friendlyMatchId]),'revisao'),'Iniciou jogo vencido');
     trackingRoute($routes.'partidas/agenda_action.php',$nextPost);
@@ -302,7 +302,7 @@ try {
     // Parallel preparation requests serialize on a project-wide row lock.
     $parallel=[];$parallelIds=[];foreach([1,2] as $n){$insert->execute([$friendlyId,'Concorrente '.$n,$future]);$parallelId=(int)$pdo->lastInsertId();$parallelIds[]=$parallelId;$post=[...$agendaPost,'id'=>$parallelId];$code='$_SERVER["REQUEST_METHOD"]="POST";$_POST='.var_export($post,true).';$_GET=[];$actor=1;require '.var_export($routes.'partidas/agenda_action.php',true).';';$proc=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);$parallel[]=[$proc,$pipes];}
     foreach($parallel as [$proc,$pipes]){$out=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);trackingCheck(proc_close($proc)===0&&$err==='','Erro de concorrencia na agenda');}
-    trackingCheck((int)$pdo->query("SELECT COUNT(*) FROM matches WHERE id IN (".implode(',',$parallelIds).") AND preparation_state='draft'")->fetchColumn()===1,'Preparacoes concorrentes ultrapassaram o limite');
+    trackingCheck((int)$pdo->query("SELECT COUNT(*) FROM matches WHERE id IN (".implode(',',$parallelIds).") AND preparation_state='draft'")->fetchColumn()===2,'Nao permitiu preparacoes concorrentes dentro do limite de quatro');
     foreach($parallelIds as $parallelId)trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'id'=>$parallelId,'action'=>'release']);
     // Final conference is atomic; only explicitly selected players receive participation.
     $finalInput=['_csrf'=>'test','id'=>$nextAgenda,'action'=>'finalize_review','score_a'=>'2','score_b'=>'1','revision'=>'2','player_ids'=>[2],'attendance_reviewed'=>'1'];

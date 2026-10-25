@@ -29,7 +29,7 @@ if (!$match) {
 if($match['status']==='review'||(matchAgendaApplies($match)&&matchAgendaReview($match)))redirect(PROJECT_URL.'/admin/partidas/review.php?id='.$id);
 $agendaFlow=matchAgendaApplies($match);
 $lineupPresentation=$agendaFlow||!matchAgendaFree();
-$agendaCanEdit=!$agendaFlow||($match['status']==='scheduled'&&!matchAgendaReview($match)&&($match['preparation_state']??'none')!=='none'&&!matchAgendaBusy($pdo,$id));
+$agendaCanEdit=!$agendaFlow||($match['status']==='scheduled'&&!matchAgendaReview($match)&&($match['preparation_state']??'none')!=='none');
 
 $team = $pdo->query("SELECT team_type, custom_slots_json FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
 $teamType = (string)($team['team_type'] ?? 'field');
@@ -273,7 +273,7 @@ ob_start();
         <?php if(matchAgendaReview($match)): ?><p>Este jogo aguarda revisao e nao bloqueia outra preparacao.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= $id ?>">Revisar / finalizar</a>
         <?php elseif($match['status']==='live'): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php">Acompanhar partida em andamento</a>
         <?php elseif($match['status']==='scheduled'&&($match['preparation_state']??'none')==='none'): ?>
-          <?php if(!matchAgendaBusy($pdo,$id)): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="prepare">Escalar time</button></form><p>Carregue a formacao atual de Meu Time quando for preparar este jogo.</p><?php else: ?><p>Existe outra partida em preparacao ou em andamento. Conclua ou desfaça essa preparacao para escalar este jogo.</p><?php endif; ?>
+          <?php if(matchAgendaPreparationCount($pdo)<4): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="prepare">Escalar time</button></form><p>Carregue a formacao atual de Meu Time quando for preparar este jogo.</p><?php else: ?><p>Ja existem 4 partidas em preparacao. Desfaça uma preparacao para escalar este jogo.</p><?php endif; ?>
         <?php elseif($agendaCanEdit): ?>
           <?php foreach(['confirm'=>'Confirmar escalacao','refresh'=>'Atualizar a partir de Meu Time','release'=>'Desfazer preparacao'] as $action=>$label): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php" <?php if($action!=='confirm'): ?>onsubmit="return confirm('<?= $action==='refresh'?'Substituir titulares e reservas pela formacao atual de Meu Time?':'Liberar a preparacao mantendo o agendamento?' ?>');"<?php endif; ?>><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="<?= $action ?>"><?= $label ?></button></form><?php endforeach; ?>
           <?php if($match['preparation_state']==='confirmed'): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php">Ir para Partidas para iniciar</a><?php endif; ?>
