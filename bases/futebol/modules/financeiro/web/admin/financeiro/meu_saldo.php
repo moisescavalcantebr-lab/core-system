@@ -86,7 +86,7 @@ ob_start();
                 <?php endif; ?>
             </div>
 
-            <form action="<?= PROJECT_URL ?>/admin/financeiro/wallet_request_store.php" method="POST" enctype="multipart/form-data" class="c-card">
+            <form action="<?= PROJECT_URL ?>/admin/financeiro/wallet_request_store.php" method="POST" enctype="multipart/form-data" class="c-card football-form">
                 <?= csrf_field(); ?>
                 <h3>Enviar comprovante</h3>
 

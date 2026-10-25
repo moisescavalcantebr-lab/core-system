@@ -35,8 +35,9 @@ ob_start();
     <div class="c-page-content">
         <?php flash_show(); ?>
 
-        <form action="<?= PROJECT_URL ?>/admin/financeiro/settings_save.php" method="POST" class="c-card">
+        <form action="<?= PROJECT_URL ?>/admin/financeiro/settings_save.php" method="POST" class="c-card football-form">
             <?= csrf_field(); ?>
+            <header class="football-form-section-title"><h2>Preferências financeiras</h2><p>Configure os dados utilizados pelo financeiro.</p></header>
 
             <?php if (!$usesParticipants): ?>
                 <div class="c-card" style="margin:0;">

@@ -118,7 +118,7 @@ ob_start();
     <div class="c-page-content">
 
         <?php if ($advancedCategories): ?>
-            <form method="POST" action="<?= PROJECT_URL ?>/admin/financeiro/category_store.php" class="c-card">
+            <form method="POST" action="<?= PROJECT_URL ?>/admin/financeiro/category_store.php" class="c-card football-form">
                 <?= csrf_field(); ?>
 
                 <div class="finance-category-form-grid has-parent">

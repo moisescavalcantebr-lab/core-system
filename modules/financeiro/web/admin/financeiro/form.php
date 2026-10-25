@@ -16,10 +16,12 @@
     <div class="c-page-content">
 
 
-        <form action="<?= htmlspecialchars($formAction) ?>" method="POST" enctype="multipart/form-data" class="c-card finance-entry-form">
+        <form action="<?= htmlspecialchars($formAction) ?>" method="POST" enctype="multipart/form-data" class="c-card finance-entry-form football-form">
 
             <?= csrf_field(); ?>
             <?php if($teamForm && empty($entry['id'])): ?><input type="hidden" name="request_key" value="<?= bin2hex(random_bytes(32)) ?>"><?php endif; ?>
+
+            <header class="football-form-section-title"><h2>Dados do lançamento</h2><p>Defina a operação, a categoria e a finalidade do registro.</p></header>
 
             <div class="c-form-grid">
                 <?php foreach ($teamForm ? ['type','category'] : ['category','type'] as $financeField): ?>
@@ -120,6 +122,7 @@
                 <textarea name="description" class="c-input" rows="4"><?= htmlspecialchars((string)($entry['description'] ?? '')) ?></textarea>
             </div>
 
+            <header class="football-form-section-title"><h2>Pagamento e datas</h2><p>Confira o valor, a situação e as informações do pagamento.</p></header>
             <div class="c-form-grid">
                 <div class="c-form-group">
                     <label>Valor</label>

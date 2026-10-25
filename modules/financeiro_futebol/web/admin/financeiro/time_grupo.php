@@ -55,8 +55,9 @@ $title='Cobrancas em grupo';ob_start();
    <div class="team-group-rows"><?php foreach($items as$item): ?><div class="team-group-item"><div class="team-group-row"><span><?= htmlspecialchars($item['beneficiary_name']) ?></span><strong><?= financeMoney((float)$item['total_amount']) ?></strong></div><p><?= $item['status']==='canceled'?'Cancelada':'Recebido: '.financeMoney((float)$item['received_amount']).(financeTeamCents($item['received_amount'])<financeTeamCents($item['total_amount'])?' · '.financeTeamProofLabel($pdo,(int)$item['id']):'') ?> · <a href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php?charge_id=<?= (int)$item['id'] ?>">Abrir cobranca</a></p></div><?php endforeach; ?></div>
   </section>
  <?php else: ?>
-  <form class="c-card team-group-form" method="post" id="teamGroupForm">
+  <form class="c-card team-group-form football-form" method="post" id="teamGroupForm">
    <?= csrf_field() ?><input type="hidden" name="action" value="preview"><input type="hidden" name="request_key" value="<?= bin2hex(random_bytes(32)) ?>">
+   <header class="football-form-section-title"><h2>Dados da cobrança em grupo</h2><p>Defina o valor e a forma de divisão antes de selecionar os jogadores.</p></header>
    <div class="c-form-grid">
     <div class="c-form-group"><label for="teamGroupTitle">Finalidade</label><input id="teamGroupTitle" class="c-input" name="title" required maxlength="150"></div>
     <div class="c-form-group"><label for="teamGroupMode">Como calcular</label><select id="teamGroupMode" class="c-input" name="allocation_mode" required><option value="">Selecione</option><option value="per_player">Mesmo valor por jogador</option><option value="split_total">Dividir um valor total</option></select></div>
