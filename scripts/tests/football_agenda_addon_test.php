@@ -88,6 +88,18 @@ try {
     $review=trackingRoute($routes.'agenda/index.php',[],['status'=>'review']);trackingCheck(substr_count($review,'class="agenda-game"')===1&&str_contains($review,'>Conferir</a>')&&!str_contains($review,'>Excluir</button>'),'Conferencia ausente ou permite excluir');file_put_contents($root.'/_deploy/agenda-addon-review-preview.html',$review);
     // Optional configured capacity is per competition and still enforced at creation.
     file_put_contents($fixture.'/schedule-limit','1');$before=(int)$pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn();trackingRoute($routes.'partidas/store.php',['_csrf'=>'test','competition_id'=>2,'participant_a'=>'Meu Time','participant_b'=>'Limite','match_date'=>$future->modify('+10 days')->format('Y-m-d\TH:i')]);trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn()===$before,'Limite configurado por competicao ignorado');
+    // Scheduling offers one current workspace per supported category; history spans closed events.
+    $pdo->exec("INSERT INTO competitions(id,name,context,type,status) VALUES(3,'Campeonato antigo','external','championship','finished'),(4,'Torneio individual antigo','external','tournament','active'),(5,'Treino','internal','training','active'),(6,'Campeonato futuro','external','championship','draft')");
+    $chooser=trackingRoute($routes.'agenda/create.php');
+    trackingCheck(str_contains($chooser,'value="2">Campeonato</option>')&&str_contains($chooser,'value="5">Treino</option>')&&!str_contains($chooser,'value="3"')&&!str_contains($chooser,'value="4"')&&!str_contains($chooser,'value="6"'),'Categorias nao resolvem o evento atual');
+    trackingCheck(!str_contains(trackingRoute($routes.'agenda/create.php',[],['competition_id'=>4]),'REDIRECT:'),'Agenda cria partida em tipo legado');
+    $pdo->exec('UPDATE matches SET status="finished",score_a=3,score_b=1,competition_id=3 WHERE id='.(int)$ids[18]);
+    $finished=trackingRoute($routes.'agenda/index.php',[],['status'=>'finished','competition_type'=>'championship']);
+    trackingCheck(str_contains($finished,'Partidas finalizadas')&&str_contains($finished,'Campeonato antigo')&&str_contains($finished,'Visitante 18')&&str_contains($finished,'Placar final')&&!str_contains($finished,'>Acompanhar</a>')&&!str_contains($finished,'>Excluir</button>'),'Historico centralizado incorreto');
+    file_put_contents($root.'/_deploy/agenda-addon-finished-preview.html',$finished);
+    $byType=trackingRoute($routes.'agenda/index.php',[],['competition_type'=>'championship']);
+    trackingCheck(str_contains($byType,'Visitante 15')&&!str_contains($byType,'Visitante 0<'),'Filtro de categoria misturou partidas');
+    file_put_contents($root.'/_deploy/agenda-addon-create-preview.html',$chooser);
     file_put_contents($fixture.'/test-plan','Plano Gratis');$project=['plan_name'=>'Plano Gratis','billing_cycle'=>'free'];$free=trackingRoute($routes.'agenda/index.php');trackingCheck(!str_contains($free,'<option value="2"'),'Gratis lista campeonato');$freeCreate=trackingRoute($routes.'agenda/create.php',[],['competition_id'=>2]);trackingCheck(!str_contains($freeCreate,'create.php?competition_id=2')&&!str_contains($freeCreate,'<option value="2"'),'Gratis cria partida em campeonato pela Agenda');
     echo "PASS: addon sem novas tabelas, mais de quatro agendamentos, paginacao, filtros, menu, painel limpo, criacao reutilizada, acoes protegidas e Gratis preservado.\n";
 } finally {

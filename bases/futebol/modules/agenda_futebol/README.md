@@ -9,3 +9,9 @@ Agendamentos não têm teto fixo de quatro. Uma política opcional matches_sched
 ## Preparar na Agenda; iniciar em Partidas (0.2.0)
 
 A Agenda usa faixas com identificação destacada da competição, data/local e botão de preparar/continuar/revisar. Editar e excluir permanecem em Ações. Partidas não lista agendamentos nem rascunhos: mostra somente a primeira escalação confirmada por data/id, com o botão de iniciar, ou a partida em andamento. Agendamentos sem confirmação não bloqueiam a escolha entre as partidas prontas. Continua permitido preparar quatro escalações, e somente um jogo pode estar em andamento.
+
+## Categorias e histórico centralizado (0.3.0)
+
+Criar partida oferece somente Amistoso, Treino e Campeonato, conforme o plano e a disponibilidade de treino. Cada opção aponta ao cadastro aberto do tipo: campeonato ativo mais recente (rascunho quando não há ativo), Amistoso/Treino permanentes quando disponíveis. Tipos antigos não são oferecidos para novos agendamentos.
+
+O filtro da Agenda usa os mesmos três tipos e permite consultar também competições encerradas. Finalizadas reúne resultados conferidos de todas as competições, ordenados do mais recente ao mais antigo, com placar e detalhes. Links recebidos com competition_id continuam filtrando uma competição específica.
