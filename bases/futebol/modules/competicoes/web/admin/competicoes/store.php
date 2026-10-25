@@ -17,7 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 csrf_verify();
 competitionEnsureTrackingSchema($pdo);
 try {
-    $officialPosition = competitionOfficialPosition($_POST['official_position'] ?? null);
+    $starting=($_POST['type']??'')==='championship'?competitionStartingState($_POST):['tracking_start'=>'beginning','initial_points'=>0,'official_position'=>null];
+    $officialPosition=$starting['official_position'];
 } catch (InvalidArgumentException $e) {
     flash('error', $e->getMessage());
     redirect(PROJECT_URL . '/admin/competicoes/index.php');
@@ -60,6 +61,7 @@ function competitionStoreProjectPlanIsStart(PDO $pdo): bool
 $name = trim((string)($_POST['name'] ?? ''));
 $context = in_array($_POST['context'] ?? '', ['external', 'internal'], true) ? $_POST['context'] : 'external';
 $type = in_array($_POST['type'] ?? '', ['championship','cup','league','tournament','friendly','training','challenge','ranking','other'], true) ? $_POST['type'] : 'tournament';
+$context=$type==='training'?'internal':'external';
 $status = in_array($_POST['status'] ?? '', ['draft','active','finished','canceled'], true) ? $_POST['status'] : 'active';
 $startsAt = trim((string)($_POST['starts_at'] ?? '')) ?: null;
 $endsAt = trim((string)($_POST['ends_at'] ?? '')) ?: null;
@@ -124,19 +126,21 @@ if (in_array($status, ['draft', 'active'], true)) {
 }
 
 $stmt = $pdo->prepare("
-    INSERT INTO competitions (name, context, type, season, status, starts_at, ends_at, notes, official_position)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO competitions (name, context, type, season, status, starts_at, ends_at, notes, official_position, tracking_start, initial_points)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ");
 $stmt->execute([
     $name,
     $context,
     $type,
-    trim((string)($_POST['season'] ?? '')) ?: null,
+    null,
     $status,
     $startsAt,
     $endsAt,
     $notes,
     $context === 'external' && $type === 'championship' ? $officialPosition : null,
+    $starting['tracking_start'],
+    $starting['initial_points'],
 ]);
 
 flash('success', 'Competicao criada com sucesso.');

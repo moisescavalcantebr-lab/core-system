@@ -78,7 +78,8 @@ try {
 $wins = 0;
 $losses = 0;
 $draws = 0;
-$points = 0;
+$initialPoints=(($competition['context']??'')==='external'&&($competition['type']??'')==='championship')?(int)($competition['initial_points']??0):0;
+$points = $initialPoints;
 $goalsFor = 0;
 $goalsAgainst = 0;
 
@@ -313,7 +314,7 @@ ob_start();
                     <?php if (!$isFriendlyExternal): ?>
                     <div class="c-dashboard-card c-card--info">
                         <h4>Pontos do meu time</h4>
-                        <div class="c-metric"><?= $points ?></div>
+                        <div class="c-metric" data-championship-points><?= $points ?></div><?php if($isChampionshipExternal): ?><small class="c-page-subtitle">Inicial: <?= $initialPoints ?> · Jogos conferidos: <?= $points-$initialPoints ?></small><?php endif; ?>
                     </div>
                     <?php endif; ?>
                     <?php if (($competition['type'] ?? '') === 'championship'): ?>

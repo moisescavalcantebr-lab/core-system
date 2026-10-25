@@ -7,6 +7,9 @@ $championshipMode = !empty($championshipMode);
 $context = (string)($competition['context'] ?? 'external');
 $type = (string)($competition['type'] ?? 'tournament');
 $status = (string)($competition['status'] ?? 'active');
+$isChampionship=$championshipMode||$type==='championship';
+$isCreating=empty($competition['id']);
+$trackingStart=(string)($competition['tracking_start']??'beginning');
 $limitedEdit = !empty($hasRelatedData);
 
 $externalTypes = [
@@ -56,24 +59,8 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
             <input type="text" name="name" class="c-input" value="<?= htmlspecialchars((string)($competition['name'] ?? '')) ?>" required>
         </div>
 
-        <?php if ($championshipMode): ?>
-            <input type="hidden" name="context" value="external">
-            <input type="hidden" name="type" value="championship">
-            <input type="hidden" name="status" value="active">
-        <?php elseif ($hasInternalOption): ?>
-            <div class="c-form-group">
-                <label>Contexto</label>
-                <select name="context" class="c-input" id="competitionContext" <?= $limitedEdit ? 'disabled' : '' ?>>
-                    <option value="external" <?= $context === 'external' ? 'selected' : '' ?>>Externa</option>
-                    <option value="internal" <?= $context === 'internal' ? 'selected' : '' ?>>Interna</option>
-                </select>
-                <?php if ($limitedEdit): ?>
-                    <input type="hidden" name="context" value="<?= htmlspecialchars($context) ?>">
-                <?php endif; ?>
-            </div>
-        <?php else: ?>
-            <input type="hidden" name="context" value="external">
-        <?php endif; ?>
+        <input type="hidden" name="context" id="competitionContext" value="<?= $type==='training'?'internal':'external' ?>">
+        <?php if ($championshipMode): ?><input type="hidden" name="type" value="championship"><?php if($isCreating): ?><input type="hidden" name="status" value="<?= htmlspecialchars($status) ?>"><?php endif; ?><?php endif; ?>
 
         <?php if (!$championshipMode): ?>
             <div class="c-form-group">
@@ -108,15 +95,11 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
     </div>
 
     <div class="c-form-grid">
-        <div class="c-form-group" id="seasonGroup">
-            <label>Temporada</label>
-            <input type="text" name="season" class="c-input" value="<?= htmlspecialchars((string)($competition['season'] ?? '')) ?>">
-        </div>
-        <?php if ($championshipMode || $type === 'championship'): ?>
-        <div class="c-form-group">
-            <label for="official-position">Posição oficial do meu time</label>
-            <input id="official-position" type="number" name="official_position" class="c-input" min="1" max="9999" step="1" value="<?= htmlspecialchars((string)($competition['official_position'] ?? '')) ?>">
-        </div>
+        <input type="hidden" name="season" value="<?= htmlspecialchars((string)($competition['season']??'')) ?>">
+        <?php if($isChampionship): ?>
+        <?php if($isCreating): ?><div class="c-form-group"><label for="tracking-start">Como iniciar o campeonato?</label><select id="tracking-start" name="tracking_start" class="c-input"><option value="beginning">Desde o início</option><option value="in_progress">Campeonato em andamento</option></select></div><?php else: ?><div class="c-form-group"><label>Ponto de partida</label><p><?= $trackingStart==='in_progress'?'Campeonato em andamento':'Desde o início' ?> · <?= (int)($competition['initial_points']??0) ?> ponto(s) iniciais</p></div><?php endif; ?>
+        <div class="c-form-group"><label for="official-position"><?= $isCreating?'Posição inicial do time':'Posição oficial do meu time' ?></label><input id="official-position" type="number" name="official_position" class="c-input" min="1" max="9999" step="1" value="<?= $isCreating?'1':htmlspecialchars((string)($competition['official_position']??'')) ?>" <?= $isCreating?'readonly required':'' ?>></div>
+        <?php if($isCreating): ?><div class="c-form-group"><label for="initial-points">Pontuação inicial</label><input id="initial-points" name="initial_points" class="c-input" type="number" min="0" max="99999" step="1" value="0" readonly required><small>Os pontos das partidas conferidas serão somados a esse valor.</small></div><?php endif; ?>
         <?php endif; ?>
 
         <div class="c-form-group">
@@ -135,7 +118,7 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
             <?php endif; ?>
         </div>
 
-        <?php if (!$championshipMode): ?>
+        <?php if (!$championshipMode || !$isCreating): ?>
             <div class="c-form-group">
                 <label>Status</label>
                 <select name="status" class="c-input" <?= $limitedEdit ? 'disabled' : '' ?>>
@@ -189,62 +172,12 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const context = document.getElementById('competitionContext');
-    const type = document.getElementById('competitionType');
-    const externalNote = document.getElementById('externalNote');
-    const internalNote = document.getElementById('internalNote');
-    const seasonGroup = document.getElementById('seasonGroup');
-
-    if (!externalNote || !internalNote) {
-        if (seasonGroup) {
-            seasonGroup.style.display = '';
-        }
-        return;
-    }
-
-    const syncNotes = function () {
-        const contextValue = context ? context.value : 'external';
-
-        externalNote.style.display = contextValue === 'external' ? '' : 'none';
-        internalNote.style.display = contextValue === 'internal' ? '' : 'none';
-
-        if (!type) {
-            return;
-        }
-
-        let hasVisibleSelected = false;
-        Array.from(type.options).forEach(function (option) {
-            const visible = option.dataset.context === contextValue;
-            option.hidden = !visible;
-            option.disabled = !visible;
-            if (visible && option.selected) {
-                hasVisibleSelected = true;
-            }
-        });
-
-        if (!hasVisibleSelected) {
-            const firstVisible = Array.from(type.options).find(function (option) {
-                return !option.disabled;
-            });
-
-            if (firstVisible) {
-                firstVisible.selected = true;
-            }
-        }
-
-        if (seasonGroup) {
-            const selectedOption = type.options[type.selectedIndex];
-            seasonGroup.style.display = selectedOption && selectedOption.dataset.season === '1' ? '' : 'none';
-        }
-    };
-
-    if (context) {
-        context.addEventListener('change', syncNotes);
-    }
-    if (type) {
-        type.addEventListener('change', syncNotes);
-    }
-    syncNotes();
+    const context=document.getElementById('competitionContext'),type=document.getElementById('competitionType');
+    const externalNote=document.getElementById('externalNote'),internalNote=document.getElementById('internalNote');
+    const syncContext=()=>{const internal=type?type.value==='training':context?.value==='internal';if(context)context.value=internal?'internal':'external';if(externalNote)externalNote.style.display=internal?'none':'';if(internalNote)internalNote.style.display=internal?'':'none';};
+    type?.addEventListener('change',syncContext);syncContext();
+    const mode=document.getElementById('tracking-start'),position=document.getElementById('official-position'),points=document.getElementById('initial-points');
+    if(mode&&position&&points){const drafts={position:'',points:''};const syncStart=()=>{const ongoing=mode.value==='in_progress';position.readOnly=!ongoing;points.readOnly=!ongoing;if(ongoing){position.value=drafts.position;points.value=drafts.points;}else{position.value='1';points.value='0';}};mode.addEventListener('change',syncStart);position.addEventListener('input',()=>{if(mode.value==='in_progress')drafts.position=position.value;});points.addEventListener('input',()=>{if(mode.value==='in_progress')drafts.points=points.value;});syncStart();}
 });
 </script>
 

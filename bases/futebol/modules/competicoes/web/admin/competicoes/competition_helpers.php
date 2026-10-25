@@ -12,6 +12,7 @@ function competitionEnsureTrackingSchema(PDO $pdo): void
     if (!in_array('official_position', $columns, true)) {
         $pdo->exec('ALTER TABLE competitions ADD COLUMN official_position INT UNSIGNED NULL');
     }
+    foreach(['tracking_start'=>"ENUM('beginning','in_progress') NOT NULL DEFAULT 'beginning'",'initial_points'=>'INT UNSIGNED NOT NULL DEFAULT 0'] as $column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE competitions ADD COLUMN '.$column.' '.$definition);
 }
 
 function competitionTrainingAvailable(PDO $pdo): bool
@@ -49,4 +50,16 @@ if (!function_exists('competitionIsDefaultFriendly')) {
 function competitionOpenCount(PDO $pdo): int
 {
     return (int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE status IN ('draft','active') AND NOT (context='external' AND type='friendly') AND NOT (context='internal' AND type='training')")->fetchColumn();
+}
+
+function competitionStartingState(array $input): array
+{
+    $mode=$input['tracking_start']??'beginning';
+    if(!is_string($mode)||!in_array($mode,['beginning','in_progress'],true))throw new InvalidArgumentException('Escolha como deseja iniciar o acompanhamento.');
+    if($mode==='beginning')return ['tracking_start'=>$mode,'initial_points'=>0,'official_position'=>1];
+    $points=$input['initial_points']??null;
+    if(!is_scalar($points)||!preg_match('/^(0|[1-9][0-9]{0,4})$/D',(string)$points))throw new InvalidArgumentException('Informe os pontos atuais entre 0 e 99999.');
+    $position=competitionOfficialPosition($input['official_position']??null);
+    if($position===null)throw new InvalidArgumentException('Informe a posicao atual do time.');
+    return ['tracking_start'=>$mode,'initial_points'=>(int)$points,'official_position'=>$position];
 }

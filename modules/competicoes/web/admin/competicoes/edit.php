@@ -44,6 +44,7 @@ if (competitionIsDefaultFriendly($competition)) {
 }
 
 $hasRelatedData = competitionRelatedCount($pdo, $id) > 0;
+$championshipMode=($competition['context']??'')==='external'&&($competition['type']??'')==='championship';
 
 $title = 'Editar Competicao';
 $formAction = PROJECT_URL . '/admin/competicoes/update.php?id=' . $id;

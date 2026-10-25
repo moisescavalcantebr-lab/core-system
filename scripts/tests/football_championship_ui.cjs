@@ -3,6 +3,11 @@ const {chromium}=require('playwright');const root=path.resolve(__dirname,'../..'
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});try{
 for(const width of[1280,768,390,360]){
  const page=await browser.newPage({viewport:{width,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ await page.setContent(fs.readFileSync(path.join(root,'_deploy/championship-registration-preview.html'),'utf8'));
+ assert.equal(await page.locator('#official-position').inputValue(),'1');assert.equal(await page.locator('#initial-points').inputValue(),'0');assert(await page.locator('#initial-points').evaluate(e=>e.readOnly));
+ await page.locator('#tracking-start').selectOption('in_progress');assert.equal(await page.locator('#official-position').inputValue(),'');assert.equal(await page.locator('#initial-points').inputValue(),'');assert.equal(await page.locator('#initial-points').evaluate(e=>e.readOnly),false);
+ await page.locator('#official-position').fill('4');await page.locator('#initial-points').fill('12');await page.locator('#tracking-start').selectOption('beginning');assert.equal(await page.locator('#official-position').inputValue(),'1');assert.equal(await page.locator('#initial-points').inputValue(),'0');await page.locator('#tracking-start').selectOption('in_progress');assert.equal(await page.locator('#official-position').inputValue(),'4');assert.equal(await page.locator('#initial-points').inputValue(),'12');assert.equal(await page.locator('[name=context]').inputValue(),'external');assert.equal(await page.locator('[name=season]').isVisible(),false);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.screenshot({path:path.join(root,`_deploy/championship-registration-${width}.png`),fullPage:true});
  const state={revision:0,score_a:0,score_b:0,yellow_cards_a:0,red_cards_a:0,events:[]};let fail=false;let calls=0;
  await page.route('http://championship.test/**',async route=>{
   const request=route.request();if(request.method()!=='POST')return route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'_deploy/championship-live-preview.html'),'utf8')});

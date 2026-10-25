@@ -37,6 +37,7 @@ $id = (int)($_GET['id'] ?? 0);
 $name = trim((string)($_POST['name'] ?? ''));
 $context = in_array($_POST['context'] ?? '', ['external', 'internal'], true) ? $_POST['context'] : 'external';
 $type = in_array($_POST['type'] ?? '', ['championship','cup','league','tournament','friendly','training','challenge','ranking','other'], true) ? $_POST['type'] : 'tournament';
+$context=$type==='training'?'internal':'external';
 $status = in_array($_POST['status'] ?? '', ['draft','active','finished','canceled'], true) ? $_POST['status'] : 'active';
 $startsAt = trim((string)($_POST['starts_at'] ?? '')) ?: null;
 $endsAt = trim((string)($_POST['ends_at'] ?? '')) ?: null;
@@ -93,7 +94,7 @@ if ($hasRelatedData) {
     ");
     $stmt->execute([
         $name,
-        trim((string)($_POST['season'] ?? '')) ?: null,
+        $competition['season']??null,
         ($competition['type'] ?? '') === 'championship' ? $officialPosition : null,
         $id,
     ]);
@@ -107,7 +108,7 @@ if ($hasRelatedData) {
         $name,
         $context,
         $type,
-        trim((string)($_POST['season'] ?? '')) ?: null,
+        $competition['season']??null,
         $status,
         $startsAt,
         $endsAt,
