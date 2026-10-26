@@ -26,3 +26,7 @@ Antes de haver partidas conferidas, os indicadores ficam sem valor (traço), exc
 Remover uma coluna preenchida exige confirmação no navegador e no servidor. A configuração altera apenas active_fields: os registros das partidas e os valores antigos de classification_rows são preservados. Reativar uma coluna recupera o valor calculado. Colunas sem dados podem sair sem confirmação. O campo Time permanece obrigatório.
 
 Tabelas antigas e suas linhas são preservadas, mas o campeonato passa a exibir apenas o Meu Time. O vínculo com a competição permanece fixo. O menu independente é ocultado somente no Futebol. O cálculo individual de treinos e a estrutura compartilhada de outras bases continuam disponíveis; reorganizar o treino será uma etapa separada.
+
+## Cartões do Meu Time
+
+Campeonatos com cartões habilitados oferecem Amarelos e Vermelhos como colunas da classificação. A soma usa yellow_cards_a e red_cards_a das partidas finalizadas e conferidas, uma vez por partida, sem somar novamente os eventos por jogador nem os cartões do adversário. Antes das primeiras partidas, os valores são ausentes; após partidas, zero é válido. Eventos identificam os jogadores no histórico, sem criar uma área individual nova nesta etapa. Totais e configuração são preservados no arquivo de encerramento. Treinos permanecem fora desta adaptação.

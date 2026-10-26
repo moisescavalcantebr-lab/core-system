@@ -58,8 +58,8 @@ $currentReserves = (int)($team['reserves_count'] ?? $currentSetup['reserves']);
 $currentStarters = max(1, min(11, $currentStarters));
 $currentReserves = max(0, min(8, $currentReserves));
 $friendlyCardsEnabled = function_exists('getSetting')
-    ? getSetting('friendly_cards_enabled', '1') !== '0'
-    : true;
+    ? getSetting('friendly_cards_enabled', '0') !== '0'
+    : false;
 $customSlots = json_decode((string)($team['custom_slots_json'] ?? ''), true);
 $customSlots = is_array($customSlots) ? $customSlots : [];
 if (!$customSlots) {
@@ -294,10 +294,10 @@ ob_start();
             <?php if (teamFriendlyCardsAllowed()): ?>
             <div class="c-form-grid c-team-config-details-grid">
                 <div class="c-form-group">
-                    <label for="config-friendly_cards_enabled">Cartões no amistoso</label>
+                    <label for="config-friendly_cards_enabled">Padrão de cartões para novos campeonatos</label>
                     <select id="config-friendly_cards_enabled" name="friendly_cards_enabled" class="c-input">
-                        <option value="1" <?= $friendlyCardsEnabled ? 'selected' : '' ?>>Usar cartões</option>
-                        <option value="0" <?= !$friendlyCardsEnabled ? 'selected' : '' ?>>Ocultar cartões</option>
+                        <option value="1" <?= $friendlyCardsEnabled ? 'selected' : '' ?>>Ativados por padrão</option>
+                        <option value="0" <?= !$friendlyCardsEnabled ? 'selected' : '' ?>>Desativados por padrão</option>
                     </select>
                 </div>
             </div>

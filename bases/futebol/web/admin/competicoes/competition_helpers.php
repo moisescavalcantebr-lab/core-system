@@ -12,7 +12,7 @@ function competitionEnsureTrackingSchema(PDO $pdo): void
     if (!in_array('official_position', $columns, true)) {
         $pdo->exec('ALTER TABLE competitions ADD COLUMN official_position INT UNSIGNED NULL');
     }
-    foreach(['finished_at'=>'DATETIME NULL','closed_snapshot'=>'JSON NULL','tracking_start'=>"ENUM('beginning','in_progress') NOT NULL DEFAULT 'beginning'",'initial_points'=>'INT UNSIGNED NOT NULL DEFAULT 0'] as $column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE competitions ADD COLUMN '.$column.' '.$definition);
+    foreach(['cards_enabled'=>'TINYINT(1) NULL DEFAULT NULL','finished_at'=>'DATETIME NULL','closed_snapshot'=>'JSON NULL','tracking_start'=>"ENUM('beginning','in_progress') NOT NULL DEFAULT 'beginning'",'initial_points'=>'INT UNSIGNED NOT NULL DEFAULT 0'] as $column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE competitions ADD COLUMN '.$column.' '.$definition);
 }
 
 function competitionTrainingAvailable(PDO $pdo): bool
@@ -71,4 +71,11 @@ function competitionRequireMutable(PDO $pdo,int $id): void
     if($competition['type']==='championship'&&$competition['status']==='finished'){
         flash('error','Campeonato finalizado fica preservado para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);
     }
+}
+
+function competitionCardsEnabled(array $competition): bool
+{
+    if(array_key_exists('cards_enabled',$competition)&&$competition['cards_enabled']!==null)return (int)$competition['cards_enabled']===1;
+    if(!empty($competition['id']))return false; // Legacy competition stays off until explicitly enabled.
+    return function_exists('getSetting')&&getSetting('friendly_cards_enabled','0')==='1';
 }

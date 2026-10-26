@@ -79,7 +79,7 @@ $teamSetup = $setupByType[$teamType] ?? $setupByType['field'];
 $startersCount = (int)($_POST['starters_count'] ?? $teamSetup['starters']);
 $reservesCount = (int)($_POST['reserves_count'] ?? $teamSetup['reserves']);
 $startersCount = max(1, min(11, $startersCount));
-$friendlyCardsEnabled = ($_POST['friendly_cards_enabled'] ?? '1') === '0' ? '0' : '1';
+$friendlyCardsEnabled = ($_POST['friendly_cards_enabled'] ?? '0') === '0' ? '0' : '1';
 $customSlotsInput = is_array($_POST['custom_slots'] ?? null) ? $_POST['custom_slots'] : [];
 $customSlots = [];
 

@@ -74,7 +74,7 @@ ensureMatchCardColumns($pdo);
 ensureMatchAttendanceSchema($pdo);
 
 $currentMatch = $pdo->query("
-    SELECT m.*, e.name AS event_name, c.name AS competition_name, c.type AS competition_type, c.context AS competition_context
+    SELECT m.*, e.name AS event_name, c.cards_enabled AS competition_cards_enabled,c.name AS competition_name, c.type AS competition_type, c.context AS competition_context
     FROM matches m
     LEFT JOIN match_events e ON e.id = m.event_id
     LEFT JOIN competitions c ON c.id = m.competition_id

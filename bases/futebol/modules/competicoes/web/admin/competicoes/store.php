@@ -125,20 +125,21 @@ if (in_array($status, ['draft', 'active'], true)) {
     }
 }
 
+$cardsEnabled=$type==='championship'?(int)(($_POST['cards_enabled']??(function_exists('getSetting')?getSetting('friendly_cards_enabled','0'):'0'))==='1'):null;
 $classificationFields=null;
 if($type==='championship'&&($_POST['create_classification']??'')==='1'){
     if(!is_file(PROJECT_PATH.'/modules/classificacao/module.json')||!is_file(__DIR__.'/../classificacao/fields.php')){flash('error','Instale Classificacao para adicionar a tabela.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
     require_once __DIR__.'/../classificacao/fields.php';
     $submitted=$_POST['classification_fields']??[];
     if(!is_array($submitted)){http_response_code(422);exit('Colunas invalidas.');}
-    $allowed=array_keys(classificationFieldsForCompetition(['context'=>'external','type'=>'championship']));
+    $allowed=array_keys(classificationFieldsForCompetition(['context'=>'external','type'=>'championship','cards_enabled'=>$cardsEnabled]));
     $classificationFields=array_values(array_unique(array_merge(['name'],array_intersect($allowed,$submitted))));
 }
 try{
 $pdo->beginTransaction();
 $stmt = $pdo->prepare("
-    INSERT INTO competitions (name, context, type, season, status, starts_at, ends_at, notes, official_position, tracking_start, initial_points)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO competitions (name, context, type, season, status, starts_at, ends_at, notes, official_position, tracking_start, initial_points, cards_enabled)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ");
 $stmt->execute([
     $name,
@@ -152,6 +153,7 @@ $stmt->execute([
     $context === 'external' && $type === 'championship' ? $officialPosition : null,
     $starting['tracking_start'],
     $starting['initial_points'],
+    $cardsEnabled,
 ]);
 
 $newCompetitionId=(int)$pdo->lastInsertId();

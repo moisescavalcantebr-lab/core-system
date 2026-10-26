@@ -107,3 +107,9 @@ Os formulários de criar/editar partida não possuem valor financeiro. A criaç�
 A área do jogador não oferece o botão antigo de pagar e não identifica ausência de cobrança como partida grátis. Pagamentos antigos confirmados permanecem visíveis como registros anteriores. Confirmar presença não exige pagamento pela rotina antiga; as validações esportivas de escalação do campeonato/amistoso permanecem iguais. O endpoint partidas_pay.php é mantido somente para compatibilidade, com autenticação e CSRF: informa a desativação e não cria lançamentos ou movimenta saldo.
 
 Cobranças individuais, rateios, créditos, comprovantes e pagamentos continuam no Financeiro, vinculados à partida pelos mecanismos existentes.
+
+## Placar e campo simplificado
+
+O Campeonato registra gols/cartões por jogador e mostra apenas o último evento ativo com opção de desfazer. Durante o jogo, o servidor aceita desfazer somente o último evento ativo; na conferência, os registros continuam disponíveis para correção. Eventos revogados permanecem armazenados. A resposta JSON ao vivo traz somente o último evento, evitando crescimento da tela.
+
+Reservas usam duas colunas. Quando o campeonato permite cartões, dois indicadores do Meu Time aparecem abaixo das reservas. Não há formulário de cartões do adversário nem ajuste agregado manual no Campeonato: cada evento do jogador incrementa o contador da equipe uma vez. O modo Só placar permanece simples. Não há substituições nesta etapa.

@@ -21,6 +21,8 @@ function classificationAvailableFields(): array
         'percent' => ['label' => 'Aproveitamento', 'type' => 'number'],
         'attendance_percent' => ['label' => '% Presenca', 'type' => 'number'],
         'last_presence' => ['label' => 'Ultima Presenca', 'type' => 'text'],
+        'yellow_cards'=>['label'=>'Amarelos','type'=>'number'],
+        'red_cards'=>['label'=>'Vermelhos','type'=>'number'],
         'notes' => ['label' => 'Observacoes', 'type' => 'text'],
     ];
 }
@@ -280,9 +282,12 @@ function classificationIsChampionship(array $competition): bool
 function classificationFieldsForCompetition(array $competition): array
 {
     $fields=classificationAvailableFields();
-    if(!classificationIsChampionship($competition))return $fields;
+    if(!classificationIsChampionship($competition)){unset($fields['yellow_cards'],$fields['red_cards']);return $fields;}
     $fields['name']['label']='Time';
-    return array_intersect_key($fields,array_flip(['name','position','played','wins','draws','losses','goals_for','goals_against','balance','points','percent']));
+    $cards=isset($competition['cards_enabled'])?(int)$competition['cards_enabled']===1:(empty($competition['id'])&&function_exists('getSetting')&&getSetting('friendly_cards_enabled','0')==='1');
+    $archived=json_decode($competition['closed_snapshot']??'null',true)?:[];if(($competition['status']??'')==='finished'&&!empty($archived['classification_config']['active_fields']))$cards=$cards||count(array_intersect(['yellow_cards','red_cards'],json_decode($archived['classification_config']['active_fields'],true)?:[]))>0;
+    if(!$cards)unset($fields['yellow_cards'],$fields['red_cards']);
+    return array_intersect_key($fields,array_flip(['name','position','played','wins','draws','losses','goals_for','goals_against','balance','points','percent','yellow_cards','red_cards']));
 }
 function classificationCompetitionHome(int $competitionId): string
 {
@@ -294,14 +299,14 @@ function classificationChampionshipData(PDO $pdo,array $competition): array
 {
     $archive=json_decode($competition['closed_snapshot']??'null',true);if(($competition['status']??'')==='finished'&&is_array($archive['classification_data']??null))return $archive['classification_data'];
     $team=$pdo->query('SELECT name FROM team_profile WHERE id=1')->fetchColumn()?:'Meu Time';
-    $q=$pdo->prepare("SELECT score_a,score_b FROM matches WHERE competition_id=? AND status='finished' AND score_a IS NOT NULL AND score_b IS NOT NULL");$q->execute([(int)$competition['id']]);$games=$q->fetchAll(PDO::FETCH_ASSOC);
-    $data=array_fill_keys(['position','played','wins','draws','losses','goals_for','goals_against','balance','points','percent'],null);$data['name']=$team;
+    $q=$pdo->prepare("SELECT score_a,score_b,yellow_cards_a,red_cards_a FROM matches WHERE competition_id=? AND status='finished' AND score_a IS NOT NULL AND score_b IS NOT NULL");$q->execute([(int)$competition['id']]);$games=$q->fetchAll(PDO::FETCH_ASSOC);
+    $data=array_fill_keys(['position','played','wins','draws','losses','goals_for','goals_against','balance','points','percent','yellow_cards','red_cards'],null);$data['name']=$team;
     $initial=(int)($competition['initial_points']??0);
     if(($competition['tracking_start']??'beginning')==='in_progress'||count($games)>0)$data['position']=$competition['official_position']??null;
     if($initial>0)$data['points']=$initial;
     if($games){
-        foreach(['wins','draws','losses','goals_for','goals_against']as$field)$data[$field]=0;
-        foreach($games as$game){$a=(int)$game['score_a'];$b=(int)$game['score_b'];$data['goals_for']+=$a;$data['goals_against']+=$b;$data[$a>$b?'wins':($a<$b?'losses':'draws')]++;}
+        foreach(['wins','draws','losses','goals_for','goals_against','yellow_cards','red_cards']as$field)$data[$field]=0;
+        foreach($games as$game){$a=(int)$game['score_a'];$b=(int)$game['score_b'];$data['yellow_cards']+=(int)$game['yellow_cards_a'];$data['red_cards']+=(int)$game['red_cards_a'];$data['goals_for']+=$a;$data['goals_against']+=$b;$data[$a>$b?'wins':($a<$b?'losses':'draws')]++;}
         $data['played']=count($games);$data['balance']=$data['goals_for']-$data['goals_against'];$earned=$data['wins']*3+$data['draws'];$data['points']=$initial+$earned;$data['percent']=round($earned/(count($games)*3)*100,1);
     }
     return $data;

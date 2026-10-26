@@ -47,7 +47,7 @@ function competitionPendingMatches(PDO $pdo,int $id): array
 function competitionArchiveSnapshot(PDO $pdo,array $competition): array
 {
     $name=competitionColumnExists($pdo,'team_profile','name')?($pdo->query('SELECT name FROM team_profile WHERE id=1')->fetchColumn()?:'Meu Time'):'Meu Time';
-    $snapshot=['version'=>1,'team_name'=>$name,'competition_name'=>$competition['name'],'closed_at'=>date('Y-m-d H:i:s')];
+    $snapshot=['version'=>1,'team_name'=>$name,'cards_enabled'=>competitionCardsEnabled($competition),'competition_name'=>$competition['name'],'closed_at'=>date('Y-m-d H:i:s')];
     $fields=__DIR__.'/../classificacao/fields.php';
     if(is_file($fields)&&($competition['type']??'')==='championship'){
         require_once $fields;$snapshot['classification_data']=classificationChampionshipData($pdo,$competition);

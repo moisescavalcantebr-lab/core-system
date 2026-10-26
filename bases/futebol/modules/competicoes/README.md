@@ -16,3 +16,7 @@ Excluir abre uma tela de impacto e exige CSRF e confirmação explícita. A excl
 Finalizar exige confirmação e ausência de partidas agendadas, ao vivo ou em revisão. Partidas canceladas não impedem o encerramento. O registro recebe finished_at e closed_snapshot (colunas anuláveis), incluindo nome do time e indicadores/configuração da classificação. O histórico lista campeonatos finalizados com paginação. O encerramento libera o próximo campeonato, mantendo os dados anteriores em consulta. Rotas antigas de edição de campeonato, regras, participantes e classificação não alteram campeonatos finalizados. Exclusão permanente do arquivo continua possível mediante a tela de confirmação e o bloqueio financeiro.
 
 Registros finalizados antes deste recurso continuam acessíveis; sem snapshot antigo, não é possível reconstruir nomes de time de épocas anteriores. A lista sinaliza esses registros. Nenhum campeonato existente é encerrado ou excluído durante a instalação.
+
+## Cartões por campeonato
+
+A coluna cards_enabled permite escolher a política em Criar/Editar campeonato, mesmo após cadastrar partidas. Novos campeonatos recebem a preferência de Meu Time; depois de salvos, são independentes dessa preferência. Registros antigos sem escolha explícita permanecem desativados até habilitação pelo administrador, sem apagar totais/eventos anteriores. O Grátis continua sem controles de cartões. A escolha é preservada no snapshot de encerramento.

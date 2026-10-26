@@ -139,6 +139,7 @@ $isFriendlyExternal = ($competition['context'] ?? '') === 'external' && ($compet
 $isChampionshipExternal = ($competition['context'] ?? '') === 'external' && ($competition['type'] ?? '') === 'championship';
 $isDefaultFriendly = competitionIsDefaultFriendly($competition);
 $showCardsMetric = !($isFriendlyExternal&&matchAgendaFree()) && (!$isDefaultFriendly || $friendlyCardsEnabled);
+if($isChampionshipExternal){$showCardsMetric=competitionCardsEnabled($competition);$archivePolicy=json_decode($competition['closed_snapshot']??'null',true)?:[];if($competition['status']==='finished'&&array_key_exists('cards_enabled',$archivePolicy))$showCardsMetric=(bool)$archivePolicy['cards_enabled'];}
 $hasLiveMatch = false;
 try {
     $hasLiveMatch = (int)$pdo->query("SELECT COUNT(*) FROM matches WHERE status = 'live'")->fetchColumn() > 0;

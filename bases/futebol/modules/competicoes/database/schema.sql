@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS competitions (
     initial_points INT UNSIGNED NOT NULL DEFAULT 0,
     finished_at DATETIME NULL,
     closed_snapshot JSON NULL,
+    cards_enabled TINYINT(1) NULL DEFAULT NULL,
     expected_participants INT NULL,
     expected_matches INT NULL,
     status ENUM('draft','active','finished','canceled') DEFAULT 'active',

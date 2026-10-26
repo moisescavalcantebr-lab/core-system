@@ -120,5 +120,6 @@ if ($hasRelatedData) {
     ]);
 }
 
+if(($competition['type']??'')==='championship'&&isset($_POST['cards_enabled'])){$pdo->prepare('UPDATE competitions SET cards_enabled=? WHERE id=?')->execute([(int)($_POST['cards_enabled']==='1'),$id]);}
 flash('success', 'Competicao atualizada.');
 redirect(PROJECT_URL . '/admin/competicoes/index.php');

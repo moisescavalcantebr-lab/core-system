@@ -46,6 +46,7 @@ foreach ($preparedQuery->fetchAll(PDO::FETCH_ASSOC) as $member) {
                     </<?= !empty($liveLineup)?'button':'div' ?>>
                 <?php endforeach; ?>
             </div>
+            <?php if(!empty($liveLineup)&&friendlyCardsEnabled($nextMatch)): ?><div class="friendly-team-card-totals" aria-label="Cartões do Meu Time"><?php foreach(['yellow'=>'Amarelos','red'=>'Vermelhos']as$color=>$label): ?><div><i aria-hidden="true"></i><small><?= $label ?></small><b data-live-total="<?= $color ?>_cards_a"><?= (int)($nextMatch[$color.'_cards_a']??0) ?></b></div><?php endforeach; ?></div><?php endif; ?>
         </section>
     </div>
 </section>

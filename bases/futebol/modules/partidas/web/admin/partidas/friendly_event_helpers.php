@@ -2,8 +2,14 @@
 declare(strict_types=1);
 function friendlyEventsEnabled(array $match):bool{return !matchAgendaFree()&&matchAgendaChampionship($match);}
 function friendlyEventHistoryAvailable(PDO $pdo,array $match):bool{if(matchAgendaFree())return false;$q=$pdo->prepare('SELECT COUNT(*) FROM live_match_events WHERE match_id=?');$q->execute([$match['id']]);return (int)$q->fetchColumn()>0;}
-function friendlyCardsEnabled(array $match=[]):bool{return matchAgendaChampionship($match)||!function_exists('getSetting')||getSetting('friendly_cards_enabled','1')!=='0';}
+function friendlyCardsEnabled(array $match=[]):bool{
+    if(matchAgendaFree())return false;
+    if(matchAgendaChampionship($match))return (int)($match['competition_cards_enabled']??0)===1;
+    return function_exists('getSetting')&&getSetting('friendly_cards_enabled','0')==='1';
+}
 function friendlyEventEnsureSchema(PDO $pdo):void{
+    $competitionColumns=$pdo->query('SHOW COLUMNS FROM competitions')->fetchAll(PDO::FETCH_COLUMN);
+    if(!in_array('cards_enabled',$competitionColumns,true))$pdo->exec('ALTER TABLE competitions ADD COLUMN cards_enabled TINYINT(1) NULL DEFAULT NULL');
     $pdo->exec(<<<'SQL'
 CREATE TABLE IF NOT EXISTS live_match_events (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -31,8 +37,9 @@ SQL
     if(!str_contains($type,"'yellow_card'")||!str_contains($type,"'red_card'"))$pdo->exec("ALTER TABLE live_match_events MODIFY event_type ENUM('goal','yellow_card','red_card') NOT NULL DEFAULT 'goal'");
     foreach(['revoked_at'=>'DATETIME NULL','revoked_by_user_id'=>'INT NULL']as$column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE live_match_events ADD COLUMN '.$column.' '.$definition);
 }
-function friendlyEventRows(PDO $pdo,int $id):array{
-    $q=$pdo->prepare("SELECT e.id,e.player_id,e.event_type,e.revoked_at,e.created_at,COALESCE(NULLIF(p.nickname,''),p.name) AS player_name FROM live_match_events e LEFT JOIN players p ON p.id=e.player_id WHERE e.match_id=? AND e.team_key='team_1' ORDER BY e.id DESC LIMIT 100");$q->execute([$id]);return $q->fetchAll(PDO::FETCH_ASSOC);
+function friendlyEventRows(PDO $pdo,int $id,bool $latestOnly=false):array{
+    $tail=$latestOnly?' AND e.revoked_at IS NULL ORDER BY e.id DESC LIMIT 1':' ORDER BY e.id DESC LIMIT 100';
+    $q=$pdo->prepare("SELECT e.id,e.player_id,e.event_type,e.revoked_at,e.created_at,COALESCE(NULLIF(p.nickname,''),p.name) AS player_name FROM live_match_events e LEFT JOIN players p ON p.id=e.player_id WHERE e.match_id=? AND e.team_key='team_1' {$tail}");$q->execute([$id]);return $q->fetchAll(PDO::FETCH_ASSOC);
 }
 function friendlyEventValidateScore(PDO $pdo,array $match,int $score):void{
     if(!friendlyEventHistoryAvailable($pdo,$match))return;
@@ -57,7 +64,7 @@ function friendlyEventAction(PDO $pdo,int $id,array $input,int $actor):array{
         if($action==='player_event'){
             $kind=(string)($input['event_type']??'');$player=$input['player_id']??'';
             if(!isset($counters[$kind])||!is_scalar($player)||!ctype_digit((string)$player))throw new DomainException('Selecione um jogador e um evento valido.');
-            if($kind!=='goal'&&!friendlyCardsEnabled($match))throw new DomainException('Cartoes estao ocultos nas configuracoes de Meu Time.');
+            if($kind!=='goal'&&!friendlyCardsEnabled($match))throw new DomainException('Cartoes estao desativados neste campeonato.');
             $q=$pdo->prepare("SELECT COUNT(*) FROM match_lineup WHERE match_id=? AND player_id=? AND status IN ('starter','reserve') AND COALESCE(lineup_team,'team_1')='team_1'");$q->execute([$id,(int)$player]);
             if(!(int)$q->fetchColumn())throw new DomainException('Selecione um titular ou reserva da escalacao desta partida.');
             $column=$counters[$kind];if((int)($match[$column]??0)>=999)throw new DomainException('Limite de registros atingido.');
@@ -66,6 +73,7 @@ function friendlyEventAction(PDO $pdo,int $id,array $input,int $actor):array{
             $event=$input['event_id']??'';if(!is_scalar($event)||!ctype_digit((string)$event))throw new DomainException('Evento invalido.');
             $q=$pdo->prepare("SELECT * FROM live_match_events WHERE id=? AND match_id=? AND team_key='team_1' FOR UPDATE");$q->execute([(int)$event,$id]);$row=$q->fetch(PDO::FETCH_ASSOC);
             if(!$row||$row['revoked_at']!==null)throw new DomainException('Evento indisponivel ou ja desfeito.');
+            if($match['status']==='live'){$latest=$pdo->prepare("SELECT MAX(id) FROM live_match_events WHERE match_id=? AND team_key='team_1' AND revoked_at IS NULL");$latest->execute([$id]);if((int)$latest->fetchColumn()!==(int)$event)throw new DomainException('Durante o jogo, desfaça somente o ultimo registro.');}
             $column=$counters[$row['event_type']]??null;if(!$column||(int)($match[$column]??0)<1)throw new DomainException('Confira os totais da partida antes de desfazer este evento.');
             $pdo->prepare('UPDATE live_match_events SET revoked_at=NOW(),revoked_by_user_id=? WHERE id=?')->execute([$actor,(int)$event]);$delta=-1;
         }

@@ -8,7 +8,7 @@ function matchAgendaApplies(array $match):bool{return matchAgendaFriendly($match
 function matchAgendaAssertPlan(array $match):void{if(matchAgendaFree()&&!matchAgendaFriendly($match))throw new DomainException('Campeonato fica disponivel a partir do Start.');}
 function matchAgendaToday():string{return (new DateTimeImmutable('now',new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');}
 function matchAgendaReview(array $match):bool{return ($match['status']??'')==='scheduled'&&!empty($match['match_date'])&&$match['match_date']<=matchAgendaCutoff();}
-function matchAgendaGet(PDO $pdo,int $id,bool $lock=false):array{$q=$pdo->prepare('SELECT m.*,c.context AS competition_context,c.type AS competition_type,c.name AS competition_name FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.id=?'.($lock?' FOR UPDATE':''));$q->execute([$id]);return $q->fetch(PDO::FETCH_ASSOC)?:[];}
+function matchAgendaGet(PDO $pdo,int $id,bool $lock=false):array{$q=$pdo->prepare('SELECT m.*,c.context AS competition_context,c.type AS competition_type,c.cards_enabled AS competition_cards_enabled,c.name AS competition_name FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.id=?'.($lock?' FOR UPDATE':''));$q->execute([$id]);return $q->fetch(PDO::FETCH_ASSOC)?:[];}
 function matchAgendaBusy(PDO $pdo,int $except=0):bool{$q=$pdo->prepare("SELECT id FROM matches WHERE id<>? AND status='live' LIMIT 1");$q->execute([$except]);return (bool)$q->fetchColumn();}
 function matchAgendaPreparationCount(PDO $pdo):int{$q=$pdo->prepare("SELECT COUNT(*) FROM matches WHERE status='scheduled' AND preparation_state IN ('draft','confirmed') AND (match_date IS NULL OR match_date>?)");$q->execute([matchAgendaCutoff()]);return (int)$q->fetchColumn();}
 
