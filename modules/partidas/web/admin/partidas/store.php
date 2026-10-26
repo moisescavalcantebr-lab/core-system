@@ -24,13 +24,10 @@ $participantB = trim((string)($_POST['participant_b'] ?? ''));
 $status = in_array($_POST['status'] ?? '', ['scheduled', 'live', 'finished', 'canceled'], true) ? $_POST['status'] : 'scheduled';
 $lineupMode = in_array($_POST['lineup_mode'] ?? '', ['team_roster', 'arrival_order', 'automatic'], true) ? $_POST['lineup_mode'] : 'team_roster';
 $matchDate = trim((string)($_POST['match_date'] ?? '')) ?: null;
-$matchFee = max(0, (float)str_replace(',', '.', (string)($_POST['match_fee'] ?? '0')));
+// Charges belong to Financeiro. Ignore legacy fee values submitted to this endpoint.
+$matchFee = 0.0;
 $competitionContext = 'external';
 $competitionType = '';
-
-if (!projectPlanAllows('finance_enabled', true)) {
-    $matchFee = 0.0;
-}
 
 if ($participantA === '' || $participantB === '') {
     flash('error', 'Informe os participantes da partida.');

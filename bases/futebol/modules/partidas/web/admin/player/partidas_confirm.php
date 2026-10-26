@@ -31,7 +31,7 @@ if ($matchId <= 0 || $playerId <= 0) {
 }
 
 $stmt = $pdo->prepare("
-    SELECT m.id, m.match_fee, c.context AS competition_context
+    SELECT m.id, c.context AS competition_context
     FROM matches m
     LEFT JOIN competitions c ON c.id = m.competition_id
     WHERE m.id = ?
@@ -44,21 +44,6 @@ $match = $stmt->fetch(PDO::FETCH_ASSOC);
 if (!$match) {
     flash('error', 'Partida indisponivel para confirmacao.');
     redirect(PROJECT_URL . '/admin/player/partidas.php');
-}
-
-if ($status === 'confirmed' && (float)($match['match_fee'] ?? 0) > 0) {
-    $stmt = $pdo->prepare("
-        SELECT payment_status
-        FROM match_confirmations
-        WHERE match_id = ? AND player_id = ?
-        LIMIT 1
-    ");
-    $stmt->execute([$matchId, $playerId]);
-
-    if ((string)($stmt->fetchColumn() ?: '') !== 'paid') {
-        flash('error', 'Pague o valor da partida antes de confirmar presenca.');
-        redirect(PROJECT_URL . '/admin/player/partidas.php');
-    }
 }
 
 $stmt = $pdo->prepare("

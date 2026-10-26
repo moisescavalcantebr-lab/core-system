@@ -99,3 +99,11 @@ Retirado teto global fixo de quatro agendamentos. Política opcional matches_sch
 ## Primeira partida pronta (0.10.0)
 
 Removida a lista secundária de agendamentos de Partidas. Preparação fica no addon Agenda. A escolha para iniciar e sua validação no servidor usam matchAgendaNextReady: primeira confirmada por data/id, ignorando rascunhos anteriores, preservando o fluxo legado de tipos ainda não adaptados (Treino). A tela vazia direciona à Agenda. Prévia da escalação confirmada e exclusividade de jogo em andamento preservadas. Sem alterações automáticas nos registros ou escalações.
+
+## Cobranças centralizadas no Financeiro
+
+Os formulários de criar/editar partida não possuem valor financeiro. A criação ignora match_fee recebido por POST e grava zero; a edição não atualiza essa coluna, preservando registros anteriores. A coluna e os pagamentos históricos não são apagados.
+
+A área do jogador não oferece o botão antigo de pagar e não identifica ausência de cobrança como partida grátis. Pagamentos antigos confirmados permanecem visíveis como registros anteriores. Confirmar presença não exige pagamento pela rotina antiga; as validações esportivas de escalação do campeonato/amistoso permanecem iguais. O endpoint partidas_pay.php é mantido somente para compatibilidade, com autenticação e CSRF: informa a desativação e não cria lançamentos ou movimenta saldo.
+
+Cobranças individuais, rateios, créditos, comprovantes e pagamentos continuam no Financeiro, vinculados à partida pelos mecanismos existentes.

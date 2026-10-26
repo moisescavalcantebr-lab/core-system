@@ -35,7 +35,6 @@ $competitionType = (string)($competition['type'] ?? '');
 $isFriendlyMatch = $competitionContext === 'external' && $competitionType === 'friendly';
 $currentLineupMode = (string)($match['lineup_mode'] ?? 'team_roster');
 $liveEnabled = projectPlanAllows('live_match_enabled', false);
-$financeEnabled = projectPlanAllows('finance_enabled', true);
 
 if(matchAgendaApplies($match)&&in_array($match['status'],['finished','canceled'],true))redirect(PROJECT_URL.'/admin/partidas/show.php?id='.$id);
 if(matchAgendaApplies($match)&&$match['status']==='live')redirect(PROJECT_URL.'/admin/partidas/index.php');
@@ -141,17 +140,6 @@ ob_start();
                         <option value="arrival_order" <?= $currentLineupMode === 'arrival_order' ? 'selected' : '' ?>>Ordem de confirmação</option>
                     <?php endif; ?>
                 </select>
-                <?php endif; ?>
-            </div>
-
-            <div class="c-form-group">
-                <label>Valor da partida</label>
-                <?php if ($financeEnabled): ?>
-                    <input type="number" name="match_fee" class="c-input" min="0" step="0.01" value="<?= htmlspecialchars(number_format((float)($match['match_fee'] ?? 0), 2, '.', '')) ?>">
-                    <small>Use 0 para partida grátis.</small>
-                <?php else: ?>
-                    <input type="hidden" name="match_fee" value="0">
-                    <input type="text" class="c-input" value="Grátis" disabled>
                 <?php endif; ?>
             </div>
 

@@ -48,7 +48,6 @@ if ($competitionContext === 'internal' && $competitionType === 'training') {
     $participantAValue = teamFormationName($ownTeam, 'time_1');
     $participantBValue = teamFormationName($ownTeam, 'time_2');
 }
-$financeEnabled = projectPlanAllows('finance_enabled', true);
 $managedSchedule=matchAgendaApplies($competition);
 $liveEnabled = !$managedSchedule&&projectPlanAllows('live_match_enabled', false);
 
@@ -151,22 +150,6 @@ ob_start();
             </div>
 
             <?php endif; ?>
-            <?php if ($isFriendlyMatch): ?>
-                <input type="hidden" name="match_fee" value="0">
-            <?php else: ?>
-                <div class="c-form-group">
-                    <label>Valor da partida</label>
-                    <?php if ($financeEnabled): ?>
-                        <input type="number" name="match_fee" class="c-input" min="0" step="0.01" value="0.00">
-                        <small>Use 0 para partida grátis.</small>
-                    <?php else: ?>
-                        <input type="hidden" name="match_fee" value="0">
-                        <input type="text" class="c-input" value="Grátis" disabled>
-                        <small>Financeiro disponivel a partir do Plano Start.</small>
-                    <?php endif; ?>
-                </div>
-            <?php endif; ?>
-
             </section>
 
             <section class="c-card football-form-section football-match-notes">

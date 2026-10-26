@@ -57,7 +57,6 @@ $lineupMode = in_array($_POST['lineup_mode'] ?? '', ['team_roster', 'arrival_ord
 $matchDate = trim((string)($_POST['match_date'] ?? '')) ?: null;
 $scoreA = ($_POST['score_a'] ?? '') !== '' ? max(0, (int)$_POST['score_a']) : null;
 $scoreB = ($_POST['score_b'] ?? '') !== '' ? max(0, (int)$_POST['score_b']) : null;
-$matchFee = max(0, (float)str_replace(',', '.', (string)($_POST['match_fee'] ?? '0')));
 
 if ($id <= 0 || $participantA === '' || $participantB === '') {
     flash('error', 'Dados invalidos.');
@@ -128,7 +127,7 @@ if(!$pdo->inTransaction())matchAgendaLock($pdo);
 try{if($status==='scheduled')$matchDate=matchAgendaValidateSchedule($pdo,(string)$matchDate,$id);}catch(DomainException $e){$pdo->rollBack();flash('error',$e->getMessage());redirect(PROJECT_URL.'/admin/partidas/edit.php?id='.$id);}
 $stmt = $pdo->prepare("
     UPDATE matches
-    SET participant_a = ?, participant_b = ?, score_a = ?, score_b = ?, match_date = ?, venue = ?, round_name = ?, status = ?, lineup_mode = ?, match_fee = ?, notes = ?
+    SET participant_a = ?, participant_b = ?, score_a = ?, score_b = ?, match_date = ?, venue = ?, round_name = ?, status = ?, lineup_mode = ?, notes = ?
     WHERE id = ?
 ");
 $stmt->execute([
@@ -141,7 +140,6 @@ $stmt->execute([
     trim((string)($_POST['round_name'] ?? '')) ?: null,
     $status,
     $lineupMode,
-    $matchFee,
     trim((string)($_POST['notes'] ?? '')) ?: null,
     $id,
 ]);

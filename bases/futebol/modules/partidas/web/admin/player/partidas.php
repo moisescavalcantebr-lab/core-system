@@ -5,7 +5,6 @@ error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
 require __DIR__ . '/../partidas/lineup_helpers.php';
-require __DIR__ . '/../financeiro/helpers.php';
 
 requireProjectAuth();
 matchLineupEnsureSchema($pdo);
@@ -21,8 +20,6 @@ if (!$player) {
     exit('Seu usuario ainda nao esta vinculado a um jogador.');
 }
 
-$financeEnabled = !function_exists('projectPlanAllows') || projectPlanAllows('finance_enabled', true);
-$balance = $financeEnabled ? financePlayerBalance($pdo, (int)$player['id']) : 0.0;
 
 $stmt = $pdo->prepare("
     SELECT m.*, c.name AS competition_name, mc.status AS confirmation_status, mc.confirmed_at,
@@ -63,9 +60,7 @@ ob_start();
                                 <strong><?= htmlspecialchars($match['participant_a'] . ' x ' . ($match['participant_b'] ?? '-')) ?></strong>
                                 <span><?= htmlspecialchars($match['competition_name'] ?? '-') ?></span>
                                 <span><?= htmlspecialchars($match['match_date'] ?? '-') ?> · <?= htmlspecialchars($match['venue'] ?? '-') ?></span>
-                                <?php if ($financeEnabled): ?>
-                                    <span>Valor: <?= (float)($match['match_fee'] ?? 0) > 0 ? financeMoney((float)$match['match_fee']) : 'Grátis' ?></span>
-                                <?php endif; ?>
+
                             </div>
 
                             <div>
@@ -79,37 +74,15 @@ ob_start();
                                     <span class="c-badge c-badge--warning">Pendente</span>
                                 <?php endif; ?>
 
-                                <?php if ($financeEnabled && (float)($match['match_fee'] ?? 0) > 0): ?>
-                                    <?php if (($match['payment_status'] ?? '') === 'paid'): ?>
-                                        <span>Pagamento: <?= financeMoney((float)($match['payment_amount'] ?? $match['match_fee'])) ?></span>
-                                    <?php else: ?>
-                                        <span>Seu saldo: <?= financeMoney($balance) ?></span>
-                                    <?php endif; ?>
-                                <?php endif; ?>
+                                <?php if(($match['payment_status']??'')==='paid'): ?><span>Pagamento anterior registrado: R$ <?= number_format((float)($match['payment_amount']??0),2,',','.') ?></span><?php endif; ?>
                             </div>
 
                             <div class="c-player-match-actions">
                                 <a href="<?= PROJECT_URL ?>/admin/player/partidas_lineup.php?id=<?= (int)$match['id'] ?>" class="c-btn-secondary">Escalação</a>
-                                <?php
-                                    $fee = (float)($match['match_fee'] ?? 0);
-                                    $paymentStatus = (string)($match['payment_status'] ?? 'not_required');
-                                    $requiresPayment = $financeEnabled && $fee > 0 && $paymentStatus !== 'paid';
-                                    $hasBalance = $balance + 0.0001 >= $fee;
-                                ?>
-                                <?php if ($requiresPayment): ?>
-                                    <?php if ($hasBalance): ?>
-                                        <form action="<?= PROJECT_URL ?>/admin/player/partidas_pay.php?id=<?= (int)$match['id'] ?>" method="POST">
-                                            <?= csrf_field(); ?>
-                                            <button class="c-btn-secondary">Pagar <?= financeMoney($fee) ?></button>
-                                        </form>
-                                    <?php else: ?>
-                                        <span class="c-player-match-warning">Saldo insuficiente para confirmar.</span>
-                                    <?php endif; ?>
-                                <?php endif; ?>
                                 <?php if (($match['status'] ?? '') === 'scheduled'): ?>
                                     <form action="<?= PROJECT_URL ?>/admin/player/partidas_confirm.php?id=<?= (int)$match['id'] ?>" method="POST">
                                         <?= csrf_field(); ?>
-                                        <?php if (($match['confirmation_status'] ?? '') !== 'confirmed' && !$requiresPayment): ?>
+                                        <?php if (($match['confirmation_status'] ?? '') !== 'confirmed'): ?>
                                             <button class="c-btn-secondary" name="status" value="confirmed">Confirmar</button>
                                         <?php endif; ?>
                                         <?php if (($match['confirmation_status'] ?? '') !== 'declined'): ?>
