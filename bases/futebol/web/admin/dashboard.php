@@ -811,7 +811,7 @@ ob_start();
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Dashboard</h1>
-            <p class="c-page-subtitle">Visao geral do projeto e dos modulos instalados</p>
+            <p class="c-page-subtitle"><?= function_exists('footballPlanIsFree')&&!footballPlanIsFree()?'Visão geral do Meu Time, partidas e campeonato.':'Visao geral do projeto e dos modulos instalados' ?></p>
         </div>
 
         <?php if ($showParticipantSummary || count($dashboardGroups) > 1): ?>

@@ -7,6 +7,8 @@ if (!$pdo instanceof PDO) {
     return [];
 }
 
+if(function_exists('footballPlanIsFree')&&!footballPlanIsFree())return require __DIR__.'/dashboard_start.php';
+
 $team = [];
 $roster = [
     'starters_total' => 0,
