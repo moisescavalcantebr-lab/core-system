@@ -15,3 +15,5 @@ A prioridade de destaque é partida em andamento, primeira escalação confirmad
 A classificação reutiliza classificationChampionshipData, contando somente partidas conferidas, com pontuação inicial e cartões do Meu Time sem duplicação. Resultados externos não misturam treinos; a participação usa playerParticipationRanking e inclui todos os tipos de partida conferida.
 
 Quando Financeiro do Futebol está instalado, o resumo reutiliza financeTeamCashSummary e financeTeamOutstanding. Caixa, créditos dos jogadores e disponibilidade são separados; crédito não é somado novamente ao caixa, e entradas pendentes não alteram o saldo. O painel não inicializa schema nem cria dados. Módulos opcionais ausentes são omitidos; falhas são sinalizadas sem apresentar resultados de exemplo.
+
+A dashboard organiza Futebol e Financeiro em grupos separados. O resumo de caixa aparece somente no grupo Financeiro, antes das análises existentes; o saldo redundante do painel antigo fica oculto nesse contexto. Os atalhos Agenda/Competições/Meu Time foram removidos do cabeçalho, mantendo a navegação lateral e os acessos contextuais dos cards.
