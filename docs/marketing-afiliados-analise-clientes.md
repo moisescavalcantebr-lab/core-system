@@ -2,6 +2,8 @@
 
 Data: 29/10/2026. Existe uma implementação pessoal testada no Docker, em modo de prévia. Esta análise prepara a evolução; a liberação comercial depende do uso pessoal continuado e de nova homologação. Nenhuma base, plano, preço ou catálogo comercial foi publicado.
 
+Atualização de 01/11/2026: o piloto foi instalado no projeto pessoal de produção s-afiliados, mantendo somente prévias. A autenticação vinculada foi consolidada nas rotas desse projeto e testada em fixtures; os demais projetos/bases não receberam essa alteração. O requisito de revisão do scaffold geral continua válido. Evidências e limites em [publicação do piloto](marketing-afiliados-publicacao-2026-11-01.md).
+
 ## O que deve permanecer no Core e no projeto
 
 | Capacidade | Responsável |
