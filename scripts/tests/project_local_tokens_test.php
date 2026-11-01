@@ -20,7 +20,7 @@ class ProjectTokenFailingPDO extends PDO {
         return parent::prepare($query,$options);
     }
 }
-foreach(['futebol','financeiro','cripto'] as $baseSlug){
+foreach(['futebol','financeiro','cripto','marketing'] as $baseSlug){
     $stmt=$pdo->prepare('SELECT id FROM bases WHERE slug=?');$stmt->execute([$baseSlug]);$baseId=(int)$stmt->fetchColumn();
     ptAssert($baseId>0,'Base ausente.');
     $slug='access-check-'.bin2hex(random_bytes(5));$fixture=null;$curl=null;

@@ -1,0 +1,57 @@
+{
+  "show_title": false,
+  "blocks": [
+    {
+      "type": "blog_header",
+      "enabled": true,
+      "title": "Titulo claro do artigo",
+      "subtitle": "Uma introducao curta que mostra o assunto, o problema e o valor do conteudo para o leitor.",
+      "author": "Meu Projeto Web",
+      "date": "02/08/2026"
+    },
+    {
+      "type": "blog_content",
+      "enabled": true,
+      "title": "Contexto do assunto",
+      "content": "<p>Comece explicando o cenario de forma simples. Mostre por que esse tema importa e qual dificuldade ele ajuda a resolver.</p><p>Use exemplos curtos para deixar o artigo facil de adaptar para diferentes assuntos.</p>",
+      "media_type": "image",
+      "image": "",
+      "link": ""
+    },
+    {
+      "type": "blog_content",
+      "enabled": true,
+      "title": "Como aplicar na pratica",
+      "content": "<p>Mostre os passos, criterios ou cuidados que ajudam o leitor a tomar uma decisao. Esta parte pode receber uma imagem, print ou exemplo real.</p>",
+      "media_type": "image",
+      "image": "",
+      "link": ""
+    },
+    {
+      "type": "blog_content",
+      "enabled": true,
+      "title": "O que observar antes de continuar",
+      "content": "<p>Use este bloco para complementar o artigo com uma recomendacao, comparacao ou resumo do caminho mais simples.</p>",
+      "media_type": "none",
+      "image": "",
+      "link": ""
+    },
+    {
+      "type": "blog_content",
+      "enabled": true,
+      "title": "Resumo e proximo passo",
+      "content": "<p>Feche o artigo reforcando a ideia principal e indicando o caminho mais simples para o leitor continuar. Este bloco pode preparar a chamada final sem deixar o conteudo pesado.</p>",
+      "media_type": "none",
+      "image": "",
+      "link": ""
+    },
+    {
+      "type": "blog_cta",
+      "enabled": true,
+      "text": "Quer ver uma pagina relacionada a este conteudo?",
+      "button_text": "Ver pagina",
+      "link": "/web/blog.php",
+      "align": "center"
+    }
+  ]
+}
