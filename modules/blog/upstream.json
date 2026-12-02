@@ -1,0 +1,54 @@
+{
+    "models/model_blog.json": {
+        "source": "storage/paginas/models/model_blog.json",
+        "sha256": "69a9eb09c0d3e83edbab3ce400ec8c6eefd13bf70ff60258f4c7fcf39f0e2a4a"
+    },
+    "blocks/blog_header.php": {
+        "source": "storage/paginas/blocks/blog_header.php",
+        "sha256": "94c6337224297ea0c9898e56bb5f40655dcdae87ff4cbed1b1d56febc9231150"
+    },
+    "web/assets/blog/blog_header.css": {
+        "source": "web/assets/css/blocks/blog_header.css",
+        "sha256": "1f5af742ab38965b434e9cc4f801f64eebfef868ceff276e1ce1fea53bbae28f"
+    },
+    "blocks/blog_content.php": {
+        "source": "storage/paginas/blocks/blog_content.php",
+        "sha256": "50b2dbbfdbf6f7b5e6591f02f70fe7be9ebe49034ad0e196eb5eafbd744841fa"
+    },
+    "web/assets/blog/blog_content.css": {
+        "source": "web/assets/css/blocks/blog_content.css",
+        "sha256": "71826a7d9e78b3c93c1d865e8db569c0b5021fb8eb46650b6b77da2ec4802b9c"
+    },
+    "blocks/blog_image.php": {
+        "source": "storage/paginas/blocks/blog_image.php",
+        "sha256": "5f7bfec1d209fe6b8f25844395d0f62000498b39aee7365bf419f71d93c3d135"
+    },
+    "web/assets/blog/blog_image.css": {
+        "source": "web/assets/css/blocks/blog_image.css",
+        "sha256": "b1357b9dadcad11fc426c811bce405fd91c4b48b3d08a0cf324e64ac7a3eb345"
+    },
+    "blocks/blog_text.php": {
+        "source": "storage/paginas/blocks/blog_text.php",
+        "sha256": "9d0bb1d922f1f2009e2cc8d5bf454f5566a954e7fbfd778f49111123ea0b28f2"
+    },
+    "web/assets/blog/blog_text.css": {
+        "source": "web/assets/css/blocks/blog_text.css",
+        "sha256": "c6d1a3ea5f4abaaeca5df0cf7183086dde408aa2a52bdad4bcba5c5a7da08f22"
+    },
+    "blocks/blog_quote.php": {
+        "source": "storage/paginas/blocks/blog_quote.php",
+        "sha256": "ef57b987170f30b95c024addf4a78a2b949e62c2bc702c8ef4bd1eef93b3ac29"
+    },
+    "web/assets/blog/blog_quote.css": {
+        "source": "web/assets/css/blocks/blog_quote.css",
+        "sha256": "fbcdff8b8077f6d80b3ea5aeae3a79ac2f88e452f519c30a570b4955351e7418"
+    },
+    "blocks/blog_cta.php": {
+        "source": "storage/paginas/blocks/blog_cta.php",
+        "sha256": "2542c7638cb40851325a9090dbe069981309481b3fe3f00d30b6c5775fbfee5a"
+    },
+    "web/assets/blog/blog_cta.css": {
+        "source": "web/assets/css/blocks/blog_cta.css",
+        "sha256": "7f13ac1bf13eeb8663cf1b7b05fed671713b883b702feb795aed2057f8268081"
+    }
+}

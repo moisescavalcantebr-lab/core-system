@@ -2,6 +2,8 @@
 <!DOCTYPE html>
 <html lang="pt-br"><head>
 <meta charset="UTF-8">
+<meta name="csrf-token" content="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+<script src="/web/assets/js/core_security.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title><?= $title ?? 'Admin' ?></title>
@@ -27,6 +29,7 @@ foreach ($adminCssFiles as $adminCssFile) {
 
 <link rel="stylesheet" href="<?= '/web/assets/css/themes/' . htmlspecialchars($theme) . '.css?v=' . time() ?>">
 <?php if(!empty($mailPrivatePage)&&isset($mailOwner)): ?><link rel="stylesheet" href="/web/assets/css/admin/central_contas.css?v=<?= (int)filemtime(PUBLIC_PATH.'/assets/css/admin/central_contas.css') ?>"><?php endif; ?>
+<?php if (!empty($agentsPage)): ?><link rel="stylesheet" href="/web/assets/css/admin/agents.css?v=<?= (int)filemtime(PUBLIC_PATH . '/assets/css/admin/agents.css') ?>"><?php endif; ?>
 <!-- FAVICON -->
 <?php if (!empty($coreSettings['app_favicon'])): ?>
 <link rel="icon" href="/web/assets/uploads/<?= htmlspecialchars($coreSettings['app_favicon']) ?>">

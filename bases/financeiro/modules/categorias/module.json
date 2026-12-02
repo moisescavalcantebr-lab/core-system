@@ -5,13 +5,27 @@
   "version": "0.1.0",
   "type": "project",
   "kind": "addon",
-  "attach_to": ["financeiro"],
+  "attach_to": [
+    "financeiro"
+  ],
   "access_scope": "free",
   "status": "draft",
   "category": "Organizacao",
-  "segments": ["geral", "esporte", "igreja", "loja"],
-  "recommended_bases": ["financeiro"],
-  "tags": ["categorias", "subcategorias", "tags", "organizacao"],
+  "segments": [
+    "geral",
+    "esporte",
+    "igreja",
+    "loja"
+  ],
+  "recommended_bases": [
+    "financeiro"
+  ],
+  "tags": [
+    "categorias",
+    "subcategorias",
+    "tags",
+    "organizacao"
+  ],
   "menu": {
     "section": "Gestao",
     "label": "Categorias",
@@ -26,5 +40,10 @@
       "finance_entry_tags"
     ]
   },
-  "copy": []
+  "copy": [],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true
+  }
 }

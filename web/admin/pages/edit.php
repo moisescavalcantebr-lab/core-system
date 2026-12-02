@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -218,6 +217,7 @@ ob_start();
                     <p>Nenhuma categoria disponivel.</p>
                 <?php else: ?>
                     <form method="post" action="/app/actions/pages/taxonomy_update.php" class="c-blog-taxonomy-form">
+                    <?= csrf_field() ?>
                         <input type="hidden" name="id" value="<?= (int)$pageData['id'] ?>">
 
                         <div class="c-form-group">
@@ -268,10 +268,9 @@ ob_start();
                             <span><?= htmlspecialchars($category) ?></span>
                             <div class="c-page-block-buttons">
                                 <?php foreach ($items as $typeBlock => $block): ?>
-                                    <a class="c-btn-secondary btn-sm"
-                                       href="/app/actions/pages/block_add.php?page_id=<?= (int)$pageData['id'] ?>&type=<?= urlencode((string)$typeBlock) ?>">
+                                    <form method="post" action="/app/actions/pages/block_add.php" class="c-inline-form" style="display:inline; margin:0"><?= csrf_field() ?><input type="hidden" name="page_id" value="<?= (int)$pageData['id'] ?>"><input type="hidden" name="type" value="<?= urlencode((string)$typeBlock) ?>"><button type="submit" class="c-btn-secondary btn-sm">
                                         <?= htmlspecialchars((string)$block['label']) ?>
-                                    </a>
+                                    </button></form>
                                 <?php endforeach; ?>
                             </div>
                         </div>
@@ -365,20 +364,20 @@ ob_start();
 function deleteBlock(pageId, index){
     if(!confirm('Remover bloco?')) return;
 
-    fetch('/app/actions/pages/block_delete.php?page_id='+pageId+'&index='+index)
+    corePost('/app/actions/pages/block_delete.php', {page_id: pageId, index})
     .then(()=>location.reload())
     .catch(()=>alert('Erro'));
 }
 
 function toggleStatus(id){
-    fetch('/app/actions/pages/toggle_status.php?id=' + id)
+    corePost('/app/actions/pages/toggle_status.php', {id})
     .then(() => location.reload())
     .catch(() => alert('Erro'));
 }
 
 function deletePage(id){
     if(!confirm('Excluir página?')) return;
-    fetch('/app/actions/pages/delete.php?id=' + id)
+    corePost('/app/actions/pages/delete.php', {id})
     .then(() => window.location.href = '/web/admin/pages/index.php')
     .catch(() => alert('Erro'));
 }
@@ -444,7 +443,7 @@ if (el && window.Sortable) {
 
             fetch('/app/actions/pages/block_reorder.php', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
                 body: JSON.stringify({
                     page_id: <?= $pageData['id'] ?>,
                     order: order

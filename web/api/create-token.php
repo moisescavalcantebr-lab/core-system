@@ -2,6 +2,12 @@
 declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap/bootstrap.php';
 header('Content-Type: application/json');
+header('Cache-Control: no-store');
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
+    http_response_code(405);
+    exit(json_encode(['error' => 'Método não permitido']));
+}
 
 /* =========================
    VALIDAR API KEY
@@ -9,7 +15,7 @@ header('Content-Type: application/json');
 
 $apiKey = $_SERVER['HTTP_X_API_KEY'] ?? '';
 
-if (!isset($config['api_key']) || $apiKey !== $config['api_key']) {
+if (!is_string($apiKey) || $apiKey === '' || strlen($apiKey)>256) {
     http_response_code(403);
     echo json_encode(['error' => 'Acesso negado']);
     exit;
@@ -21,24 +27,46 @@ if (!isset($config['api_key']) || $apiKey !== $config['api_key']) {
 
 $input = json_decode(file_get_contents('php://input'), true);
 
-if (!$input) {
+if (!is_array($input)) {
     http_response_code(400);
     echo json_encode(['error' => 'JSON inválido']);
     exit;
 }
 
-$email     = trim((string)($input['email'] ?? ''));
-$projectId = (int)($input['project_id'] ?? 0);
-$purpose = strtolower(trim((string)($input['purpose'] ?? $input['mode'] ?? 'reset')));
+$email     = is_string($input['email'] ?? null) ? trim($input['email']) : '';
+$projectId = (int)filter_var($input['project_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$requestedPurpose = $input['purpose'] ?? $input['mode'] ?? 'reset';
+$purpose = is_string($requestedPurpose) ? strtolower(trim($requestedPurpose)) : 'reset';
 
-if (!$email || !$projectId || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+if (!$email || $projectId <= 0 || strlen($email) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     http_response_code(400);
     echo json_encode(['error' => 'Dados inválidos']);
     exit;
 }
+require_once APP_PATH.'/services/projects/ProjectApiCredentials.php';
+try {
+    $legacy=is_string($config['api_key']??null)?$config['api_key']:'';
+    $authorized=(new ProjectApiCredentials($pdo))->authorize($projectId,$apiKey,$legacy);
+}catch(Throwable $e){http_response_code(503);exit(json_encode(['error'=>'Verificação de acesso indisponível']));}
+if(!$authorized){http_response_code(403);exit(json_encode(['error'=>'Acesso negado']));}
 
 if (!in_array($purpose, ['access', 'reset'], true)) {
     $purpose = 'reset';
+}
+
+$stmt = $pdo->prepare('SELECT id, name, slug, path, status, owner_email FROM projects WHERE id = ? LIMIT 1');
+$stmt->execute([$projectId]);
+$project = $stmt->fetch(PDO::FETCH_ASSOC);
+require_once APP_PATH . '/helpers/project_token_recipient.php';
+try {
+    $allowed = $project && coreProjectTokenRecipient($project, $email, $purpose, PROJECTS_PATH);
+} catch (Throwable $e) {
+    http_response_code(503);
+    exit(json_encode(['error' => 'Não foi possível verificar o acesso ao projeto']));
+}
+if (!$allowed) {
+    http_response_code(403);
+    exit(json_encode(['error' => 'Acesso não disponível para este cadastro']));
 }
 
 /* =========================
@@ -78,18 +106,6 @@ $stmt->execute([
     'token'      => $token,
     'expires_at' => $expires
 ]);
-
-/* Buscar projeto */
-
-$stmt = $pdo->prepare("SELECT name, path FROM projects WHERE id = :id LIMIT 1");
-$stmt->execute(['id' => $projectId]);
-$project = $stmt->fetch(PDO::FETCH_ASSOC);
-
-if (!$project) {
-    http_response_code(404);
-    echo json_encode(['error' => 'Projeto não encontrado']);
-    exit;
-}
 
 /* Montar link */
 

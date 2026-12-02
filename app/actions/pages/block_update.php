@@ -5,6 +5,7 @@ require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
 require APP_PATH . '/helpers/auth.php';
 
 requireAdmin();
+csrf_verify();
 
 global $pdo;
 

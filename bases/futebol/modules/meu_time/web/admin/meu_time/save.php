@@ -54,9 +54,9 @@ function teamEnsureCustomSchema(PDO $pdo): void
 
 teamEnsureCustomSchema($pdo);
 require_once __DIR__ . '/formations_helpers.php';
-teamEnsureFormationNamesSchema($pdo);
+teamEnsureFormationsSchema($pdo);
 
-$currentTeam = $pdo->query("SELECT custom_slots_json, time_1_name, time_2_name FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
+$currentTeam = $pdo->query("SELECT * FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
 $formationNames = [];
 foreach (['time_1', 'time_2'] as $key) {
     $value = $_POST[$key.'_name'] ?? teamFormationName($currentTeam, $key);
@@ -98,6 +98,30 @@ $currentCustomSlotsJson = $customSlots ? json_encode($customSlots, JSON_UNESCAPE
 $startersCount = max(1, min(11, $startersCount));
 $reservesCount = max(0, min(8, $reservesCount));
 
+$pdo->beginTransaction();
+$currentTeam = $pdo->query('SELECT * FROM team_profile WHERE id=1 FOR UPDATE')->fetch(PDO::FETCH_ASSOC);
+$pdo->query("SELECT id FROM team_roster WHERE status='active' ORDER BY id FOR UPDATE")->fetchAll();
+require_once __DIR__.'/configuration_helpers.php';
+// An older form may omit positions: still honor a reduced starter count.
+if (!$customSlots) {
+    $existingSlots=teamNormalizeCustomSlots(json_decode((string)$currentCustomSlotsJson,true)?:[]);
+    if (!$existingSlots) foreach(teamFormationSlots($currentTeam)as$slot)$existingSlots[$slot['code']]=1;
+    $currentCustomSlotsJson=json_encode(array_slice($existingSlots,0,$startersCount,true),JSON_THROW_ON_ERROR);
+}
+$nextTeam=array_replace($currentTeam,['team_type'=>$teamType,'starters_count'=>$startersCount,'reserves_count'=>$reservesCount,'custom_slots_json'=>$currentCustomSlotsJson,'time_1_name'=>$formationNames['time_1'],'time_2_name'=>$formationNames['time_2']]);
+$roster=teamLoadFormationRoster($pdo);
+$rosterPlan=teamConfigurationRosterPlan($roster,$currentTeam,$nextTeam);
+$confirmationDigest=hash_hmac('sha256',json_encode([$nextTeam,$roster],JSON_THROW_ON_ERROR),(string)$_SESSION['_csrf']);
+if ($rosterPlan['removed'] && (!is_string($_POST['roster_adjustment_confirmation']??null)||!hash_equals($confirmationDigest,$_POST['roster_adjustment_confirmation']))) {
+    $pdo->rollBack();
+    require __DIR__.'/configuration_confirmation.php';
+    exit;
+}
+$releaseSelection=$pdo->prepare("UPDATE team_roster SET status='inactive',selection_role='starter',slot_group=NULL,slot_index=NULL,field_position_code=NULL WHERE id=?");
+foreach($rosterPlan['removed']as$member)$releaseSelection->execute([$member['id']]);
+$retainSelection=$pdo->prepare('UPDATE team_roster SET slot_group=?,slot_index=?,field_position_code=? WHERE id=?');
+foreach($rosterPlan['retained']as$member)$retainSelection->execute([$member['group'],$member['index'],$member['code'],$member['id']]);
+
 $stmt = $pdo->prepare("
     UPDATE team_profile
     SET name = ?, short_name = ?, team_type = ?, starters_count = ?, reserves_count = ?, custom_slots_json = ?, city = ?, venue = ?, responsible_name = ?, time_1_name = ?, time_2_name = ?
@@ -116,10 +140,11 @@ $stmt->execute([
     $formationNames['time_1'],
     $formationNames['time_2'],
 ]);
+$pdo->commit();
 
 if (teamFriendlyCardsAllowed() && function_exists('setSetting')) {
     setSetting('friendly_cards_enabled', $friendlyCardsEnabled, 'meu_time');
 }
 
-flash('success', 'Time atualizado.');
+flash('success', 'Time atualizado.'.($rosterPlan['removed']?' '.count($rosterPlan['removed']).' jogador(es) voltaram aos disponíveis.':''));
 redirect(PROJECT_URL . '/admin/meu_time/index.php');

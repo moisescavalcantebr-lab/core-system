@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -131,6 +131,7 @@ ob_start();
             <div class="c-card">
 
                 <form method="post" action="/app/actions/pages/store.php">
+                    <?= csrf_field() ?>
 
                     <div class="c-form-group">
                         <label>Título</label>

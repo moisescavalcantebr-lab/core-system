@@ -173,3 +173,16 @@ O texto para copiar e colar, individual ou em grupo, inclui partida, Pix, valore
 Lancamento manual pago de um jogador para uma partida abate a unica cobranca existente quando houver saldo, em vez de gerar outra obrigacao. Duplicidade de cobranca/partida/jogador ou recebimento direto ativo impede nova cobranca; saldo insuficiente, varias cobrancas ambiguas e tentativas de duplicar pendentes sao recusados. Novos lancamentos vinculados usam modelo simples. Um pendente direto pode ser confirmado com motivo mantendo jogador, categoria e partida; correcoes de vinculo exigem cancelamento e novo registro. Partida com contexto financeiro nao pode ser excluida fisicamente.
 
 Anexos dessa conferencia aceitam JPG, PNG, WebP e PDF, com MIME validado e limite de 2 MB. Armazenamento privado protegido por .htaccess; download apenas por ADMIN/FINANCE autenticado, sem cache. Migracao somente aditiva, com duas tabelas novas, backup local privado e comparacao de todos os dados anteriores. Sem publicacao no servidor.
+
+## Apresentação administrativa padronizada
+
+As seções do addon usam o padrão visual compartilhado carregado pela navegação do Financeiro: cards, botões, campos, espaçamentos e tabelas consistentes com o Futebol. Créditos, cobranças, rateios, saques, transferências, histórico, solicitações e configurações seguem o mesmo padrão em desktop e celular. Os filtros por jogador têm alinhamento comum. A verificação visual cobre as onze seções em 1440, 1280, 768, 390 e 360 pixels; a suíte financeira usa banco temporário e preserva as regras existentes.
+
+
+## Contribuição por partida e crédito do jogador
+
+A partida permite configurar Sem contribuição ou Valor fixo por jogador, usando o Pix do time salvo como referência daquela partida. Ao responder Vou, o jogador recebe uma cobrança vinculada à partida; reconfirmações reaproveitam o vínculo. Configurar uma contribuição para jogadores já confirmados gera somente os recebíveis faltantes, sem alterar caixa ou escalação.
+
+O jogador pode usar explicitamente crédito confirmado, complementar o restante por Pix e enviar comprovante privado pela própria partida. A conferência administrativa registra o depósito uma única vez como crédito recebido e aplica até o restante da cobrança; o excedente permanece disponível. Comprovantes não liberam crédito antes da conferência. Valores reservados para saque não podem ser usados. Consultas mostram depósito aplicado, crédito usado, restante e histórico, inclusive depois de uma desistência.
+
+Consulte `docs/futebol-contribuicao-credito-jogador.md` para os controles, migração e testes.

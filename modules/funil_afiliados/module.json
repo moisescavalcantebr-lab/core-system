@@ -1,0 +1,45 @@
+{
+  "name": "funil_afiliados",
+  "label": "Funil de afiliados",
+  "version": "0.1.0",
+  "status": "draft",
+  "type": "project",
+  "kind": "addon",
+  "attach_to": [
+    "afiliados",
+    "landing_page"
+  ],
+  "description": "Links de campanha e eventos do funil no piloto pessoal.",
+  "database": {
+    "schema": "database/schema.sql",
+    "tables": [
+      "affiliate_links",
+      "affiliate_link_audit",
+      "affiliate_events",
+      "affiliate_capture_forms"
+    ]
+  },
+  "copy": [
+    {
+      "from": "web/admin/afiliados",
+      "to": "web/admin/afiliados"
+    },
+    {
+      "from": "web/assets/funil",
+      "to": "web/assets/funil"
+    },
+    {
+      "from": "web/affiliate-link.php",
+      "to": "web/affiliate-link.php"
+    },
+    {
+      "from": "web/affiliate-out.php",
+      "to": "web/affiliate-out.php"
+    }
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true
+  }
+}

@@ -1,12 +1,12 @@
 <?php
 
-ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../app/bootstrap/bootstrap.php';
 require APP_PATH . '/helpers/auth.php';
 
 requireAdmin();
+require_once APP_PATH . '/helpers/dashboard_activity.php';
 
 function dashboardMoney(float $value): string
 {
@@ -75,15 +75,16 @@ function dashboardSparkline(array $values, string $color = '#3b82f6'): string
         . '</svg>';
 }
 
-function dashboardMonthSeries(PDO $pdo, string $sql): array
+function dashboardMonthSeries(PDO $pdo, string $sql, int $length = 6): array
 {
     $start = new DateTimeImmutable('first day of this month');
     $months = [];
 
-    for ($i = 5; $i >= 0; $i--) {
+    $monthNames = [1=>'Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    for ($i = $length - 1; $i >= 0; $i--) {
         $month = $start->modify('-' . $i . ' months');
         $months[$month->format('Y-m')] = [
-            'label' => $month->format('M'),
+            'label' => $monthNames[(int)$month->format('n')] . '/' . $month->format('y'),
             'value' => 0.0,
         ];
     }
@@ -312,9 +313,11 @@ $revenueSeries = dashboardMonthSeries($pdo, "
     WHERE status = 'applied'
     AND movement_type = 'debit'
     AND source = 'upgrade'
-    AND created_at >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 5 MONTH), '%Y-%m-01')
+    AND created_at >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01')
+    AND created_at < DATE_ADD(LAST_DAY(CURDATE()), INTERVAL 1 DAY)
     GROUP BY ym
-");
+", 12);
+$recentActivity = dashboardRecentActivity($pdo);
 
 $projectSpark = dashboardSparkline(array_column($projectSeries, 'value'), '#3b82f6');
 $revenueSpark = dashboardSparkline(array_column($revenueSeries, 'value'), '#8b5cf6');
@@ -329,6 +332,13 @@ $firstName = $adminName !== '' ? explode(' ', $adminName)[0] : 'Administrador';
 */
 
 $title = 'Dashboard';
+$requestAlerts = [
+    ['label'=>'Solicitações de projetos','count'=>$pendingRequests,'url'=>'/web/admin/projects/requests.php'],
+    ['label'=>'Solicitações de crédito','count'=>$pendingWalletRequests,'url'=>'/web/admin/financeiro/saldo.php?status=pending'],
+    ['label'=>'Solicitações de reembolso','count'=>$pendingRefundRequests,'url'=>'/web/admin/projects/refund_requests.php?status=pending'],
+    ['label'=>'Solicitações de upgrade','count'=>$pendingUpgradeRequests,'url'=>'/web/admin/projects/upgrade_requests.php?status=pending'],
+];
+$requestAlertCount = array_sum(array_column($requestAlerts, 'count'));
 
 ob_start();
 ?>
@@ -341,26 +351,34 @@ ob_start();
             <p>Aqui está o resumo geral do Core e dos projetos.</p>
         </div>
 
-        <div class="c-page-actions c-dashboard-hero-actions"></div>
+        <div class="c-page-actions c-dashboard-hero-actions">
+            <details class="c-dashboard-alerts" data-dashboard-alerts>
+                <summary class="c-dashboard-alerts-toggle" aria-label="Solicitações: <?= $requestAlertCount ?> pendentes" aria-controls="dashboard-request-alerts" aria-expanded="false" title="Solicitações pendentes">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+                    <?php if ($requestAlertCount > 0): ?><span class="c-dashboard-alerts-badge" aria-hidden="true"><?= $requestAlertCount > 99 ? '99+' : $requestAlertCount ?></span><?php endif; ?>
+                </summary>
+                <section class="c-dashboard-alerts-panel" id="dashboard-request-alerts" aria-labelledby="dashboard-request-alerts-title">
+                    <div class="c-dashboard-alerts-heading">
+                        <h2 id="dashboard-request-alerts-title">Solicitações</h2>
+                        <p><?= $requestAlertCount > 0 ? $requestAlertCount . ' pendente' . ($requestAlertCount === 1 ? '' : 's') . ' para análise' : 'Nenhuma solicitação pendente' ?></p>
+                    </div>
+                    <ul>
+                        <?php foreach ($requestAlerts as $requestAlert): ?>
+                            <li><a href="<?= htmlspecialchars($requestAlert['url'], ENT_QUOTES, 'UTF-8') ?>">
+                                <span><?= htmlspecialchars($requestAlert['label'], ENT_QUOTES, 'UTF-8') ?></span>
+                                <span class="c-dashboard-alerts-count<?= $requestAlert['count'] > 0 ? ' has-pending' : '' ?>" aria-label="<?= $requestAlert['count'] ?> pendentes"><?= $requestAlert['count'] ?></span>
+                            </a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </section>
+            </details>
+        </div>
     </div>
 
     <div class="c-page-content">
 
         <section class="c-dashboard-section">
             <div class="c-dashboard-summary-grid">
-                <a class="c-dashboard-card c-dashboard-stat <?= $pendingRequests > 0 ? 'c-card--warning' : 'c-card--success' ?>"
-                   href="/web/admin/projects/requests.php">
-                    <?= dashboardIcon('requests') ?>
-                    <div class="c-dashboard-stat-body">
-                        <span>Solicitações</span>
-                        <strong><?= $pendingRequests ?></strong>
-                        <small class="<?= $pendingRequests > 0 ? 'is-warning' : 'is-success' ?>">
-                            <?= $pendingRequests > 0 ? 'Analisar' : 'Tudo em dia' ?>
-                        </small>
-                    </div>
-                    <?= dashboardSparkline([$pendingRequests, $pendingRequests + 1, $pendingRequests, $pendingRequests + 2, $pendingRequests + 1, $pendingRequests], '#8b5cf6') ?>
-                </a>
-
                 <a class="c-dashboard-card c-dashboard-stat c-card--info"
                    href="/web/admin/projects/index.php">
                     <?= dashboardIcon('projects') ?>
@@ -398,7 +416,7 @@ ob_start();
                     <div class="c-dashboard-stat-body">
                         <span>Suspensos</span>
                         <strong><?= $suspended ?></strong>
-                        <small>Billing suspenso</small>
+                        <small>Cobrança suspensa</small>
                     </div>
                 </a>
             </div>
@@ -408,36 +426,12 @@ ob_start();
             <h2>Planos</h2>
 
             <div class="c-dashboard-plan-grid">
-                <a class="c-dashboard-mini-card <?= $pendingWalletRequests > 0 ? 'c-card--warning' : 'c-card--success' ?>"
-                   href="/web/admin/financeiro/saldo.php?status=pending">
-                    <span>Solicitações de crédito</span>
-                    <strong><?= $pendingWalletRequests ?></strong>
-                    <small><?= $pendingWalletRequests > 0 ? 'Analisar' : 'Tudo em dia' ?></small>
-                    <?= dashboardIcon('requests') ?>
-                </a>
-
                 <a class="c-dashboard-mini-card c-card--finance"
                    href="/web/admin/financeiro/saldo.php">
                     <span>Carteira central</span>
                     <strong><?= dashboardMoney($totalWalletBalance) ?></strong>
                     <small>Crédito disponível</small>
                     <?= dashboardIcon('wallet') ?>
-                </a>
-
-                <a class="c-dashboard-mini-card <?= $pendingRefundRequests > 0 ? 'c-card--warning' : 'c-card--success' ?>"
-                   href="/web/admin/projects/refund_requests.php">
-                    <span>Solicitações de reembolso</span>
-                    <strong><?= $pendingRefundRequests ?></strong>
-                    <small><?= $pendingRefundRequests > 0 ? 'Analisar' : 'Tudo em dia' ?></small>
-                    <?= dashboardIcon('refund') ?>
-                </a>
-
-                <a class="c-dashboard-mini-card c-card--neutral"
-                   href="/web/admin/projects/upgrade_requests.php">
-                    <span>Upgrades legados</span>
-                    <strong><?= $pendingUpgradeRequests ?></strong>
-                    <small>Pendentes</small>
-                    <?= dashboardIcon('upgrade') ?>
                 </a>
 
                 <a class="c-dashboard-mini-card c-card--info"
@@ -490,26 +484,35 @@ ob_start();
 
             <div class="c-dashboard-panel">
                 <div class="c-dashboard-panel-header">
-                    <h2>Receita nos últimos 6 meses</h2>
+                    <h2>Receita nos últimos 12 meses</h2>
                 </div>
 
+                <p class="c-dashboard-chart-note">Débitos de carteira aplicados a upgrades. Mês atual em andamento.</p>
+                <?php if (array_sum(array_column($revenueSeries, 'value')) > 0): ?>
+                <div class="c-dashboard-chart-scroll">
                 <div class="c-dashboard-chart">
                     <div class="c-dashboard-chart-area">
                         <?= $revenueSpark ?>
                     </div>
                     <div class="c-dashboard-chart-labels">
                         <?php foreach ($revenueSeries as $month): ?>
-                            <span><?= htmlspecialchars($month['label']) ?></span>
+                            <span title="<?= htmlspecialchars($month['label'] . ': ' . dashboardMoney($month['value'])) ?>" aria-label="<?= htmlspecialchars($month['label'] . ': ' . dashboardMoney($month['value'])) ?>"><?= htmlspecialchars($month['label']) ?></span>
                         <?php endforeach; ?>
                     </div>
                 </div>
+                </div>
+                <?php else: ?>
+                    <div class="c-dashboard-chart-empty">Nenhuma receita de upgrades registrada nos últimos 12 meses.</div>
+                <?php endif; ?>
             </div>
         </section>
 
         <section class="c-dashboard-split c-dashboard-split--modules">
+            <div class="c-dashboard-module-stack">
             <div class="c-dashboard-panel">
                 <div class="c-dashboard-panel-header">
                     <h2>Módulos</h2>
+                    <a class="c-dashboard-section-link" href="/web/admin/modules/index.php">Ver módulos</a>
                 </div>
 
                 <div class="c-dashboard-module-row">
@@ -570,6 +573,27 @@ ob_start();
                     </div>
                 </div>
             </div>
+            </div>
+
+            <div class="c-dashboard-panel">
+                <div class="c-dashboard-panel-header">
+                    <h2>Atividade recente</h2>
+                    <a class="c-dashboard-section-link" href="/web/admin/logs/index.php">Ver logs</a>
+                </div>
+                <?php if (!$recentActivity): ?>
+                    <p class="c-dashboard-activity-empty">Nenhuma atividade recente registrada.</p>
+                <?php else: ?>
+                    <ul class="c-dashboard-activity-list">
+                    <?php foreach ($recentActivity as $activity): ?>
+                        <li><a href="<?= htmlspecialchars($activity['url'], ENT_QUOTES, 'UTF-8') ?>">
+                            <span class="c-dashboard-activity-dot<?= $activity['warning'] ? ' is-warning' : '' ?>" aria-hidden="true"></span>
+                            <span class="c-dashboard-activity-body"><strong><?= htmlspecialchars($activity['label'], ENT_QUOTES, 'UTF-8') ?></strong><small><?= htmlspecialchars($activity['subject'], ENT_QUOTES, 'UTF-8') ?></small></span>
+                            <time datetime="<?= htmlspecialchars($activity['occurred_iso'], ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($activity['occurred_title'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($activity['occurred_label']) ?></time>
+                        </a></li>
+                    <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
         </section>
 
     </div>
@@ -618,6 +642,43 @@ body:has(.c-dashboard-page) .c-layout {
     align-items: center;
     justify-content: flex-end;
 }
+
+.c-dashboard-alerts { position: relative; }
+.c-dashboard-alerts-toggle {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%;
+    border: 1px solid var(--border-color); background: var(--bg-card);
+    color: var(--text-primary); cursor: pointer; list-style: none;
+}
+.c-dashboard-alerts-toggle::-webkit-details-marker { display: none; }
+.c-dashboard-alerts-toggle svg { width: 19px; height: 19px; }
+.c-dashboard-alerts-toggle:focus-visible { outline: 2px solid var(--primary, #8b5cf6); outline-offset: 3px; }
+.c-dashboard-alerts[open] .c-dashboard-alerts-toggle,
+.c-dashboard-alerts-toggle:hover { background: var(--bg-hover, var(--bg-card)); border-color: var(--primary, #8b5cf6); }
+.c-dashboard-alerts-badge {
+    position: absolute; top: -5px; right: -7px; min-width: 19px; height: 19px;
+    padding: 0 4px; box-sizing: border-box; border-radius: 10px;
+    background: #b91c1c; color: #fff; font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+}
+.c-dashboard-alerts-panel {
+    position: absolute; top: calc(100% + 10px); right: 0; z-index: 60;
+    width: min(340px, calc(100vw - 64px)); border: 1px solid var(--border-color);
+    border-radius: 12px; background: var(--bg-card); color: var(--text-primary);
+    box-shadow: 0 12px 32px rgba(0,0,0,.22); overflow: hidden;
+}
+.c-dashboard-alerts-heading { padding: 16px; border-bottom: 1px solid var(--border-color); }
+.c-dashboard-alerts-heading h2 { margin: 0; font-size: 15px; }
+.c-dashboard-alerts-heading p { margin: 5px 0 0; font-size: 12px; color: var(--text-secondary); }
+.c-dashboard-alerts-panel ul { list-style: none; padding: 6px; margin: 0; }
+.c-dashboard-alerts-panel li a {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 10px; border-radius: 7px; color: inherit; text-decoration: none; font-size: 13px;
+}
+.c-dashboard-alerts-panel li a:hover,
+.c-dashboard-alerts-panel li a:focus-visible { background: var(--bg-hover, rgba(139,92,246,.1)); }
+.c-dashboard-alerts-count { min-width: 24px; text-align: center; color: var(--text-secondary); font-weight: 600; }
+.c-dashboard-alerts-count.has-pending { color: var(--text-primary); background: rgba(139,92,246,.16); border-radius: 6px; padding: 3px 6px; }
 
 .c-dashboard-section,
 .c-dashboard-split {
@@ -779,7 +840,25 @@ body:has(.c-dashboard-page) .c-layout {
 
 .c-dashboard-split--modules {
     grid-template-columns: minmax(0, 1.35fr) minmax(320px, .65fr);
+    align-items: start;
 }
+.c-dashboard-module-stack { display: grid; gap: 10px; min-width: 0; }
+.c-dashboard-section-link { font-size: 12px; color: var(--text-secondary) !important; }
+.c-dashboard-section-link:hover { text-decoration: underline; }
+.c-dashboard-activity-list { list-style: none; margin: 0; padding: 0; }
+.c-dashboard-activity-list li + li { border-top: 1px solid var(--border-color); }
+.c-dashboard-activity-list a { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-radius: 4px; }
+.c-dashboard-activity-list a:hover { background: rgba(139,92,246,.06); }
+.c-dashboard-activity-dot { width: 7px; height: 7px; border-radius: 50%; background: #8b5cf6; flex-shrink: 0; }
+.c-dashboard-activity-dot.is-warning { background: #f59e0b; }
+.c-dashboard-activity-body { flex: 1; min-width: 0; }
+.c-dashboard-activity-body strong { display: block; font-size: 12px; font-weight: 600; }
+.c-dashboard-activity-body small { display: block; color: var(--text-secondary); font-size: 11px; overflow-wrap: anywhere; margin-top: 3px; }
+.c-dashboard-activity-list time { color: var(--text-secondary); font-size: 11px; white-space: nowrap; }
+.c-dashboard-activity-empty, .c-dashboard-chart-note { color: var(--text-secondary); font-size: 12px; }
+.c-dashboard-chart-note { margin: 0 0 12px; line-height: 1.5; }
+.c-dashboard-chart-scroll { overflow-x: auto; }
+.c-dashboard-chart-empty { min-height: 156px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; box-sizing: border-box; color: var(--text-secondary); font-size: 13px; border: 1px dashed var(--border-color); border-radius: var(--radius); }
 
 .c-dashboard-panel {
     min-width: 0;
@@ -823,6 +902,7 @@ body:has(.c-dashboard-page) .c-layout {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    min-width: 460px;
 }
 
 .c-dashboard-chart-area {
@@ -845,9 +925,9 @@ body:has(.c-dashboard-page) .c-layout {
 
 .c-dashboard-chart-labels {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(12, 1fr);
     color: var(--text-secondary);
-    font-size: 11px;
+    font-size: 10px;
     text-align: center;
 }
 
@@ -862,20 +942,20 @@ body:has(.c-dashboard-page) .c-layout {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 12px;
     align-items: center;
-    min-height: 96px;
+    min-height: 64px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius);
-    padding: 14px;
+    padding: 10px;
 }
 
 .c-dashboard-growth-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
 }
 
 .c-dashboard-growth-grid > div {
-    min-height: 86px;
+    min-height: 64px;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 8px 10px;
@@ -908,6 +988,7 @@ body:has(.c-dashboard-page) .c-layout {
 }
 
 @media (max-width: 760px) {
+    .c-dashboard-growth-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .c-dashboard-hero h1 {
         font-size: 21px;
     }
@@ -927,19 +1008,37 @@ body:has(.c-dashboard-page) .c-layout {
     }
 
     .c-dashboard-finance-grid,
-    .c-dashboard-module-row,
-    .c-dashboard-growth-grid {
+    .c-dashboard-module-row {
         grid-template-columns: 1fr;
     }
 }
 
 @media (max-width: 430px) {
+    .c-dashboard-growth-grid { grid-template-columns: 1fr; }
     .c-dashboard-summary-grid,
     .c-dashboard-plan-grid {
         grid-template-columns: 1fr;
     }
 }
 </style>
+
+<script>
+document.querySelectorAll('[data-dashboard-alerts]').forEach(function (alerts) {
+    const toggle = alerts.querySelector('summary');
+    alerts.addEventListener('toggle', function () {
+        toggle.setAttribute('aria-expanded', String(alerts.open));
+    });
+    document.addEventListener('click', function (event) {
+        if (!alerts.contains(event.target)) alerts.open = false;
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && alerts.open) {
+            alerts.open = false;
+            toggle.focus();
+        }
+    });
+});
+</script>
 
 <?php
 $content = ob_get_clean();

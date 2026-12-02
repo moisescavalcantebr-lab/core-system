@@ -171,6 +171,11 @@ HEADER COMPONENTS
 }
 
 /* BADGES */
+.c-sidebar-unread {
+    margin-left: auto; flex-shrink: 0; min-width: 20px; padding: 2px 5px;
+    border-radius: 10px; background: var(--primary-color, #8b5cf6); color: #fff;
+    font-size: 10px; line-height: 16px; font-weight: 700; text-align: center;
+}
 .c-badge {
     padding: 4px 8px;
     font-size: 11px;

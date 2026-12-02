@@ -38,11 +38,7 @@ if (!$competition) {
     exit('Competicao nao encontrada.');
 }
 
-if(($competition['type']??'')==='championship'&&$competition['status']==='finished'){flash('error','Campeonato finalizado fica preservado para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);}
-if (competitionIsDefaultFriendly($competition)) {
-    flash('error', 'O Amistoso padrão não pode ser editado.');
-    redirect(PROJECT_URL . '/admin/competicoes/view.php?id=' . $id);
-}
+if(in_array($competition['type']??'',['championship','training','friendly'],true)&&$competition['status']==='finished'){flash('error','Competicao finalizada fica preservada para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);}
 
 $hasRelatedData = competitionRelatedCount($pdo, $id) > 0;
 $championshipMode=($competition['context']??'')==='external'&&($competition['type']??'')==='championship';
@@ -70,7 +66,7 @@ ob_start();
         <?php flash_show(); ?>
         <?php if ($hasRelatedData): ?>
             <div class="c-card">
-                Esta competicao ja possui dados cadastrados. Apenas nome, temporada e posição oficial podem ser alterados.
+                Esta competicao ja possui dados cadastrados. O nome pode ser alterado. Os registros das partidas serão preservados.
             </div>
         <?php endif; ?>
         <?php require __DIR__ . '/form.php'; ?>

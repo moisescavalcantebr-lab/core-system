@@ -29,27 +29,11 @@ class MediaService {
 
     public function upload(array $file): void
     {
-        if ($file['error'] !== UPLOAD_ERR_OK) {
-            throw new Exception('Erro no upload');
-        }
-
-        /* validar extensão */
-        $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-
-        if (!in_array($ext, $allowed)) {
-            throw new Exception('Tipo de arquivo inválido');
-        }
-
-        /* gerar nome */
-        $name = uniqid('img_', true) . '.' . $ext;
+        require_once dirname(__DIR__, 2) . '/helpers/image_upload.php';
 
         $mediaDir  = STORAGE_PATH . '/media/';
         $thumbDir  = STORAGE_PATH . '/media/thumb/';
 
-        $originalPath = $mediaDir . $name;
-        $thumbPath    = $thumbDir . $name;
 
         /* garantir pastas */
         if (!is_dir($mediaDir)) {
@@ -61,9 +45,9 @@ class MediaService {
         }
 
         /* mover arquivo */
-        if (!move_uploaded_file($file['tmp_name'], $originalPath)) {
-            throw new Exception('Falha ao mover arquivo');
-        }
+        $name = coreStoreImageUpload($file, $mediaDir, 'img');
+        $originalPath = $mediaDir . $name;
+        $thumbPath = $thumbDir . $name;
 
         /* gerar thumbnail */
         ImageService::createThumbnail(
@@ -78,7 +62,13 @@ class MediaService {
             VALUES (?)
         ");
 
-        $stmt->execute([$name]);
+        try {
+            $stmt->execute([$name]);
+        } catch (Throwable $e) {
+            coreRemoveImageFile($mediaDir, $name);
+            coreRemoveImageFile($thumbDir, $name);
+            throw $e;
+        }
     }
 
     /* =========================
@@ -98,6 +88,9 @@ class MediaService {
             return;
         }
 
+        if (basename($file['file_name']) !== $file['file_name'] || str_contains($file['file_name'], '\\')) {
+            throw new RuntimeException('Arquivo de mídia inválido.');
+        }
         $original = STORAGE_PATH . '/media/' . $file['file_name'];
         $thumb    = STORAGE_PATH . '/media/thumb/' . $file['file_name'];
 

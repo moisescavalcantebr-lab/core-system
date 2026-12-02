@@ -7,9 +7,21 @@
   "kind": "main",
   "status": "draft",
   "category": "Entretenimento",
-  "segments": ["esporte", "entretenimento", "palpites"],
-  "recommended_bases": ["tips-survivor"],
-  "tags": ["palpites", "survivor", "ranking", "tokens", "competicao"],
+  "segments": [
+    "esporte",
+    "entretenimento",
+    "palpites"
+  ],
+  "recommended_bases": [
+    "tips-survivor"
+  ],
+  "tags": [
+    "palpites",
+    "survivor",
+    "ranking",
+    "tokens",
+    "competicao"
+  ],
   "plan": "start",
   "menu": {
     "section": "Gestao",
@@ -38,5 +50,10 @@
       "from": "web/admin/tips_survivor",
       "to": "web/admin/tips_survivor"
     }
-  ]
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true
+  }
 }

@@ -16,6 +16,8 @@ try{
     if($chargeId){$lock=$pdo->prepare('SELECT id FROM finance_team_charges WHERE id=? FOR UPDATE');$lock->execute([$chargeId]);$chargeBefore=financeTeamChargeSnapshot($pdo,$chargeId);}
     $stmt=$pdo->prepare('SELECT * FROM finance_entries WHERE id=? FOR UPDATE');$stmt->execute([$id]);$entry=$stmt->fetch(PDO::FETCH_ASSOC);
     if(!$entry||!financeTeamTracked($pdo,$id))throw new DomainException('Lancamento nao pertence ao historico do time.');
+    $matchDeposit=$pdo->prepare("SELECT 1 FROM finance_team_match_deposits d JOIN finance_team_credit_movements u ON u.id=d.use_movement_id WHERE d.entry_id=? AND u.status='active'");$matchDeposit->execute([$id]);
+    if($matchDeposit->fetchColumn())throw new DomainException('Este depósito quitou uma partida. Cancele sua aplicação de crédito na cobrança antes de cancelar o depósito.');
     if($entry['source']==='team_credit_withdrawal')throw new DomainException('Saque pago exige conferencia administrativa; nao pode ser cancelado como lancamento comum.');
     if($entry['source']==='team_payment'&&!$chargeId)throw new DomainException('Reabra o recebimento antes de cancelar.');
     if(in_array($entry['source'],['balance_deposit','balance_usage','wallet_payment'],true))throw new DomainException('Credito antecipado exige conciliacao do saldo antes do cancelamento.');

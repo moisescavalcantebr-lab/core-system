@@ -103,8 +103,6 @@ $CoreDbCheckLocalPath = Join-Path $ScriptDir "server-core-db-check.sh"
 $CoreDbCheckRemotePath = "/tmp/server-core-db-check.sh"
 $ProjectDbCheckLocalPath = Join-Path $ScriptDir "server-project-db-check.sh"
 $ProjectDbCheckRemotePath = "/tmp/server-project-db-check.sh"
-$ProjectDbRepairLocalPath = Join-Path $ScriptDir "server-project-db-repair.sh"
-$ProjectDbRepairRemotePath = "/tmp/server-project-db-repair.sh"
 $AppEnvCheckLocalPath = Join-Path $ScriptDir "server-app-env-check.sh"
 $AppEnvCheckRemotePath = "/tmp/server-app-env-check.sh"
 $AppPdoCheckLocalPath = Join-Path $ScriptDir "server-app-pdo-check.sh"
@@ -115,15 +113,15 @@ Invoke-ServerCommand "2/27 aguardar MySQL" "docker exec app_db mysqladmin ping -
 Invoke-UploadFile "3/27 enviar instalador core" $InstallerLocalPath $InstallerRemotePath
 Invoke-UploadFile "4/27 enviar runner do instalador" $RunnerLocalPath $RunnerRemotePath
 Invoke-UploadFile "5/27 enviar check banco core" $CoreDbCheckLocalPath $CoreDbCheckRemotePath
-Invoke-UploadFile "6/27 enviar reparo usuario projetos" $ProjectDbRepairLocalPath $ProjectDbRepairRemotePath
+Write-Host "[6/27] Reparo da conta compartilhada desativado; credenciais sao exclusivas por projeto."
 Invoke-UploadFile "7/27 enviar check usuario projetos" $ProjectDbCheckLocalPath $ProjectDbCheckRemotePath
 Invoke-UploadFile "8/27 enviar check env app" $AppEnvCheckLocalPath $AppEnvCheckRemotePath
 Invoke-UploadFile "9/27 enviar check PDO app" $AppPdoCheckLocalPath $AppPdoCheckRemotePath
 Invoke-ServerCommand "10/27 copiar instalador para app" "docker cp '$InstallerRemotePath' app_php:/tmp/install_core.php"
 Invoke-ServerCommand "11/27 copiar runner para app" "docker cp '$RunnerRemotePath' app_php:/tmp/server-install-core-runner.sh"
 Invoke-ServerCommand "12/27 copiar check banco core para db" "docker cp '$CoreDbCheckRemotePath' app_db:/tmp/server-core-db-check.sh"
-Invoke-ServerCommand "13/27 copiar reparo usuario projetos para db" "docker cp '$ProjectDbRepairRemotePath' app_db:/tmp/server-project-db-repair.sh"
-Invoke-ServerCommand "14/27 copiar check usuario projetos para db" "docker cp '$ProjectDbCheckRemotePath' app_db:/tmp/server-project-db-check.sh"
+Write-Host "[13/27] Nenhuma conta compartilhada sera recriada."
+Invoke-ServerCommand "14/27 copiar diagnostico de acessos para app" "docker cp '$ProjectDbCheckRemotePath' app_php:/tmp/server-project-db-check.sh"
 Invoke-ServerCommand "15/27 copiar check env para app" "docker cp '$AppEnvCheckRemotePath' app_php:/tmp/server-app-env-check.sh"
 Invoke-ServerCommand "16/27 copiar check PDO para app" "docker cp '$AppPdoCheckRemotePath' app_php:/tmp/server-app-pdo-check.sh"
 Invoke-ServerCommand "17/27 diagnosticar arquivos no app" "docker exec app_php ls -la /tmp/install_core.php /tmp/server-install-core-runner.sh /tmp/server-app-env-check.sh /tmp/server-app-pdo-check.sh"
@@ -132,10 +130,10 @@ Invoke-ServerCommand "19/27 validar sintaxe do instalador" "docker exec app_php 
 Invoke-ServerCommand "20/27 executar instalador core" "docker exec app_php sh -lc 'sh /tmp/server-install-core-runner.sh || true'" 1
 Invoke-ServerCommand "21/27 exibir log do instalador" "docker exec app_php sh /tmp/server-install-core-runner.sh --check" 1
 Invoke-ServerCommand "22/27 validar banco core" "docker exec app_db sh /tmp/server-core-db-check.sh"
-Invoke-ServerCommand "23/27 reparar usuario de projetos" "docker exec app_db sh /tmp/server-project-db-repair.sh"
+Write-Host "[23/27] Provisionador deve ser configurado explicitamente; grants compartilhados nao sao aplicados."
 Invoke-ServerCommand "24/27 validar env" "docker exec app_php sh /tmp/server-app-env-check.sh"
 Invoke-ServerCommand "25/27 validar PDO" "docker exec app_php sh /tmp/server-app-pdo-check.sh"
-Invoke-ServerCommand "26/27 validar usuario de projetos" "docker exec app_db sh /tmp/server-project-db-check.sh"
+Invoke-ServerCommand "26/27 validar acessos dos projetos" "docker exec app_php sh /tmp/server-project-db-check.sh"
 Invoke-ServerCommand "27/27 sincronizar paginas publicas" "docker exec app_php php /var/www/html/app/console/sync_pages.php"
 
 Write-Host "[ok] Banco core reparado." -ForegroundColor Green

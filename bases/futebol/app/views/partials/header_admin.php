@@ -49,10 +49,12 @@ $avatar = trim((string)($user['avatar'] ?? ''));
                 </span>
             <?php endif; ?>
 
+            <?php if (($user['role'] ?? '') === 'ADMIN'): ?>
             <a href="<?= PROJECT_URL ?>/admin/saldo.php"
                class="c-header-action <?= str_contains($_SERVER['REQUEST_URI'] ?? '', '/admin/saldo') ? 'is-active' : '' ?>">
                 Carteira
             </a>
+            <?php endif; ?>
 
             <a href="<?= PROJECT_URL ?>/admin/logout.php"
                class="c-header-action c-header-action--logout">

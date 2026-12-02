@@ -76,6 +76,7 @@ ob_start();
         <a href="<?= PROJECT_URL ?>/admin/jogadores/index.php" class="c-btn-secondary">
             Voltar
         </a>
+        <a href="<?= PROJECT_URL ?>/admin/jogadores/encerrados.php" class="c-btn-secondary">Cadastros encerrados</a>
     </div>
 
     <div class="c-page-content">
@@ -172,12 +173,7 @@ ob_start();
                                         <?php else: ?>
                                             <span class="c-badge c-badge--neutral">Limite cheio</span>
                                         <?php endif; ?>
-                                        <form action="<?= PROJECT_URL ?>/admin/jogadores/delete.php?id=<?= (int)$player['id'] ?>&return=inactive" method="POST" style="display:inline;" onsubmit="return confirm('Excluir definitivamente este jogador?');">
-                                            <?= csrf_field(); ?>
-                                            <button type="submit" class="c-btn-secondary">
-                                                Excluir
-                                            </button>
-                                        </form>
+                                        <a href="<?= PROJECT_URL ?>/admin/jogadores/delete.php?id=<?= (int)$player['id'] ?>&amp;return=inactive" class="c-btn-secondary">Encerrar cadastro</a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

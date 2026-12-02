@@ -141,6 +141,7 @@ function projectModuleMenus(): array
             'label' => $label,
             'url' => $url,
             'key' => $key,
+            'member_menu' => is_array($manifest['member_menu'] ?? null) ? $manifest['member_menu'] : null,
             'kind' => (string)($manifest['kind'] ?? 'module'),
             'attach_to' => array_values(array_filter(array_map('strval', (array)($manifest['attach_to'] ?? [])))),
             'order' => (int)($menu['order'] ?? 100),
@@ -212,6 +213,14 @@ $relatedModuleSlugs = $activeModule ? (array)($activeModule['attach_to'] ?? []) 
 
     <?php endif; ?>
 
+    <?php if ($role !== 'ADMIN' && $role !== ''): ?>
+        <?php foreach ($moduleMenus as $memberModule): $memberMenu = $memberModule['member_menu'] ?? null;
+            if (!is_array($memberMenu) || !is_string($memberMenu['label'] ?? null) || !is_string($memberMenu['url'] ?? null)
+                || !preg_match('~^/admin/[a-z0-9_-]+/[a-z0-9_-]+\.php$~D', $memberMenu['url'])) continue; ?>
+            <div class="c-sidebar-section"><a class="c-sidebar-link <?= sidebarIsActive($memberMenu['url']) ?>" href="<?= htmlspecialchars(PROJECT_URL . $memberMenu['url'], ENT_QUOTES, 'UTF-8') ?>"><?= sidebarIcon((string)$memberModule['key']) ?> <?= htmlspecialchars($memberMenu['label'], ENT_QUOTES, 'UTF-8') ?></a></div>
+        <?php endforeach; ?>
+    <?php endif; ?>
+
     <div class="c-sidebar-section">
 
         <div class="c-sidebar-title">Sistema</div>
@@ -228,6 +237,8 @@ $relatedModuleSlugs = $activeModule ? (array)($activeModule['attach_to'] ?? []) 
                 <?= sidebarIcon('upgrade') ?>
                 Upgrade
             </a>
+
+            <a href="<?= PROJECT_URL ?>/admin/backup/index.php" class="c-sidebar-link <?= sidebarIsActive('/admin/backup') ?>"><?= sidebarIcon('settings') ?> Backup do projeto</a>
 
             <a href="<?= PROJECT_URL ?>/admin/settings/index.php"
                class="c-sidebar-link <?= sidebarIsActive('settings') ?>">

@@ -1,0 +1,56 @@
+{
+  "name": "relacionamento",
+  "label": "Relacionamento",
+  "version": "0.1.0",
+  "status": "draft",
+  "type": "project",
+  "kind": "main",
+  "category": "Marketing",
+  "description": "Inscricao confirmada, descadastro, sequencia e previas locais de e-mail.",
+  "menu": {
+    "section": "Gestao",
+    "label": "Relacionamento",
+    "url": "/admin/relacionamento/index.php",
+    "key": "relacionamento",
+    "order": 25
+  },
+  "database": {
+    "schema": "database/schema.sql",
+    "tables": [
+      "relationship_settings",
+      "relationship_contacts",
+      "relationship_requests",
+      "relationship_tokens",
+      "relationship_consent_events",
+      "relationship_steps",
+      "relationship_outbox"
+    ]
+  },
+  "copy": [
+    {
+      "from": "web/admin/relacionamento",
+      "to": "web/admin/relacionamento"
+    },
+    {
+      "from": "web/assets/relacionamento",
+      "to": "web/assets/relacionamento"
+    },
+    {
+      "from": "web/relationship-signup.php",
+      "to": "web/relationship-signup.php"
+    },
+    {
+      "from": "web/relationship-confirm.php",
+      "to": "web/relationship-confirm.php"
+    },
+    {
+      "from": "web/relationship-unsubscribe.php",
+      "to": "web/relationship-unsubscribe.php"
+    }
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true
+  }
+}

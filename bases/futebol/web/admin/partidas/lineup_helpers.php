@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/agenda_helpers.php';
+require_once __DIR__.'/lineup_eligibility.php';
 require_once __DIR__.'/free_match_helpers.php';
 require_once __DIR__.'/friendly_event_helpers.php';
 
@@ -9,6 +10,7 @@ function matchLineupEnsureSchema(PDO $pdo, bool $processTimeouts = true): void
 {
     friendlyEventEnsureSchema($pdo);
     $columns = $pdo->query("SHOW COLUMNS FROM matches")->fetchAll(PDO::FETCH_COLUMN);
+    if(!in_array('lineup_confirmed_only',$columns,true))$pdo->exec('ALTER TABLE matches ADD COLUMN lineup_confirmed_only TINYINT UNSIGNED NULL DEFAULT NULL');
     $statusType=$pdo->query("SHOW COLUMNS FROM matches LIKE 'status'")->fetch(PDO::FETCH_ASSOC)['Type'];
     if(!str_contains($statusType,"'review'"))$pdo->exec("ALTER TABLE matches MODIFY status ENUM('scheduled','live','review','finished','canceled') DEFAULT 'scheduled'");
     foreach(['live_revision'=>'INT UNSIGNED NOT NULL DEFAULT 0','closed_at'=>'DATETIME NULL','reviewed_at'=>'DATETIME NULL','reviewed_by_user_id'=>'INT NULL'] as $column=>$definition)if(!in_array($column,$columns,true))$pdo->exec('ALTER TABLE matches ADD COLUMN '.$column.' '.$definition);
@@ -737,22 +739,18 @@ function matchLineupCopyOwnFormations(PDO $pdo, int $matchId, bool $training, bo
             foreach ($formation['players'] as $member) {
                 $selected[] = [$member, 'starter', $key === 'time_2' ? 'team_2' : 'team_1'];
             }
-        }
-        if (!$training) {
-            // Available roster members come first; registered players without a roster row
-            // can also fill the bench. Keep players assigned to either formation out.
-            $reservePool = $resolved['available'];
-            $known = $resolved['assigned'];
-            foreach ($reservePool as $member) $known[(int)$member['player_id']] = true;
-            foreach ($pdo->query("SELECT id AS player_id FROM players WHERE status='active' ORDER BY name,id")->fetchAll(PDO::FETCH_ASSOC) as $member) {
-                if (!isset($known[(int)$member['player_id']])) $reservePool[] = $member;
+            // A prepared match copies the explicitly selected bench for each formation.
+            if (count($formation['reserves']) > max(0, min(8, (int)($team['reserves_count'] ?? 7)))) {
+                throw new DomainException('O banco de '.teamFormationName($team,$key).' excede o limite configurado. Revise Meu Time.');
             }
-            foreach (array_slice($reservePool, 0, max(0, min(8, (int)($team['reserves_count'] ?? 7)))) as $member) {
-                $selected[] = [$member, 'reserve', 'team_1'];
+            foreach ($formation['reserves'] as $member) {
+                $selected[] = [$member, 'reserve', $key === 'time_2' ? 'team_2' : 'team_1'];
             }
         }
+        $confirmedOnly=matchLineupConfirmedOnly($pdo,$matchId);$responsePool=$confirmedOnly?matchLineupAvailabilityResponses($pdo,$matchId):[];
         foreach ($selected as [$member, $status, $key]) {
             $playerId = (int)$member['player_id'];
+            if($confirmedOnly&&($responsePool[$playerId]??'')!=='confirmed')continue;
             $confirm->execute([$matchId, $playerId]);
             matchLineupSavePlayer($pdo, $matchId, $playerId, $status,
                 $status === 'starter' ? $member['slot_group'] : null,
@@ -768,7 +766,7 @@ function matchLineupCopyOwnFormations(PDO $pdo, int $matchId, bool $training, bo
     }
 }
 
-function matchLineupAssignConfirmedPlayer(PDO $pdo, int $matchId, int $playerId, ?int $overridePositionId = null, bool $manual = false): string
+function matchLineupAssignConfirmedPlayer(PDO $pdo, int $matchId, int $playerId, ?int $overridePositionId = null, bool $manual = false, bool $exactPosition = false): string
 {
     $stmt = $pdo->prepare("
         SELECT
@@ -819,7 +817,9 @@ function matchLineupAssignConfirmedPlayer(PDO $pdo, int $matchId, int $playerId,
             $candidateGroups[] = matchLineupPositionSlotsForSetup($pdo, $overridePositionId, $setup);
         }
 
-        if ($manual || ($player['lineup_mode'] ?? 'team_roster') === 'arrival_order') {
+        if ($manual && $exactPosition && $overridePositionId !== null) {
+            // An explicit field choice must not fall back to a different position.
+        } elseif ($manual || ($player['lineup_mode'] ?? 'team_roster') === 'arrival_order') {
             if (!matchLineupIsReservePosition($player)) {
                 $candidateGroups[] = matchLineupCandidateSlotsForSetup($player, $setup);
 

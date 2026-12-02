@@ -4,8 +4,9 @@ require_once __DIR__.'/agenda_lifecycle.php';
 function matchAgendaFree():bool{return function_exists('footballPlanIsFree')&&footballPlanIsFree();}
 function matchAgendaFriendly(array $match):bool{return ($match['competition_context']??$match['context']??'')==='external'&&($match['competition_type']??$match['type']??'')==='friendly';}
 function matchAgendaChampionship(array $match):bool{return ($match['competition_context']??$match['context']??'')==='external'&&($match['competition_type']??$match['type']??'')==='championship';}
-function matchAgendaApplies(array $match):bool{return matchAgendaFriendly($match)||matchAgendaChampionship($match);}
-function matchAgendaAssertPlan(array $match):void{if(matchAgendaFree()&&!matchAgendaFriendly($match))throw new DomainException('Campeonato fica disponivel a partir do Start.');}
+function matchAgendaTraining(array $match):bool{return ($match['competition_context']??$match['context']??'')==='internal'&&($match['competition_type']??$match['type']??'')==='training';}
+function matchAgendaApplies(array $match):bool{return matchAgendaFriendly($match)||matchAgendaChampionship($match)||matchAgendaTraining($match);}
+function matchAgendaAssertPlan(array $match):void{if(matchAgendaFree()&&!matchAgendaFriendly($match))throw new DomainException((matchAgendaTraining($match)?'Treino':'Campeonato').' fica disponivel a partir do Start.');}
 function matchAgendaToday():string{return (new DateTimeImmutable('now',new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');}
 function matchAgendaReview(array $match):bool{return ($match['status']??'')==='scheduled'&&!empty($match['match_date'])&&$match['match_date']<=matchAgendaCutoff();}
 function matchAgendaGet(PDO $pdo,int $id,bool $lock=false):array{$q=$pdo->prepare('SELECT m.*,c.context AS competition_context,c.type AS competition_type,c.cards_enabled AS competition_cards_enabled,c.name AS competition_name FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.id=?'.($lock?' FOR UPDATE':''));$q->execute([$id]);return $q->fetch(PDO::FETCH_ASSOC)?:[];}
@@ -16,6 +17,7 @@ function matchAgendaLabel(array $match):string{if(matchAgendaReview($match))retu
 function matchAgendaLock(PDO $pdo):void{if($pdo->inTransaction())throw new LogicException('Transacao de agenda ja aberta.');$pdo->beginTransaction();$pdo->query('SELECT id FROM match_agenda_mutex WHERE id=1 FOR UPDATE')->fetchColumn();}
 function matchAgendaReady(PDO $pdo,array $match):void{
  $q=$pdo->prepare("SELECT COUNT(*) FROM match_lineup WHERE match_id=? AND status='starter'");$q->execute([$match['id']]);if(!(int)$q->fetchColumn()||empty($match['lineup_snapshot_at']))throw new DomainException('Escale pelo menos um titular antes de confirmar.');
+ if(matchAgendaTraining($match)){$q=$pdo->prepare("SELECT COUNT(DISTINCT lineup_team) FROM match_lineup WHERE match_id=? AND status='starter' AND lineup_team IN ('team_1','team_2')");$q->execute([$match['id']]);if((int)$q->fetchColumn()!==2)throw new DomainException('Escale pelo menos um titular em cada time antes de confirmar o treino.');}
  $q=$pdo->prepare("SELECT COUNT(*) FROM match_lineup l LEFT JOIN players p ON p.id=l.player_id WHERE l.match_id=? AND (p.id IS NULL OR p.status<>'active')");$q->execute([$match['id']]);if((int)$q->fetchColumn())throw new DomainException('Revise os jogadores inativos antes de confirmar ou iniciar.');
 }
 function matchAgendaAction(PDO $pdo,int $id,string $action):void{
@@ -33,14 +35,17 @@ function matchAgendaAction(PDO $pdo,int $id,string $action):void{
   if(in_array($action,['prepare','refresh'],true)&&$match['preparation_state']==='none'&&matchAgendaPreparationCount($pdo)>=4)throw new DomainException('Limite de 4 partidas em preparacao. Desfaça uma preparacao ou encerre um jogo para liberar outra.');
   if($action==='release'){$pdo->prepare("UPDATE matches SET preparation_state='none' WHERE id=?")->execute([$id]);}
   elseif($action==='prepare'||$action==='refresh'){
-   $pdo->prepare("UPDATE matches SET lineup_mode='team_roster' WHERE id=?")->execute([$id]);
+   $pdo->prepare('UPDATE matches SET lineup_mode=? WHERE id=?')->execute([matchAgendaTraining($match)?'automatic':'team_roster',$id]);
    if($action==='refresh'){
-    $q=$pdo->prepare("SELECT COUNT(*) FROM match_confirmations WHERE match_id=? AND (finance_entry_id IS NOT NULL OR payment_status='paid')");$q->execute([$id]);if((int)$q->fetchColumn())throw new DomainException('Existem pagamentos vinculados. Revise individualmente sem substituir a escalacao.');
-    $pdo->prepare('DELETE FROM match_lineup WHERE match_id=?')->execute([$id]);$pdo->prepare('DELETE FROM match_confirmations WHERE match_id=?')->execute([$id]);
+    $pdo->prepare('DELETE FROM match_lineup WHERE match_id=?')->execute([$id]); // Confirmations and financial references remain independent of lineup refresh.
     $pdo->prepare("UPDATE matches SET lineup_snapshot_at=NULL,field_type_snapshot=NULL,field_slots_snapshot_json=NULL WHERE id=?")->execute([$id]);
    }
    $pdo->prepare("UPDATE matches SET preparation_state=IF(preparation_state='none' OR ?='refresh','draft',preparation_state) WHERE id=?")->execute([$action,$id]);
-   matchLineupSyncTeamRosterSnapshot($pdo,$id,true);
+   if(matchAgendaTraining($match)){
+    $existing=$pdo->prepare('SELECT COUNT(*) FROM match_lineup WHERE match_id=?');$existing->execute([$id]);
+    if((empty($match['lineup_snapshot_at'])&&!(int)$existing->fetchColumn())||$action==='refresh'){$own=$pdo->query('SELECT * FROM team_profile WHERE id=1')->fetch(PDO::FETCH_ASSOC)?:[];$pdo->prepare('UPDATE matches SET participant_a=?,participant_b=? WHERE id=?')->execute([teamFormationName($own,'time_1'),teamFormationName($own,'time_2'),$id]);}
+    matchLineupSyncTrainingSnapshot($pdo,$id,true);
+   }else matchLineupSyncTeamRosterSnapshot($pdo,$id,true);
   }elseif($action==='confirm'){
    if(!in_array($match['preparation_state'],['draft','confirmed'],true))throw new DomainException('Prepare a escalacao primeiro.');matchAgendaReady($pdo,$match);
    $pdo->prepare("UPDATE matches SET preparation_state='confirmed' WHERE id=?")->execute([$id]);

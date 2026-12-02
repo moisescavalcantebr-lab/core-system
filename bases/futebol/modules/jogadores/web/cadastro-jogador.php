@@ -1,239 +1,32 @@
 <?php
 declare(strict_types=1);
-
-ini_set('display_errors', 1);
-error_reporting(E_ALL);
-
-require __DIR__ . '/../app/bootstrap/project_bootstrap.php';
-require __DIR__ . '/admin/jogadores/positions_helper.php';
-
-playerEnsureDefaultPositions($pdo);
-
-$title = 'Cadastro de Jogador';
-$accessAvailable = playerAccessFeatureEnabled();
-$enabled = $accessAvailable && getSetting('player_public_registration_enabled', '0') === '1';
-$activeCount = $enabled ? (int)$pdo->query("SELECT COUNT(*) FROM players WHERE status = 'active'")->fetchColumn() : 0;
-$activeLimit = playerActiveLimit();
-$positions = [];
-$shirtNumbers = [];
-
-if ($enabled && $activeCount < $activeLimit) {
-    $positions = playerAvailablePositions($pdo);
-    $shirtNumbers = playerAvailableShirtNumbers($pdo);
-}
-
-$groupedPositions = [];
-foreach ($positions as $position) {
-    $groupLabel = $position['group_label'] ?? 'Outras';
-    $groupedPositions[$groupLabel][] = $position;
-}
-
-ob_start();
-?>
-
-<div class="c-auth-layout">
-    <div class="c-auth-card c-player-register-card">
-        <h1 class="c-auth-title">Cadastro de Jogador</h1>
-
-        <?php if (!$accessAvailable): ?>
-            <p class="c-auth-subtitle">
-                Cadastro de jogador disponivel a partir do Plano Start.
-            </p>
-
-            <div class="c-auth-link">
-                <a href="<?= PROJECT_URL ?>/admin/login.php">Voltar para o login</a>
-            </div>
-        <?php elseif (!$enabled): ?>
-            <p class="c-auth-subtitle">
-                Cadastro não liberado no momento.
-            </p>
-
-            <div class="c-auth-link">
-                <a href="<?= PROJECT_URL ?>/admin/login.php">Voltar para o login</a>
-            </div>
-        <?php elseif ($activeCount >= $activeLimit || empty($positions)): ?>
-            <p class="c-auth-subtitle">
-                Cadastro indisponível no momento. Não há posições disponíveis.
-            </p>
-
-            <div class="c-auth-link">
-                <a href="<?= PROJECT_URL ?>/admin/login.php">Voltar para o login</a>
-            </div>
-        <?php else: ?>
-            <p class="c-auth-subtitle">
-                Preencha seus dados para entrar no elenco. O administrador poderá desativar o acesso quando necessário.
-            </p>
-
-            <?php flash_show(); ?>
-
-            <form method="post" action="<?= PROJECT_URL ?>/cadastro-jogador-store.php" class="c-auth-form">
-                <?= csrf_field(); ?>
-
-                <div class="c-auth-input">
-                    <input type="text" name="name" placeholder="Nome completo" required>
-                </div>
-
-                <div class="c-auth-input">
-                    <input type="text" name="nickname" maxlength="<?= playerNicknameLimit() ?>" placeholder="Apelido no elenco (opcional)">
-                </div>
-
-                <div class="c-auth-input">
-                    <input
-                        type="text"
-                        name="username"
-                        placeholder="Usuário"
-                        maxlength="30"
-                        pattern="[a-z0-9._-]{3,30}"
-                        title="Use 3 a 30 caracteres: letras minusculas, numeros, ponto, hifen ou underline. Sem espacos."
-                        required
-                    >
-                </div>
-
-                <div class="c-auth-input">
-                    <input type="password" name="password" placeholder="Senha" minlength="4" required>
-                </div>
-
-                <div class="c-auth-input">
-                    <input type="text" name="whatsapp" placeholder="WhatsApp">
-                </div>
-
-                <div class="c-auth-input c-auth-field">
-                    <label for="birth_date">Data de nascimento</label>
-                    <input type="date" id="birth_date" name="birth_date" aria-label="Data de nascimento">
-                </div>
-
-                <div class="c-auth-input">
-                    <select name="position_id" required>
-                        <option value="">Subposicao disponivel</option>
-                        <?php foreach ($groupedPositions as $groupLabel => $groupPositions): ?>
-                            <optgroup label="<?= htmlspecialchars((string)$groupLabel) ?>">
-                                <?php foreach ($groupPositions as $position): ?>
-                                    <option value="<?= (int)$position['id'] ?>">
-                                        <?= htmlspecialchars(($position['code'] ?? '') . ' - ' . $position['name']) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </optgroup>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div class="c-auth-input">
-                    <select name="shirt_number" required>
-                        <option value="">Numero da camisa</option>
-                        <?php foreach ($shirtNumbers as $number): ?>
-                            <option value="<?= (int)$number ?>"><?= (int)$number ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div class="c-auth-input">
-                    <select name="dominant_foot">
-                        <option value="">Pe dominante</option>
-                        <option value="right">Direito</option>
-                        <option value="left">Esquerdo</option>
-                        <option value="both">Ambos</option>
-                    </select>
-                </div>
-
-                <button type="submit" class="c-auth-btn c-btn-block">
-                    Enviar cadastro
-                </button>
-            </form>
-
-            <div class="c-auth-link">
-                <a href="<?= PROJECT_URL ?>/admin/login.php">Já tenho acesso</a>
-            </div>
-        <?php endif; ?>
-    </div>
-</div>
-
-<style>
-.c-player-register-card {
-    max-width: 460px;
-    padding: 28px 24px 24px;
-}
-
-.c-player-register-card .c-auth-title {
-    font-size: 1.45rem;
-}
-
-.c-player-register-card .c-auth-subtitle {
-    margin-bottom: 18px;
-}
-
-.c-player-register-card .c-auth-form {
-    gap: 9px;
-}
-
-.c-player-register-card .c-auth-input input,
-.c-player-register-card .c-auth-input select {
-    width: 100%;
-    border: 1px solid rgba(148, 163, 184, .45);
-    background: rgba(2, 6, 23, .72);
-    color: inherit;
-    min-height: 38px;
-    padding: 0 12px;
-    font-size: .88rem;
-}
-
-.c-player-register-card .c-auth-input input[type="date"] {
-    appearance: none;
-    -webkit-appearance: none;
-    min-width: 0;
-    line-height: 1.2;
-}
-
-.c-player-register-card .c-auth-field {
-    text-align: left;
-}
-
-.c-player-register-card .c-auth-field label {
-    display: block;
-    margin: 0 0 5px 2px;
-    color: var(--text-secondary);
-    font-size: .76rem;
-    font-weight: 700;
-}
-
-.c-player-register-card .c-auth-btn {
-    min-height: 42px;
-    margin-top: 2px;
-}
-
-.c-player-register-card .c-auth-link {
-    margin-top: 14px;
-}
-
-@media (max-width: 480px) {
-    .c-auth-layout {
-        align-items: flex-start;
-        padding: 18px 12px;
-    }
-
-    .c-player-register-card {
-        max-width: 100%;
-        padding: 22px 18px 20px;
-    }
-
-    .c-player-register-card .c-auth-title {
-        font-size: 1.75rem;
-        line-height: 1.08;
-    }
-
-    .c-player-register-card .c-auth-subtitle {
-        margin-bottom: 16px;
-        font-size: .9rem;
-    }
-
-    .c-player-register-card .c-auth-input input,
-    .c-player-register-card .c-auth-input select {
-        min-height: 36px;
-        padding: 0 11px;
-        font-size: .9rem;
-    }
-}
-</style>
-
-<?php
-$content = ob_get_clean();
-require APP_PATH . '/views/layout_auth.php';
+require __DIR__.'/../app/bootstrap/project_bootstrap.php';require __DIR__.'/admin/jogadores/registration_helpers.php';
+$title='Solicitar cadastro de jogador';$accessAvailable=playerAccessFeatureEnabled();$token=is_string($_GET['invite']??null)?$_GET['invite']:'';$invitation=null;
+if($accessAvailable&&$token!==''){try{$invitation=playerRegistrationInvite($pdo,$token);}catch(Throwable $e){$invitation=null;}}
+$enabled=$accessAvailable&&($invitation||getSetting('player_public_registration_enabled','0')==='1');$sent=($_GET['sent']??'')==='1';
+$old=$_SESSION['player_registration_old']??[];unset($_SESSION['player_registration_old']);
+if($sent)unset($_SESSION['player_registration_submission_key']);
+if(empty($_SESSION['player_registration_submission_key']))$_SESSION['player_registration_submission_key']=bin2hex(random_bytes(32));
+$field=static fn($key)=>htmlspecialchars((string)($old[$key]??''),ENT_QUOTES,'UTF-8');ob_start(); ?>
+<main class="c-auth-layout"><section class="c-auth-card registration-public"><header><span class="registration-eyebrow">Área do jogador</span><h1>Solicitar cadastro</h1><p><?= $invitation?'Você recebeu um convite para criar acesso ao seu cadastro do elenco.':'Envie seus dados para a conferência do administrador.' ?></p></header>
+<?php flash_show(); ?>
+<?php if($sent): ?><section class="registration-notice" role="status"><h2>Solicitação enviada</h2><p>Aguarde a conferência e a liberação do administrador. Sua conta ainda não está ativa e nenhuma camisa ou vaga foi reservada.</p></section>
+<?php elseif(!$accessAvailable): ?><p class="registration-notice">Cadastro de jogador disponível a partir do Plano Start.</p>
+<?php elseif($token!==''&&!$invitation): ?><p class="registration-notice">Este convite expirou, já foi utilizado ou foi substituído. Peça um novo link ao administrador.</p>
+<?php elseif(!$enabled): ?><p class="registration-notice">Cadastro não liberado no momento. Entre em contato com a administração do time.</p>
+<?php else: ?>
+<p class="registration-note">Já está no elenco e ainda não tem acesso? Peça um convite ao administrador para vincular a conta ao seu cadastro existente.</p>
+<form method="post" action="<?= PROJECT_URL ?>/cadastro-jogador-store.php" class="registration-public-form"><?= csrf_field() ?><input type="hidden" name="submission_key" value="<?= $_SESSION['player_registration_submission_key'] ?>"><input type="hidden" name="invite" value="<?= htmlspecialchars($token,ENT_QUOTES,'UTF-8') ?>">
+<fieldset><legend>Identificação e contato</legend><div class="registration-public-grid">
+<div class="registration-wide"><label for="registration-name">Nome completo</label><input id="registration-name" name="name" autocomplete="name" maxlength="100" required value="<?= $field('name') ?>"></div>
+<div><label for="registration-nickname">Apelido <small>opcional</small></label><input id="registration-nickname" name="nickname" autocomplete="nickname" maxlength="14" value="<?= $field('nickname') ?>"></div>
+<div><label for="registration-whatsapp">WhatsApp com DDD</label><input id="registration-whatsapp" name="whatsapp" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="(11) 99999-9999" required value="<?= $field('whatsapp') ?>"></div>
+</div></fieldset>
+<fieldset><legend>Seu acesso</legend><div class="registration-public-grid"><div class="registration-wide"><label for="registration-username">Usuário</label><input id="registration-username" name="username" autocomplete="username" minlength="3" maxlength="30" pattern="[a-z0-9._-]{3,30}" required value="<?= $field('username') ?>"><small>De 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou underline.</small></div>
+<div class="registration-wide"><label for="registration-password">Senha</label><input id="registration-password" type="password" name="password" autocomplete="new-password" minlength="6" maxlength="72" required><small>Mínimo de 6 caracteres.</small><button type="button" class="c-btn-secondary" id="registration-password-toggle" aria-controls="registration-password" aria-pressed="false">Mostrar senha</button></div></div></fieldset>
+<button class="c-auth-btn" type="submit">Enviar solicitação</button><p class="registration-note">O envio não libera acesso imediato. O administrador confere os dados antes de aprovar.</p></form>
+<?php endif; ?><a class="registration-login" href="<?= PROJECT_URL ?>/admin/login.php">Já tenho acesso · Entrar</a>
+</section></main>
+<script>document.getElementById('registration-password-toggle')?.addEventListener('click',function(){const input=document.getElementById('registration-password');const show=input.type==='password';input.type=show?'text':'password';this.textContent=show?'Ocultar senha':'Mostrar senha';this.setAttribute('aria-pressed',String(show));});</script>
+<style>.registration-public{width:100%;max-width:760px;box-sizing:border-box;padding:28px;border-radius:14px;text-align:left}.registration-public h1{font-size:25px;margin:8px 0}.registration-public header{margin-bottom:24px}.registration-eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7dd3fc}.registration-public p{font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.65;margin:8px 0 16px}.registration-public-form{display:grid;gap:22px}.registration-public fieldset{border:0;padding:0;margin:0;min-width:0}.registration-public legend{font-size:15px;font-weight:600;margin-bottom:14px}.registration-public-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.registration-public-grid>div{min-width:0;display:grid;align-content:start;gap:7px}.registration-wide{grid-column:1/-1}.registration-public label{font-size:12px}.registration-public small{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:400;line-height:1.5}.registration-public input,.registration-public select{width:100%;min-width:0;box-sizing:border-box;min-height:42px;border:1px solid var(--border-color,#334155);border-radius:8px;background:var(--input-bg,#060b1b);color:inherit;padding:9px 12px;font:inherit;font-size:13px}.registration-public .c-auth-btn{min-height:44px;border-radius:8px;font-size:14px}.registration-note,.registration-notice{padding:12px;border:1px solid var(--border-color,#334155);border-radius:8px;background:#38bdf808}.registration-login{display:block;text-align:center;margin-top:18px;font-size:12px;color:#7dd3fc}.registration-public input:focus,.registration-public select:focus{outline:2px solid #38bdf8;outline-offset:2px}@media(max-width:600px){.c-auth-layout{align-items:start;padding:20px 12px}.registration-public{padding:20px 16px}.registration-public-grid{grid-template-columns:minmax(0,1fr)}.registration-wide{grid-column:auto}.registration-public h1{font-size:22px}}</style>
+<?php $content=ob_get_clean();require APP_PATH.'/views/layout_auth.php';

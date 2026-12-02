@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -55,9 +55,8 @@ function upgradeReviewProjectPdo(array $project): ?PDO
         return null;
     }
 
-    $dbConfig = require $configPath;
-
     try {
+        $dbConfig = ProjectDatabaseConfig::load($configPath,PROJECTS_PATH);
         return new PDO(
             "mysql:host={$dbConfig['host']};dbname={$dbConfig['name']};charset={$dbConfig['charset']}",
             $dbConfig['user'],

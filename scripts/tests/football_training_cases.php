@@ -1,0 +1,44 @@
+<?php
+// Runs in the isolated tracking fixture, before the saved training is played.
+$rosterBefore=$pdo->query('SELECT * FROM team_roster ORDER BY player_id')->fetchAll(PDO::FETCH_ASSOC);
+$move=['_csrf'=>'test','player_id'=>5,'selection'=>'starter','lineup_team'=>'team_1'];
+trackingCheck(str_contains(trackingRoute($routes.'partidas/lineup_store.php',$move,['id'=>$matchId]),'Nao ha vaga'),'Treino colocou goleiro em vaga ocupada');
+trackingCheck(!(int)$pdo->query("SELECT COUNT(*) FROM match_lineup WHERE match_id=$matchId AND player_id=5")->fetchColumn(),'Falha de escala deixou jogador parcial');
+matchAgendaAction($pdo,$matchId,'confirm');
+trackingRoute($routes.'partidas/lineup_store.php',[...$move,'player_id'=>1,'selection'=>'reserve','lineup_team'=>'team_2'],['id'=>$matchId]);
+trackingCheck($pdo->query("SELECT preparation_state FROM matches WHERE id=$matchId")->fetchColumn()==='draft','Ajuste de treino nao invalidou confirmacao');
+trackingRoute($routes.'partidas/lineup_store.php',$move,['id'=>$matchId]);
+$chosen=$pdo->query("SELECT status,lineup_team FROM match_lineup WHERE match_id=$matchId AND player_id=5")->fetch(PDO::FETCH_ASSOC);
+trackingCheck($chosen===['status'=>'starter','lineup_team'=>'team_1'],'Treino nao ocupou a vaga liberada no time escolhido');
+trackingRoute($routes.'partidas/lineup_store.php',[...$move,'lineup_team'=>'team_2'],['id'=>$matchId]);
+trackingCheck($chosen===$pdo->query("SELECT status,lineup_team FROM match_lineup WHERE match_id=$matchId AND player_id=5")->fetch(PDO::FETCH_ASSOC),'Movimento invalido perdeu lugar anterior');
+$pdo->exec('UPDATE team_profile SET reserves_count=1 WHERE id=1');
+trackingCheck(str_contains(trackingRoute($routes.'partidas/lineup_store.php',[...$move,'selection'=>'reserve','lineup_team'=>'team_2'],['id'=>$matchId]),'completo'),'Banco do segundo time ignorou limite');
+trackingRoute($routes.'partidas/lineup_store.php',[...$move,'selection'=>'reserve'],['id'=>$matchId]);
+trackingCheck((int)$pdo->query("SELECT COUNT(DISTINCT lineup_team) FROM match_lineup WHERE match_id=$matchId AND status='reserve'")->fetchColumn()===2,'Limite de banco foi compartilhado entre os times');
+file_put_contents($root.'/_deploy/football-training-banks-preview.html',trackingRoute($routes.'partidas/lineup.php',[],['id'=>$matchId]));
+trackingCheck($rosterBefore===$pdo->query('SELECT * FROM team_roster ORDER BY player_id')->fetchAll(PDO::FETCH_ASSOC),'Ajuste no treino alterou Meu Time');
+$pdo->exec("UPDATE match_confirmations SET payment_status='paid' WHERE match_id=$matchId AND player_id=5");
+$paidBeforeRefresh=$pdo->query("SELECT * FROM match_confirmations WHERE match_id=$matchId AND player_id=5")->fetch(PDO::FETCH_ASSOC);
+matchAgendaAction($pdo,$matchId,'refresh');
+trackingCheck($paidBeforeRefresh===$pdo->query("SELECT * FROM match_confirmations WHERE match_id=$matchId AND player_id=5")->fetch(PDO::FETCH_ASSOC),'Atualizar treino alterou confirmacao paga');
+trackingRoute($routes.'partidas/lineup_store.php',[...$move,'selection'=>'reserve'],['id'=>$matchId]);
+trackingCheck($pdo->query("SELECT payment_status FROM match_confirmations WHERE match_id=$matchId AND player_id=5")->fetchColumn()==='paid','Ajuste de treino apagou pagamento');
+$pdo->exec("UPDATE match_confirmations SET payment_status='not_required' WHERE match_id=$matchId");
+matchAgendaAction($pdo,$matchId,'refresh');
+$pdo->exec("UPDATE matches SET preparation_state='none' WHERE id=$matchId");
+$savedLineup=$pdo->query("SELECT * FROM match_lineup WHERE match_id=$matchId ORDER BY player_id")->fetchAll(PDO::FETCH_ASSOC);
+matchAgendaAction($pdo,$matchId,'prepare');
+trackingCheck($savedLineup===$pdo->query("SELECT * FROM match_lineup WHERE match_id=$matchId ORDER BY player_id")->fetchAll(PDO::FETCH_ASSOC),'Treino legado perdeu escala ao preparar');
+$pdo->exec("DELETE FROM match_lineup WHERE match_id=$matchId AND lineup_team='team_2'");
+try{matchAgendaAction($pdo,$matchId,'confirm');throw new RuntimeException('Confirmou treino com time vazio');}catch(DomainException $e){}
+matchAgendaAction($pdo,$matchId,'refresh');
+matchAgendaAction($pdo,$matchId,'confirm');
+file_put_contents($root.'/_deploy/football-training-confirmed-preview.html',trackingRoute($routes.'partidas/index.php'));
+$pdo->exec("UPDATE matches SET status='live' WHERE id=$matchId");
+trackingRoute($routes.'partidas/lineup_store.php',$move,['id'=>$matchId]);
+trackingCheck(!(int)$pdo->query("SELECT COUNT(*) FROM match_lineup WHERE match_id=$matchId AND player_id=5")->fetchColumn(),'Alterou treino iniciado');
+$pdo->exec("UPDATE matches SET status='scheduled',preparation_state='draft' WHERE id=$matchId");
+trackingRoute($routes.'partidas/lineup_store.php',[...$move,'selection'=>'reserve'],['id'=>$matchId]);
+$lineup=$pdo->query("SELECT * FROM match_lineup WHERE match_id=$matchId ORDER BY player_id")->fetchAll(PDO::FETCH_ASSOC);
+$match=$pdo->query("SELECT * FROM matches WHERE id=$matchId")->fetch(PDO::FETCH_ASSOC);

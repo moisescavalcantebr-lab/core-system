@@ -1,9 +1,10 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI!=='cli') exit(1);
 $root=dirname(__DIR__,2);$base=$root.'/bases/futebol';
 function footballCheck(bool $ok,string $message): void { if (!$ok) throw new RuntimeException($message); }
-$config=require $root.'/env/env.production.php';$db=$config['db'];
+$config=coreTestConfig($root);$db=$config['db'];
 $server=new PDO('mysql:host='.$db['host'].';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $database='test_football_modules_'.bin2hex(random_bytes(5));$server->exec('CREATE DATABASE `'.$database.'`');
 try {

@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
 require APP_PATH . '/helpers/auth.php';
+require_once APP_PATH . '/helpers/project_deletion.php';
 
 requireAdmin();
 csrf_verify();
@@ -35,11 +36,24 @@ if (empty($project['deletion_scheduled_at']) || strtotime((string)$project['dele
 $projectPath = ROOT_PATH . '/' . ltrim($project['path'], '/');
 $dbName = null;
 $configPath = $projectPath . '/app/config/database.php';
+// Validate the full tree before loading its configuration or removing anything.
+if (is_dir($projectPath)) projectDeletionCheckPermissions($projectPath, ROOT_PATH . '/projects');
 
 if (file_exists($configPath)) {
-    $dbConf = require $configPath;
+    try { $dbConf = ProjectDatabaseConfig::load($configPath,PROJECTS_PATH); }
+    catch (Throwable $e) {
+        flash('error','Configuração do banco exige revisão. Nenhuma exclusão foi iniciada.');
+        redirect('/web/admin/projects/view.php?id='.$id);
+    }
     $dbName = $dbConf['name'] ?? null;
 }
+if (!is_string($dbName) || !preg_match('/^project_[A-Za-z0-9_]+$/D', $dbName)
+    || $dbName !== ProjectProvisioner::projectDatabaseName((string)$project['slug'])) {
+    flash('error', 'Banco fora do padrão gerenciado. A exclusão precisa de revisão administrativa.');
+    redirect('/web/admin/projects/view.php?id=' . $id);
+}
+$projectDatabases=ProjectDatabaseService::fromConfig($config);
+$bridgeCredentials=is_file($projectPath.'/app/config/core_bridge.php')?CoreDatabaseRoles::privateConfig($projectPath.'/app/config/core_bridge.php'):null;
 
 /* =========================
 REMOVER ARQUIVOS
@@ -75,6 +89,7 @@ if (is_dir($projectPath)) {
     }
 
     try {
+        projectDeletionCheckPermissions($projectPath, ROOT_PATH . '/projects');
         deleteFolder($projectPath);
     } catch (Throwable $e) {
         flash('error', 'Não foi possível remover os arquivos do projeto. Verifique permissões no servidor. Detalhe: ' . $e->getMessage());
@@ -89,11 +104,13 @@ REMOVER BANCO (SE EXISTIR)
 try {
 
     if ($dbName) {
-        $pdo->exec("DROP DATABASE `{$dbName}`");
+        $projectDatabases->remove($dbName,$dbConf??null,$bridgeCredentials);
     }
 
 } catch (Throwable $e) {
-    // opcional: logar erro
+    $pdo->prepare("INSERT INTO project_logs(project_id,action,message,level) VALUES(?,'deletion_failed','Arquivos removidos; banco e cadastro preservados para revisão.','error')")->execute([$id]);
+    flash('error', 'A exclusão não foi concluída. O banco e o cadastro foram preservados para revisão.');
+    redirect('/web/admin/projects/view.php?id=' . $id);
 }
 
 /* =========================
@@ -105,7 +122,8 @@ $pdo->prepare("DELETE FROM plan_upgrade_requests WHERE project_id = ?")->execute
 $pdo->prepare("DELETE FROM project_wallet_movements WHERE project_id = ?")->execute([$id]);
 $pdo->prepare("DELETE FROM project_wallet_requests WHERE project_id = ?")->execute([$id]);
 $pdo->prepare("DELETE FROM project_access_tokens WHERE project_id = ?")->execute([$id]);
-$pdo->prepare("DELETE FROM project_logs WHERE project_id = ?")->execute([$id]);
+$pdo->prepare("UPDATE project_logs SET project_id=NULL WHERE project_id = ?")->execute([$id]);
+$pdo->prepare("INSERT INTO project_logs(project_id,action,message,level) VALUES(NULL,'project_deleted',?,'warning')")->execute(['Projeto removido: ' . $project['slug']]);
 $pdo->prepare("DELETE FROM projects WHERE id = ?")->execute([$id]);
 
 flash('success', 'Projeto removido completamente.');

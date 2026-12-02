@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -252,14 +252,14 @@ ob_start();
 
 <script>
 function toggleStatus(id){
-    fetch('/app/actions/pages/toggle_status.php?id=' + id)
+    corePost('/app/actions/pages/toggle_status.php', {id})
     .then(() => location.reload())
     .catch(() => alert('Erro'));
 }
 
 function deletePage(id){
     if(!confirm('Excluir página?')) return;
-    fetch('/app/actions/pages/delete.php?id=' + id)
+    corePost('/app/actions/pages/delete.php', {id})
     .then(() => location.reload())
     .catch(() => alert('Erro'));
 }

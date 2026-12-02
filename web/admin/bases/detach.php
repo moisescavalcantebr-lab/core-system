@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
 require APP_PATH . '/helpers/auth.php';
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 requireAdmin();

@@ -23,6 +23,7 @@ define('STORAGE_PATH', PUBLIC_PATH . '/storage');
 
 /* URL do projeto */
 define('PROJECT_URL', '/projects/' . basename(PROJECT_PATH) . '/web');
+require_once APP_PATH . '/helpers/project_data_gate.php';
 
 /*
 |--------------------------------------------------------------------------
@@ -86,6 +87,7 @@ try {
 |--------------------------------------------------------------------------
 */
 
+projectDataSessionGeneration($pdo);
 require_once APP_PATH . '/helpers/settings.php';
 require_once APP_PATH . '/helpers/project_auth.php';
 require_once APP_PATH . '/helpers/football_plan.php';

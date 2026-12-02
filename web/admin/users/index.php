@@ -142,28 +142,25 @@ ob_start();
 
     <?php if ($user['status'] == 0): ?>
 
-        <a href="/app/actions/users/toggle_status.php?id=<?= $user['id'] ?>"
-           class="c-btn-secondary btn-sm">
+        <form method="post" action="/app/actions/users/toggle_status.php" class="c-inline-form" style="display:inline; margin:0"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $user['id'] ?>"><button type="submit" class="c-btn-secondary btn-sm">
             Aprovar
-        </a>
+        </button></form>
 
     <?php endif; ?>
 
     <?php if ($user['role'] === 'USER' && $user['status'] == 1): ?>
 
-        <a href="/app/actions/users/promote.php?id=<?= $user['id'] ?>"
-           class="c-btn-secondary btn-sm">
+        <form method="post" action="/app/actions/users/promote.php" class="c-inline-form" style="display:inline; margin:0"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $user['id'] ?>"><button type="submit" class="c-btn-secondary btn-sm">
             Tornar Admin
-        </a>
+        </button></form>
 
     <?php endif; ?>
 
-    <a href="/app/actions/users/toggle_status.php?id=<?= $user['id'] ?>"
-       class="c-btn-secondary btn-sm">
+    <form method="post" action="/app/actions/users/toggle_status.php" class="c-inline-form" style="display:inline; margin:0"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $user['id'] ?>"><button type="submit" class="c-btn-secondary btn-sm">
 
         <?= $user['status'] == 1 ? 'Bloquear' : 'Ativar' ?>
 
-    </a>
+    </button></form>
 
 <?php else: ?>
 

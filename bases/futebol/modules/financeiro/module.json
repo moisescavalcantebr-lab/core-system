@@ -44,5 +44,14 @@
       "from": "web/admin/financeiro",
       "to": "web/admin/financeiro"
     }
-  ]
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true,
+    "summary_provider": "data/backup_summary.php",
+    "summary_labels": {
+      "cash": "Caixa registrado"
+    }
+  }
 }

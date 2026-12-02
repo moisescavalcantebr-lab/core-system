@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') exit(1);
 $root = dirname(__DIR__, 2);
 define('PROJECT_URL', '/projects/football-test/web');
@@ -24,7 +25,7 @@ function trackingRoute(string $path, array $post = [], array $get = [], int $act
     trackingCheck(!str_contains($out,'Warning:')&&!str_contains($out,'Fatal error:'),'Aviso na rota: '.$out);
     return $out;
 }
-$db = (require $root.'/env/env.production.php')['db'];
+$db = (coreTestConfig($root))['db'];
 $pdo = new PDO('mysql:host='.$db['host'].';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $database = 'test_football_tracking_'.bin2hex(random_bytes(5));
 $fixture = sys_get_temp_dir().'/'.$database;
@@ -38,7 +39,7 @@ try {
         mkdir($fixture.'/web/admin/'.$slug,0700,true);
         foreach (glob($root.'/modules/'.$slug.'/web/admin/'.$slug.'/*.php') as $file) copy($file,$fixture.'/web/admin/'.$slug.'/'.basename($file));
     }
-    mkdir($fixture.'/web/admin/player',0700,true);copy($root.'/modules/partidas/web/admin/player/partidas_confirm.php',$fixture.'/web/admin/player/partidas_confirm.php');
+    mkdir($fixture.'/web/admin/player',0700,true);foreach(['partidas_confirm.php','access.php']as$file)copy($root.'/modules/partidas/web/admin/player/'.$file,$fixture.'/web/admin/player/'.$file);
     copy($root.'/modules/classificacao/module.json',$fixture.'/modules/classificacao/module.json');
     foreach (['project_auth.php','csrf.php'] as $file) copy($root.'/bases/futebol/app/helpers/'.$file,$fixture.'/app/helpers/'.$file);
     $connection = '$pdo=new PDO('.var_export('mysql:host='.$db['host'].';dbname='.$database.';charset=utf8mb4',true).','.var_export($db['user'],true).','.var_export($db['pass'],true).',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);';
@@ -74,9 +75,14 @@ try {
     trackingRoute($routes.'competicoes/store.php',$training);
     $trainingId = (int)$pdo->query("SELECT id FROM competitions WHERE name='Treinos de outubro'")->fetchColumn();
     trackingCheck($trainingId>0,'Treino nao criado sem addon antigo');
-    $game = ['_csrf'=>'test','competition_id'=>$trainingId,'participant_a'=>'Nome indevido','participant_b'=>'Outro indevido','status'=>'scheduled','lineup_mode'=>'automatic','match_date'=>'2026-11-01T10:00'];
+    $testDay=(new DateTimeImmutable('+3 days',new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+    $scheduleDay=(new DateTimeImmutable('+4 days',new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+    $game = ['_csrf'=>'test','competition_id'=>$trainingId,'participant_a'=>'Nome indevido','participant_b'=>'Outro indevido','status'=>'scheduled','lineup_mode'=>'automatic','match_date'=>$testDay.'T10:00'];
     trackingRoute($routes.'partidas/store.php',$game);
     $matchId = (int)$pdo->query('SELECT MAX(id) FROM matches')->fetchColumn();
+    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_lineup WHERE match_id='.$matchId)->fetchColumn()===0,'Agendar treino congelou a escala antes de preparar');
+    $project=['plan_name'=>'Plano Start','billing_cycle'=>'monthly'];
+    matchAgendaAction($pdo,$matchId,'prepare');
     $match = $pdo->query('SELECT * FROM matches WHERE id='.$matchId)->fetch(PDO::FETCH_ASSOC);
     $lineup = $pdo->query('SELECT * FROM match_lineup WHERE match_id='.$matchId.' ORDER BY player_id')->fetchAll(PDO::FETCH_ASSOC);
     trackingCheck(count($lineup)===4 && $lineup[0]['lineup_team']==='team_1' && $lineup[2]['lineup_team']==='team_2','Nao copiou as duas formacoes');
@@ -84,7 +90,11 @@ try {
     trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_confirmations WHERE match_id='.$matchId)->fetchColumn()===4,'Confirmou atleta fora das formacoes');
     file_put_contents($root.'/_deploy/football-start-index-preview.html',trackingRoute($routes.'competicoes/index.php'));
     file_put_contents($root.'/_deploy/football-start-training-lineup-preview.html',trackingRoute($routes.'partidas/lineup.php',[],['id'=>$matchId]));
+    require __DIR__.'/football_training_cases.php';
+    require __DIR__.'/football_match_auto_cases.php';
+    require __DIR__.'/football_training_events_cases.php';
     $pdo->exec("UPDATE matches SET status='live' WHERE id=".$matchId);
+    file_put_contents($root.'/_deploy/football-training-live-preview.html',trackingRoute($routes.'partidas/index.php'));
     file_put_contents($root.'/_deploy/football-start-live-preview.html',trackingRoute($routes.'partidas/index.php'));
     $pdo->exec("UPDATE matches SET status='scheduled' WHERE id=".$matchId);
     $pdo->exec("UPDATE team_profile SET formations_count=1,time_1_name='Novo A',custom_slots_json='{\"GO\":1}' WHERE id=1; UPDATE team_roster SET status='inactive' WHERE player_id=3");
@@ -101,14 +111,23 @@ try {
     trackingCheck(str_contains(trackingRoute($routes.'competicoes/view.php',[],['id'=>$trainingId]),'Treinos de outubro'),'Historico ficou inacessivel sem segundo time');
     trackingRoute($routes.'classificacao/store.php',['_csrf'=>'test','competition_id'=>$trainingId,'active_fields'=>['position','name','played','wins','draws','losses','points'],'sort_field'=>'points','sort_direction'=>'desc']);
     trackingRoute($routes.'competicoes/result_store.php',['_csrf'=>'test','match_id'=>$matchId,'score_a'=>2,'score_b'=>1],['id'=>$trainingId]);
+    trackingCheck($pdo->query('SELECT status FROM matches WHERE id='.$matchId)->fetchColumn()==='scheduled','Treino pulou a conferencia');
+    require_once $routes.'partidas/free_match_helpers.php';
+    matchAgendaAction($pdo,$matchId,'confirm');matchAgendaAction($pdo,$matchId,'start');
+    $closed=freeMatchAction($pdo,$matchId,['action'=>'close','revision'=>'0','score_a'=>'2','score_b'=>'1'],991);
+    $reviewHtml=trackingRoute($routes.'partidas/review.php',[],['id'=>$matchId]);
+    trackingCheck(!preg_match('/name="player_ids\[\]" value="5" checked/',$reviewHtml),'Reserva do treino foi marcado como participante por padrao');
+    file_put_contents($root.'/_deploy/football-training-review-preview.html',$reviewHtml);
+    freeMatchAction($pdo,$matchId,['action'=>'finalize_review','revision'=>(string)$closed['live_revision'],'score_a'=>'2','score_b'=>'1','attendance_reviewed'=>'1','player_ids'=>[1,2,3,4]],991);
+    trackingCheck($pdo->query('SELECT status FROM match_attendance WHERE match_id='.$matchId.' AND player_id=5')->fetchColumn()==='no_response','Reserva que nao jogou recebeu presenca');
     $rows = $pdo->query('SELECT data_json FROM classification_rows')->fetchAll(PDO::FETCH_COLUMN);
     $points = []; foreach ($rows as $row) { $data=json_decode($row,true); $points[(int)$data['player_id']]=$data['points']; }
-    trackingCheck(count($points)===4 && $points[1]==3 && $points[2]==3 && $points[3]==0 && $points[4]==0,'Classificacao individual nao segue resultado da equipe na partida');
+    trackingCheck(count($points)===5 && $points[1]==3 && $points[2]==3 && $points[3]==0 && $points[4]==0 && $points[5]==0,'Classificacao individual nao segue resultado da equipe ou pontuou reserva ausente');
     classificationRebuildInternalCompetition($pdo,$trainingId);
-    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM classification_rows')->fetchColumn()===4,'Recalculo duplicou classificacao');
+    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM classification_rows')->fetchColumn()===5,'Recalculo duplicou classificacao');
     $project=['plan_name'=>'Plano Start','billing_cycle'=>'monthly'];
     foreach ([[2,0],[1,1]] as $champIndex=>$scores) {
-        trackingRoute($routes.'partidas/store.php',[...$game,'match_date'=>'2026-11-01T'.($champIndex===0?'10:00':'12:00'),'competition_id'=>$champId,'participant_a'=>'Adversario 1','participant_b'=>'Visitante','lineup_mode'=>'team_roster']);
+        trackingRoute($routes.'partidas/store.php',[...$game,'match_date'=>$testDay.'T'.($champIndex===0?'10:00':'12:00'),'competition_id'=>$champId,'participant_a'=>'Adversario 1','participant_b'=>'Visitante','lineup_mode'=>'team_roster']);
         $id = (int)$pdo->query('SELECT MAX(id) FROM matches')->fetchColumn();
         trackingCheck($pdo->query('SELECT participant_a FROM matches WHERE id='.$id)->fetchColumn()==='Sabia FC','Criou jogo entre adversarios');
         trackingRoute($routes.'competicoes/result_store.php',['_csrf'=>'test','match_id'=>$id,'score_a'=>$scores[0],'score_b'=>$scores[1]],['id'=>$champId]);
@@ -116,23 +135,31 @@ try {
         matchAgendaAction($pdo,$id,'prepare');matchAgendaAction($pdo,$id,'confirm');matchAgendaAction($pdo,$id,'start');$closed=freeMatchAction($pdo,$id,['action'=>'close','revision'=>'0','score_a'=>(string)$scores[0],'score_b'=>(string)$scores[1]],991);freeMatchAction($pdo,$id,['action'=>'finalize_review','revision'=>(string)$closed['live_revision'],'score_a'=>(string)$scores[0],'score_b'=>(string)$scores[1],'attendance_reviewed'=>'1','player_ids'=>[1,2]],991);
     }
     trackingRoute($routes.'competicoes/update.php',[...$champ,'name'=>'Campeonato 2026','official_position'=>'4'],['id'=>$champId]);
-    trackingCheck((int)$pdo->query('SELECT official_position FROM competitions WHERE id='.$champId)->fetchColumn()===4,'Nao atualizou posicao com partidas existentes');
+    trackingCheck($pdo->query('SELECT official_position FROM competitions WHERE id='.$champId)->fetchColumn()===null,'Edicao gravou posicao manual');
     trackingRoute($routes.'competicoes/update.php',[...$champ,'official_position'=>'-1'],['id'=>$champId]);
-    trackingCheck((int)$pdo->query('SELECT official_position FROM competitions WHERE id='.$champId)->fetchColumn()===4,'Aceitou posicao invalida');
+    trackingCheck($pdo->query('SELECT official_position FROM competitions WHERE id='.$champId)->fetchColumn()===null,'Edicao aceitou posicao manual invalida');
     $champView = trackingRoute($routes.'competicoes/view.php',[],['id'=>$champId]);
-    trackingCheck(str_contains($champView,'Pontos do meu time') && str_contains($champView,'4º'),'Resumo do campeonato nao exibiu pontos e posicao');
+    trackingCheck(str_contains($champView,'Pontos do meu time') && !str_contains($champView,'Posição oficial'),'Resumo perdeu pontos ou manteve posicao');
     $trainingView = trackingRoute($routes.'competicoes/view.php',[],['id'=>$trainingId]);
+    trackingCheck(str_contains($trainingView,'Participação do elenco')&&str_contains($trainingView,'Gols do treino')&&str_contains($trainingView,'Classificação do treino'),'Painel do treino nao exibiu indicadores proprios');
+    trackingCheck((bool)preg_match('/Participação do elenco<\/h4><div class="c-metric">4<\/div>/',$trainingView),'Participacao do treino incluiu reserva que nao jogou');
+    trackingCheck(str_contains($trainingView,'Time 1 venceu')&&!str_contains($trainingView,'Pontos do meu time'),'Treino usa resultado do campeonato externo');
+    file_put_contents($root.'/_deploy/training-overview-results-preview.html',$trainingView);
     file_put_contents($root.'/_deploy/football-start-classification-preview.html',trackingRoute($routes.'classificacao/view.php',[],['id'=>(int)$pdo->query('SELECT id FROM classification_tables LIMIT 1')->fetchColumn()]));
     trackingCheck(str_contains($trainingView,'Ver Classificacao'),'Classificacao do treino nao esta disponivel');
     $pdo->exec("UPDATE team_profile SET formations_count=2,team_type='custom',custom_slots_json='{\"GO\":1,\"CA1\":1}' WHERE id=1");
     $pdo->exec("CREATE TRIGGER fail_tracking_snapshot BEFORE INSERT ON match_lineup FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test rollback'");
     $count = (int)$pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn();
     trackingRoute($routes.'partidas/store.php',$game);
-    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn()===$count,'Falha na escala deixou partida parcial');
+    $failedId=(int)$pdo->query('SELECT MAX(id) FROM matches')->fetchColumn();
+    trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM matches')->fetchColumn()===$count+1,'Agendamento depende da escala');
+    try{matchAgendaAction($pdo,$failedId,'prepare');throw new RuntimeException('Falha de preparacao nao propagada');}catch(PDOException $e){}
+    trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$failedId)->fetchColumn()==='none','Falha na escala deixou preparacao parcial');
     $pdo->exec('DROP TRIGGER fail_tracking_snapshot');
     $pdo->exec("UPDATE team_roster SET status='inactive'");
     trackingRoute($routes.'partidas/store.php',$game);
     $emptyId = (int)$pdo->query('SELECT MAX(id) FROM matches')->fetchColumn();
+    matchAgendaAction($pdo,$emptyId,'prepare');
     trackingCheck($pdo->query('SELECT lineup_snapshot_at FROM matches WHERE id='.$emptyId)->fetchColumn()!==null,'Escala vazia nao foi congelada');
     $pdo->exec("UPDATE team_roster SET status='active' WHERE player_id=1");
     matchLineupSyncTrainingSnapshot($pdo,$emptyId);
@@ -185,6 +212,7 @@ try {
     trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda_action.php',[...$agendaPost,'_csrf'=>'wrong']),'CSRF'),'Agenda sem CSRF');
     trackingCheck(str_contains(trackingRoute($routes.'partidas/agenda_action.php',$agendaPost,[],2),'Acesso negado'),'Cliente preparou partida');
     trackingCheck(str_contains(trackingRoute($routes.'partidas/start.php',['_csrf'=>'test'],['id'=>$friendlyMatchId]),'Confirme'),'Iniciou sem confirmar');
+    $pdo->exec("INSERT INTO team_roster(player_id,status,team_key,selection_role) VALUES(5,'active','time_1','reserve') ON DUPLICATE KEY UPDATE status='active',selection_role='reserve',team_key='time_1'");
     trackingRoute($routes.'partidas/agenda_action.php',$agendaPost);
     trackingCheck($pdo->query('SELECT preparation_state FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='draft','Nao iniciou preparacao');
     trackingCheck(!str_contains(trackingRoute($routes.'partidas/index.php'),'action="'.PROJECT_URL.'/admin/partidas/start.php'),'Rascunho apareceu para iniciar em Partidas');
@@ -201,10 +229,10 @@ try {
     trackingCheck(substr_count($readyAfterRosterChange,'class="c-lineup-token"')===2 && substr_count($readyAfterRosterChange,'class="prepared-reserve-player"')===1,'Conferencia usou elenco atual em vez da escalacao da partida');
     trackingCheck($savedPreparedRows===$pdo->query('SELECT * FROM match_lineup WHERE match_id='.$friendlyMatchId.' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),'Conferencia alterou a escalacao');
     foreach($savedRosterRows as $row)$pdo->prepare('UPDATE team_roster SET status=? WHERE id=?')->execute([$row['status'],$row['id']]);
-    trackingCheck(str_contains(trackingRoute($routes.'player/partidas_confirm.php',['_csrf'=>'test','status'=>'declined'],['id'=>$friendlyMatchId],2),'administracao'),'Confirmacao antiga alterou escala administrativa');
+    trackingCheck(str_contains(trackingRoute($routes.'player/partidas_confirm.php',['_csrf'=>'test','status'=>'declined'],['id'=>$friendlyMatchId],2),'indisponível'),'Confirmacao antiga alterou escala administrativa');
     $friendlyRows = $pdo->query('SELECT * FROM match_lineup WHERE match_id='.$friendlyMatchId.' ORDER BY player_id')->fetchAll(PDO::FETCH_ASSOC);
     trackingCheck(array_map('intval',array_column($friendlyRows,'player_id'))===[1,2,5], 'Amistoso incluiu jogadores do segundo time');
-    trackingCheck($friendlyRows[2]['status']==='reserve','Jogador sem vinculo em Meu Time nao preencheu reserva');
+    trackingCheck($friendlyRows[2]['status']==='reserve','Reserva escolhido em Meu Time nao foi carregado');
     $chosen = array_values(array_filter($friendlyRows, static fn($row) => (int)$row['player_id'] === 2));
     trackingCheck(count($chosen)===1 && $chosen[0]['status']==='starter' && $chosen[0]['slot_group']==='atacante' && (int)$chosen[0]['slot_index']===0, 'Amistoso nao copiou posicao escolhida');
     trackingCheck((int)$pdo->query('SELECT position_id FROM players WHERE id=2')->fetchColumn()===$winger, 'Amistoso alterou posicao principal');
@@ -217,14 +245,14 @@ try {
     trackingCheck(!preg_match('/<select[^>]*name="lineup_mode"/', $friendlyEdit), 'Edicao permite mudar modo do amistoso');
     trackingCheck(!str_contains($friendlyEdit,'name="score_a"')&&!str_contains($friendlyEdit,'name="status"')&&str_contains($friendlyEdit,'matchScheduleEditForm'),'Agendamento ainda oferece placar/status');
     $beforeSchedule=$pdo->query('SELECT * FROM matches WHERE id='.$friendlyMatchId)->fetch(PDO::FETCH_ASSOC);
-    $schedulePost=['_csrf'=>'test','participant_a'=>'Nome indevido','participant_b'=>'Adversario corrigido','match_date'=>'2026-11-02T12:30','venue'=>'Campo corrigido','notes'=>'Ajuste de horario'];
+    $schedulePost=['_csrf'=>'test','participant_a'=>'Nome indevido','participant_b'=>'Adversario corrigido','match_date'=>$scheduleDay.'T12:30','venue'=>'Campo corrigido','notes'=>'Ajuste de horario'];
     trackingRoute($routes.'partidas/update.php',[...$schedulePost,'score_a'=>'2','score_b'=>'0','status'=>'finished'],['id'=>$friendlyMatchId]);
     trackingCheck($pdo->query('SELECT * FROM matches WHERE id='.$friendlyMatchId)->fetch(PDO::FETCH_ASSOC)===$beforeSchedule,'Edicao de agenda alterou resultado');
     trackingRoute($routes.'partidas/update.php',$schedulePost,['id'=>$friendlyMatchId]);$afterSchedule=$pdo->query('SELECT * FROM matches WHERE id='.$friendlyMatchId)->fetch(PDO::FETCH_ASSOC);
-    trackingCheck($afterSchedule['participant_b']==='Adversario corrigido'&&$afterSchedule['venue']==='Campo corrigido'&&$afterSchedule['match_date']==='2026-11-02 12:30:00','Nao corrigiu dados do agendamento');
+    trackingCheck($afterSchedule['participant_b']==='Adversario corrigido'&&$afterSchedule['venue']==='Campo corrigido'&&$afterSchedule['match_date']===$scheduleDay.' 12:30:00','Nao corrigiu dados do agendamento');
     foreach(['status','score_a','score_b','participant_a','lineup_mode','match_fee','lineup_snapshot_at','preparation_state'] as $field)trackingCheck($afterSchedule[$field]===$beforeSchedule[$field],'Editar agendamento alterou '.$field);
 
-    trackingRoute($routes.'partidas/update.php', ['_csrf'=>'test','participant_a'=>'Indevido','participant_b'=>'Visitante','status'=>'scheduled','lineup_mode'=>'arrival_order','match_date'=>'2026-11-01T10:00'], ['id'=>$friendlyMatchId]);
+    trackingRoute($routes.'partidas/update.php', ['_csrf'=>'test','participant_a'=>'Indevido','participant_b'=>'Visitante','status'=>'scheduled','lineup_mode'=>'arrival_order','match_date'=>$testDay.'T10:00'], ['id'=>$friendlyMatchId]);
     trackingCheck($pdo->query('SELECT lineup_mode FROM matches WHERE id='.$friendlyMatchId)->fetchColumn()==='team_roster', 'Edicao direta mudou modo do amistoso');
     $friendlyStats = trackingRoute($routes.'competicoes/view.php',[],['id'=>$friendlyId]);
     trackingCheck(!str_contains($friendlyStats,'Pontos do meu time') && str_contains($friendlyStats,'Desempenho') && str_contains($friendlyStats,'Gols'), 'Resumo do amistoso exibe pontos ou perdeu estatisticas');
@@ -341,11 +369,13 @@ try {
     file_put_contents($fixture.'/test-plan', 'Plano Start');$project=['plan_name'=>'Plano Start','billing_cycle'=>'monthly'];
     trackingCheck(!str_contains(trackingRoute($routes.'test-menu.php'),'/admin/classificacao/'),'Classificacao ainda aparece como menu independente no Futebol');
     foreach (['championship'=>$champView,'training'=>$trainingView,'tracking-edit'=>trackingRoute($routes.'competicoes/edit.php',[],['id'=>$champId]),'tracking-index'=>trackingRoute($routes.'competicoes/index.php')] as $key=>$html) file_put_contents($root.'/_deploy/football-'.$key.'-preview.html',$html);
-    // Bench capacity must include registered players who have no team_roster row.
+    // Only explicitly selected reserves are copied; other available players stay out.
     for($playerId=6;$playerId<=15;$playerId++)$pdo->prepare("INSERT INTO players(id,name,status) VALUES(?,?,'active')")->execute([$playerId,'Disponivel '.$playerId]);
     $pdo->exec('UPDATE team_profile SET formations_count=1 WHERE id=1');
     foreach([0,2,7,8] as $benchLimit){
         $pdo->exec('UPDATE team_profile SET reserves_count='.$benchLimit.' WHERE id=1');
+        $pdo->exec("UPDATE team_roster SET status='inactive' WHERE selection_role='reserve'");
+        for($benchPlayer=6;$benchPlayer<6+$benchLimit;$benchPlayer++)$pdo->prepare("INSERT INTO team_roster(player_id,status,team_key,selection_role) VALUES(?,'active','time_1','reserve') ON DUPLICATE KEY UPDATE status='active',team_key='time_1',selection_role='reserve'")->execute([$benchPlayer]);
         $pdo->prepare("INSERT INTO matches(competition_id,participant_a,participant_b,status,lineup_mode,preparation_state) VALUES(?,'Meu Time','Teste de reservas','scheduled','team_roster','draft')")->execute([$friendlyId]);
         $benchMatch=(int)$pdo->lastInsertId();matchLineupSyncTeamRosterSnapshot($pdo,$benchMatch,true);
         trackingCheck((int)$pdo->query("SELECT COUNT(*) FROM match_lineup WHERE match_id=$benchMatch AND status='reserve'")->fetchColumn()===$benchLimit,'Reservas nao respeitaram quantidade configurada: '.$benchLimit);
@@ -362,7 +392,11 @@ try {
     $pdo->exec('INSERT INTO finance_team_activity_links(match_id) VALUES('.$protectedCompetitionMatch.')');
     trackingRoute($routes.'competicoes/delete.php',['_csrf'=>'test'],['id'=>$champId]);
     trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM competitions WHERE id='.$champId)->fetchColumn()===1,'Excluiu competicao com vinculo financeiro novo');
-    echo "PASS: amistoso com posicao alternativa, Ver Partida/Escalacao sem fatal, vagas vazias, avatares, snapshots preservados, campeonato, treino, classificacao 3/1/0, rollback e permissoes.\n";
+    require __DIR__.'/football_training_lifecycle_cases.php';
+    require __DIR__.'/football_classification_training_cases.php';
+    require __DIR__.'/football_friendly_lifecycle_cases.php';
+    require __DIR__.'/football_agenda_open_finished_cases.php';
+    echo "PASS: amistoso, campeonato, treino com criacao e encerramento explicitos, historico, classificacao, snapshots, rollback e permissoes.\n";
 } finally {
     $pdo->exec('DROP DATABASE IF EXISTS `'.$database.'`');
     if (is_dir($fixture)) {

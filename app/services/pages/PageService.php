@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 class PageService
@@ -121,7 +121,7 @@ class PageService
         }
 
         if ($page['status'] === 'published') {
-            throw new Exception('Despublique a página antes de excluir.');
+            throw new Exception('Despublique a pï¿½gina antes de excluir.');
         }
 
         $file = STORAGE_PATH . '/paginas/pages/' . $page['content_path'];
@@ -152,7 +152,7 @@ public function createFromModel(
     $slug = trim($slug, '-');
 
     if (!$title || !$slug || !$modelSlug) {
-        throw new Exception('Dados inválidos.');
+        throw new Exception('Dados invï¿½lidos.');
     }
 
     /* =========================
@@ -165,7 +165,7 @@ public function createFromModel(
     $stmt->execute(['slug' => $slug]);
 
     if ($stmt->fetch()) {
-        throw new Exception('Slug já em uso.');
+        throw new Exception('Slug jï¿½ em uso.');
     }
 
     /* =========================
@@ -175,13 +175,13 @@ public function createFromModel(
     $modelPath = STORAGE_PATH . '/paginas/models/' . $modelSlug . '.json';
 
     if (!file_exists($modelPath)) {
-        throw new Exception('Modelo não encontrado.');
+        throw new Exception('Modelo nï¿½o encontrado.');
     }
 
     $modelData = json_decode(file_get_contents($modelPath), true);
 
     if (!is_array($modelData)) {
-        throw new Exception('Modelo inválido.');
+        throw new Exception('Modelo invï¿½lido.');
     }
 
     /* =========================
@@ -200,7 +200,7 @@ public function createFromModel(
 
         $block['enabled'] = $block['enabled'] ?? true;
 
-        // garante que não venha lixo
+        // garante que nï¿½o venha lixo
         foreach ($block as $k => $v) {
             if ($v === null) {
                 unset($block[$k]);
@@ -280,7 +280,7 @@ public function createFromModel(
         ]);
 
         if ($stmt->fetch()) {
-            throw new Exception('Slug ja¡ esta¡ em uso.');
+            throw new Exception('Slug jaï¿½ estaï¿½ em uso.');
         }
 
         $this->pdo->prepare("

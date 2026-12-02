@@ -64,7 +64,7 @@ $type = in_array($_POST['type'] ?? '', ['championship','cup','league','tournamen
 $context=$type==='training'?'internal':'external';
 $status = in_array($_POST['status'] ?? '', ['draft','active','finished','canceled'], true) ? $_POST['status'] : 'active';
 $startsAt = trim((string)($_POST['starts_at'] ?? '')) ?: null;
-$endsAt = trim((string)($_POST['ends_at'] ?? '')) ?: null;
+$endsAt = in_array($type, ['friendly','training','championship'], true) ? null : (trim((string)($_POST['ends_at'] ?? '')) ?: null);
 $notes = trim((string)($_POST['notes'] ?? '')) ?: null;
 if(competitionFreeFriendlyOnly()&&($context!=='external'||$type!=='friendly')){
     flash('error','O Plano Gratis permite apenas Amistoso.');redirect(PROJECT_URL.'/admin/competicoes/index.php');
@@ -117,7 +117,13 @@ if ($context === 'external' && $type === 'championship') {
     }
 }
 
-if (in_array($status, ['draft', 'active'], true)) {
+if(in_array($type,['training','friendly'],true)){
+    $status='active';
+    if((int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE type='$type' AND status IN ('draft','active')")->fetchColumn()){
+        flash('error',$type==='friendly'?'Ja existe um amistoso aberto. Finalize o amistoso atual antes de criar outro.':'Ja existe um treino aberto. Finalize ou cancele o treino atual antes de criar outro.');redirect(PROJECT_URL.'/admin/competicoes/index.php');
+    }
+}
+if ($type!=='friendly' && in_array($status, ['draft', 'active'], true)) {
     $openLimit = projectPlanLimit('competitions_open', 3);
     if (competitionOpenCount($pdo) >= $openLimit) {
         flash('error', 'Limite de ' . $openLimit . ' competicao aberta atingido neste plano. Finalize ou cancele uma competicao para criar outra.');
@@ -137,6 +143,10 @@ if($type==='championship'&&($_POST['create_classification']??'')==='1'){
 }
 try{
 $pdo->beginTransaction();
+if(in_array($type,['training','friendly'],true)){
+    $pdo->query('SELECT id FROM team_profile WHERE id=1 FOR UPDATE')->fetchColumn();
+    if((int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE type='$type' AND status IN ('draft','active')")->fetchColumn())throw new DomainException($type==='friendly'?'Ja existe um amistoso aberto.':'Ja existe um treino aberto.');
+}
 $stmt = $pdo->prepare("
     INSERT INTO competitions (name, context, type, season, status, starts_at, ends_at, notes, official_position, tracking_start, initial_points, cards_enabled)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -157,8 +167,8 @@ $stmt->execute([
 ]);
 
 $newCompetitionId=(int)$pdo->lastInsertId();
-if($classificationFields!==null){$q=$pdo->prepare("INSERT INTO classification_tables(competition_id,name,active_fields,sort_field,sort_direction,status) VALUES(?,?,?,'position','asc','active')");$q->execute([$newCompetitionId,$name,json_encode($classificationFields)]);}
+if($classificationFields!==null){$q=$pdo->prepare("INSERT INTO classification_tables(competition_id,name,active_fields,sort_field,sort_direction,status) VALUES(?,?,?,'points','desc','active')");$q->execute([$newCompetitionId,$name,json_encode($classificationFields)]);}
 $pdo->commit();
-}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash('error','Nao foi possivel criar o campeonato e sua tabela. Nenhum cadastro foi concluido.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
+}catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash('error',$e instanceof DomainException?$e->getMessage():'Nao foi possivel criar a competicao. Nenhum cadastro foi concluido.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
 flash('success', 'Competicao criada com sucesso.');
 redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$newCompetitionId);

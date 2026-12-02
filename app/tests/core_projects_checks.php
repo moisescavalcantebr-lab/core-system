@@ -1,0 +1,20 @@
+<?php
+declare(strict_types=1);
+if(!isset($database)||!preg_match('/^test_core_foundation_[a-f0-9]{12}$/D',$database))exit(1);
+$insertProject=$pdo->prepare("INSERT INTO projects(name,slug,owner_name,owner_email,base_id,plan_id,path,status,billing_status) VALUES(?,?,?,?,?,?,?,'active','active')");
+for($n=1;$n<=12;$n++)$insertProject->execute(['Projeto parecido','search-fixture-'.$n,'Maria Fixture','maria'.$n.'@example.invalid',$base,$plan,'/projects/search-fixture-'.$n]);
+[$status,$html]=$http('/web/admin/projects/index.php?search='.rawurlencode('Maria Fixture').'&status=active',$super);
+foundationCheck($status===200&&str_contains($html,'Proprietário')&&str_contains($html,'maria12@example.invalid')&&!preg_match('/Warning:|Fatal error|Deprecated:/',$html),'Busca de proprietário falhou com prepares nativos.');
+foundationCheck(str_contains($html,'Próxima')&&str_contains($html,'search=Maria+Fixture')&&str_contains($html,'status=active'),'Paginação perdeu filtros.');
+[$status,$html]=$http('/web/admin/projects/index.php?search='.rawurlencode('Maria Fixture').'&page=2',$super);
+foundationCheck($status===200&&str_contains($html,'maria1@example.invalid')&&!str_contains($html,'maria12@example.invalid'),'Segunda página não separou resultados.');
+[$status,$html]=$http('/web/admin/projects/index.php?search='.rawurlencode('maria4@example.invalid'),$admin);
+foundationCheck($status===200&&str_contains($html,'maria4@example.invalid')&&!str_contains($html,'maria5@example.invalid'),'Busca por e-mail não distinguiu proprietários.');
+[$status,$html]=$http('/web/admin/projects/index.php?search=%25',$super);
+foundationCheck($status===200&&str_contains($html,'Nenhum projeto encontrado.'),'Percentual digitado foi interpretado como curinga.');
+[$status,$html]=$http('/web/admin/projects/index.php?search[]=x&status[]=x&order[]=x&dir[]=x&page[]=x',$super);
+foundationCheck($status===200&&!preg_match('/Warning:|Fatal error|Deprecated:/',$html),'Filtros malformados causaram falha.');
+$insertProject->execute(['XSS fixture','search-xss-fixture','<script>alert(1)</script>','xss@example.invalid',$base,$plan,'/projects/search-xss-fixture']);
+[$status,$html]=$http('/web/admin/projects/index.php?search=xss%40example.invalid',$super);
+foundationCheck($status===200&&str_contains($html,'&lt;script&gt;alert(1)&lt;/script&gt;')&&!str_contains($html,'<script>alert(1)</script>'),'Nome de proprietário não foi escapado.');
+foundationCheck($http('/web/admin/projects/index.php',$user)[0]===403,'USER acessou listagem de proprietários.');

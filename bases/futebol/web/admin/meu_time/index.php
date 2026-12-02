@@ -459,14 +459,10 @@ $fieldLimits = $fieldSetup['limits'];
 $slotMap = $fieldSetup['slots'];
 $allowedPositionPrefixes = teamAllowedPositionPrefixes($teamType, $team);
 $startersCount = (int)($team['starters_count'] ?? $fieldSetup['starters']);
-$reservesCount = (int)($team['reserves_count'] ?? 7);
+$reservesCount = max(0, min(8, (int)($team['reserves_count'] ?? 7)));
 if ($teamType !== 'custom') {
     $startersCount = (int)$fieldSetup['starters'];
-    $reservesCount = match ($teamType) {
-        'field' => 8,
-        'society', 'futsal', 'beach' => 7,
-        default => $reservesCount,
-    };
+
 }
 
 $resolved = teamResolveFormationRoster($roster, $team);
@@ -501,6 +497,7 @@ foreach ($resolved['available'] as $member) {
         'avatar' => $member['avatar'] ?? null,
     ]);
 }
+foreach ($resolved['assigned'] as $assignedId => $_) unset($availablePlayers[$assignedId]);
 uasort($availablePlayers, static fn(array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
 $availablePages = array_chunk(array_values($availablePlayers), 30) ?: [[]];
 $hasCardPlayers = count($availablePlayers) > 0;
@@ -536,6 +533,34 @@ ob_start();
                 <button class="c-btn-secondary" type="submit" title="Aplicar quantidade de times">Aplicar</button>
             </form>
             <?php endif; ?>
+            <details class="c-team-auto-menu">
+                <summary class="c-btn-secondary">Autoescalar <span aria-hidden="true">▾</span></summary>
+                <div class="c-team-auto-options">
+                    <?php foreach ($formationKeys as $autoKey): ?>
+                    <form action="<?= PROJECT_URL ?>/admin/meu_time/auto_store.php" method="POST">
+                        <?= csrf_field(); ?><button class="c-btn-secondary" name="target" value="<?= $autoKey ?>"><?= htmlspecialchars(teamFormationName($team,$autoKey)) ?></button>
+                    </form>
+                    <?php endforeach; ?>
+                    <?php if (count($formationKeys) === 2): ?>
+                    <form action="<?= PROJECT_URL ?>/admin/meu_time/auto_store.php" method="POST">
+                        <?= csrf_field(); ?><button class="c-btn-secondary" name="target" value="both">Os dois times</button>
+                    </form>
+                    <?php endif; ?>
+                    <details class="c-team-auto-clear">
+                        <summary>Remover escalação</summary>
+                        <?php foreach ($formationKeys as $clearKey): ?>
+                        <form action="<?= PROJECT_URL ?>/admin/meu_time/auto_store.php" method="POST">
+                            <?= csrf_field(); ?><input type="hidden" name="action" value="clear"><button class="c-btn-secondary" name="target" value="<?= $clearKey ?>"><?= htmlspecialchars(teamFormationName($team,$clearKey)) ?></button>
+                        </form>
+                        <?php endforeach; ?>
+                        <?php if (count($formationKeys) === 2): ?>
+                        <form action="<?= PROJECT_URL ?>/admin/meu_time/auto_store.php" method="POST">
+                            <?= csrf_field(); ?><input type="hidden" name="action" value="clear"><button class="c-btn-secondary" name="target" value="both">Os dois times</button>
+                        </form>
+                        <?php endif; ?>
+                    </details>
+                </div>
+            </details>
             <a href="<?= PROJECT_URL ?>/admin/meu_time/config.php" class="c-btn-secondary">
                 Configurar Time
             </a>
@@ -608,7 +633,7 @@ ob_start();
                             </div>
                         <?php endforeach; ?>
                     </div>
-
+                    <?php require __DIR__.'/team_bench.php'; ?>
                 </div>
 
             <?php endforeach; ?>
@@ -622,49 +647,12 @@ ob_start();
                                 <button type="button" class="c-btn-secondary" data-available-next title="Proxima pagina">&rarr;</button>
                             </nav>
                     </div>
+
                     <div class="c-team-available-stage">
                         <?php foreach ($availablePages as $pageIndex => $pagePlayers): ?>
                             <div class="c-team-available-page" data-available-page="<?= $pageIndex ?>" <?= $pageIndex > 0 ? 'hidden' : '' ?>>
                                         <?php foreach ($pagePlayers as $player): ?>
-                                            <details class="c-team-available-player">
-                                                <summary title="<?= htmlspecialchars($player['name'].' - '.teamPositionDisplay($player['position_code'] ?? null)) ?>" aria-label="Escalar <?= htmlspecialchars($player['name']) ?>">
-                                                    <?= teamAvatarHtml($player['avatar'] ?? null, $player['name'], 'c-team-avatar-initial') ?>
-                                                    <strong class="c-team-available-name"><?= htmlspecialchars($player['name']) ?></strong>
-                                                    <span class="c-team-available-position"><?= htmlspecialchars(teamPositionDisplay($player['position_code'] ?? null)) ?></span>
-                                                </summary>
-                                                <div class="c-team-available-menu">
-                                                    <strong><?= htmlspecialchars($player['name']) ?></strong>
-                                                    <small>Principal: <?= htmlspecialchars($player['position_name'] ?? 'Sem posicao') ?></small>
-                                                    <form action="<?= PROJECT_URL ?>/admin/meu_time/roster_store.php" method="POST" data-assignment-form>
-                                                        <?= csrf_field(); ?>
-                                                        <input type="hidden" name="player_id" value="<?= (int)$player['id'] ?>">
-                                                        <input type="hidden" name="roster_role" value="player">
-                                                        <label>Time
-                                                            <select name="team_key" class="c-input" data-assignment-team>
-                                                                <?php foreach ($formationKeys as $targetKey): ?>
-                                                                    <option value="<?= $targetKey ?>" title="Adicionar ao <?= htmlspecialchars(teamFormationName($team, $targetKey)) ?>"><?= htmlspecialchars(teamFormationName($team, $targetKey)) ?></option>
-                                                                <?php endforeach; ?>
-                                                            </select>
-                                                        </label>
-                                                        <label>Posição na formação
-                                                            <select name="field_slot" class="c-input" required data-assignment-slot>
-                                                                <option value="">Selecione uma posicao</option>
-                                                                <?php $suggestedSlots = teamCandidateSlots($player, $fieldLimits, $teamType, $team['custom_slots_json'] ?? null); ?>
-                                                                <?php foreach ($formationKeys as $targetKey): ?>
-                                                                    <optgroup label="<?= htmlspecialchars(teamFormationName($team, $targetKey)) ?>" data-team="<?= $targetKey ?>">
-                                                                        <?php foreach ($assignmentSlots as $slotKey => $assignmentSlot): ?>
-                                                                            <?php if (isset($resolved['teams'][$targetKey]['occupied'][$slotKey])) continue; ?>
-                                                                            <option value="<?= $slotKey ?>" data-suggested="<?= in_array([$assignmentSlot['group'], $assignmentSlot['index']], $suggestedSlots, true) && !teamIsReservePosition($player) ? '1' : '0' ?>"><?= htmlspecialchars($assignmentSlot['label']) ?></option>
-                                                                        <?php endforeach; ?>
-                                                                    </optgroup>
-                                                                <?php endforeach; ?>
-                                                            </select>
-                                                        </label>
-                                                        <label class="c-team-update-primary"><input type="checkbox" name="update_primary_position" value="1"> Atualizar também a posição principal</label>
-                                                        <button type="submit" class="c-btn-secondary" data-assignment-submit>Escalar</button>
-                                                    </form>
-                                                </div>
-                                            </details>
+                                            <?php $benchKey = null; require __DIR__.'/player_options.php'; ?>
                                         <?php endforeach; ?>
                             </div>
                         <?php endforeach; ?>

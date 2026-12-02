@@ -1,13 +1,17 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/../system/ProjectDatabaseConfig.php';
+require_once __DIR__.'/ProjectApiCredentials.php';
+require_once __DIR__.'/../system/ProjectPrivateFile.php';
 
 class ProjectInstaller
 {
     public static function generateConfig(
         string $projectPath,
-        array $project
+        array $project,
+        PDO $pdo
     ): void {
-        self::writeConfig($projectPath, $project);
+        self::writeConfig($projectPath, $project,$pdo);
     }
 
     public static function syncFromDatabase(
@@ -39,7 +43,7 @@ class ProjectInstaller
 
         $projectPath = ROOT_PATH . '/' . ltrim($project['path'], '/');
 
-        self::writeConfig($projectPath, $project);
+        self::writeConfig($projectPath, $project,$pdo);
     }
 
     public static function syncInstalledModulesFromBase(PDO $pdo, int $projectId): array
@@ -121,6 +125,8 @@ class ProjectInstaller
             $synced[] = (string)($manifest['label'] ?? $moduleSlug);
         }
 
+        require_once __DIR__.'/ProjectSystemInstaller.php';
+        ProjectSystemInstaller::sync($projectPath);
         return $synced;
     }
 
@@ -171,6 +177,9 @@ class ProjectInstaller
 
             $sourcePath = $source . '/' . $file;
             $destinationPath = $destination . '/' . $file;
+            if (str_ends_with(str_replace('\\', '/', $destinationPath), '/app/config/core_bridge.php')) {
+                continue;
+            }
 
             if (is_dir($sourcePath)) {
                 self::recursiveCopy($sourcePath, $destinationPath);
@@ -211,11 +220,10 @@ class ProjectInstaller
             return null;
         }
 
-        $dbConfig = require $configPath;
-
         try {
+            $dbConfig = ProjectDatabaseConfig::load($configPath,PROJECTS_PATH);
             return new PDO(
-                "mysql:host={$dbConfig['host']};dbname={$dbConfig['name']};charset={$dbConfig['charset']}",
+                'mysql:host='.$dbConfig['host'].';dbname='.$dbConfig['name'].';charset='.($dbConfig['charset']??'utf8mb4'),
                 $dbConfig['user'],
                 $dbConfig['pass'],
                 [
@@ -230,13 +238,24 @@ class ProjectInstaller
 
     private static function writeConfig(
         string $projectPath,
-        array $project
+        array $project,
+        PDO $pdo
     ): void {
 
         if (!is_dir($projectPath)) {
             throw new RuntimeException('Pasta do projeto inexistente.');
         }
 
+        $file=$projectPath.'/project.json';
+        if(is_link($file))throw new RuntimeException('Metadados simbólicos não permitidos.');
+        $previous=is_file($file)?file_get_contents($file):false;
+        $old=$previous!==false?json_decode($previous,true):[];
+        $ownsTransaction=!$pdo->inTransaction();
+        if($ownsTransaction)$pdo->beginTransaction();
+        try {
+        $lock=$pdo->prepare('SELECT id FROM projects WHERE id=? FOR UPDATE');$lock->execute([(int)$project['id']]);
+        if(!$lock->fetchColumn())throw new RuntimeException('Projeto não encontrado.');
+        $key=(new ProjectApiCredentials($pdo))->issue((int)$project['id'],is_string($old['core_api_key']??null)?$old['core_api_key']:'');
         $config = [
             'id'             => (int)$project['id'],
             'name'           => $project['name'],
@@ -250,35 +269,19 @@ class ProjectInstaller
             'plan_price_id'  => isset($project['plan_price_id']) ? (int)$project['plan_price_id'] : null,
             'plan_name'      => $project['plan_name'] ?? null,
             'billing_cycle'  => $project['billing_cycle'] ?? null,
-            'core_api_key'   => self::coreApiKey(),
+            'core_api_key'   => $key,
             'version'        => 1,
             'created_at'     => $project['created_at'] ?? date('c'),
             'synced_at'      => date('c'),
         ];
 
-        file_put_contents(
-            $projectPath . '/project.json',
-            json_encode(
-                $config,
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
-            )
-        );
-    }
-
-    private static function coreApiKey(): string
-    {
-        $envPath = ROOT_PATH . '/env/env.production.php';
-
-        if (!is_file($envPath)) {
-            return '';
+        $config=array_replace(is_array($old)?$old:[],$config);
+        $text=json_encode($config,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        ProjectPrivateFile::replace($file,$text);
+        if($ownsTransaction)$pdo->commit();
+        }catch(Throwable $e){
+            if($ownsTransaction&&$pdo->inTransaction())$pdo->rollBack();
+            throw $e;
         }
-
-        $config = require $envPath;
-
-        if (!is_array($config)) {
-            return '';
-        }
-
-        return (string)($config['api_key'] ?? '');
     }
 }

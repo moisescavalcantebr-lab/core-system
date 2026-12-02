@@ -22,8 +22,16 @@ final class TrafficRequestService
 
     public static function ensureSchema(PDO $pdo): void
     {
-        require_once __DIR__.'/TrafficOperationsService.php';
+        require_once __DIR__ . '/system/CoreSchema.php';
+        CoreSchema::requireTables($pdo, ['content_studio_traffic_requests', 'content_studio_traffic_events']);
+        require_once __DIR__ . '/TrafficOperationsService.php';
         TrafficOperationsService::ensureSchema($pdo);
+    }
+
+    public static function installSchema(PDO $pdo): void
+    {
+        require_once __DIR__.'/TrafficOperationsService.php';
+        TrafficOperationsService::installSchema($pdo);
         $pdo->exec((string)file_get_contents(dirname(__DIR__).'/database/traffic_requests.sql'));
         $column = $pdo->query("SHOW COLUMNS FROM content_studio_traffic_requests LIKE 'guidance_question'")->fetch();
         if (!$column) {

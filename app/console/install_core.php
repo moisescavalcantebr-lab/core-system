@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
 set_exception_handler(static function (Throwable $exception): void {
     echo '[core-install-error] ' . get_class($exception) . ': ' . $exception->getMessage() . PHP_EOL;
@@ -50,12 +51,19 @@ function installCoreLog(string $message): void
 
 function installCorePdo(?string $database = null): PDO
 {
-    $dsn = 'mysql:host=db;charset=utf8mb4';
+    global $root, $envPath;
+    $credentials = ['host'=>'db','user'=>'root','pass'=>'root']; // Fresh Docker bootstrap only.
+    if (is_file($envPath)) {
+        $existing = require $envPath;
+        require_once $root . '/app/services/system/CoreDatabaseRoles.php';
+        $credentials = CoreDatabaseRoles::maintenance($existing);
+    }
+    $dsn = 'mysql:host=' . $credentials['host'] . ';charset=utf8mb4';
     if ($database !== null && $database !== '') {
-        $dsn = 'mysql:host=db;dbname=' . $database . ';charset=utf8mb4';
+        $dsn = 'mysql:host=' . $credentials['host'] . ';dbname=' . $database . ';charset=utf8mb4';
     }
 
-    return new PDO($dsn, 'root', 'root', [
+    return new PDO($dsn, $credentials['user'], $credentials['pass'], [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
@@ -67,7 +75,7 @@ if (!is_file($schemaPath)) {
 }
 
 $serverPdo = installCorePdo();
-installCoreLog('conexao mysql root OK');
+installCoreLog('conexao administrativa mysql OK');
 $serverPdo->exec('CREATE DATABASE IF NOT EXISTS core CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
 installCoreLog('banco core pronto');
 
@@ -81,6 +89,9 @@ if ($schema === false || trim($schema) === '') {
 
 $corePdo->exec($schema);
 installCoreLog('schema core importado');
+require_once $root . '/app/services/system/CoreSchemaMigration.php';
+(new CoreSchemaMigration($corePdo, $root))->migrate(true);
+installCoreLog('migracoes do Core aplicadas');
 
 $settingsTable = $corePdo->query("SHOW TABLES LIKE 'core_settings'")->fetchColumn();
 if ($settingsTable !== 'core_settings') {
@@ -109,8 +120,6 @@ $config = [
     ],
     'project_db' => [
         'host' => 'db',
-        'user' => 'core_project',
-        'pass' => 'core_project',
         'charset' => 'utf8mb4',
     ],
     'mail' => [
@@ -139,35 +148,18 @@ if ($currentApiKey === '' || $currentApiKey === 'core_server_local' || str_conta
     $config['api_key'] = 'core_' . bin2hex(random_bytes(24));
 }
 
-$projectDbUser = 'core_project';
-$projectDbPass = 'core_project';
-$config['project_db']['host'] = 'db';
-$config['project_db']['user'] = $projectDbUser;
-$config['project_db']['pass'] = $projectDbPass;
-$config['project_db']['charset'] = 'utf8mb4';
-unset(
-    $config['project_db']['admin_host'],
-    $config['project_db']['admin_user'],
-    $config['project_db']['admin_pass'],
-    $config['project_db']['admin_charset']
-);
-
-if ($projectDbUser !== '' && $projectDbUser !== 'root') {
-    $quotedProjectDbUser = $serverPdo->quote($projectDbUser);
-    $quotedProjectDbPass = $serverPdo->quote($projectDbPass);
-
-    installCoreLog('preparando usuario de projetos');
-    $serverPdo->exec("CREATE USER IF NOT EXISTS {$quotedProjectDbUser}@'%' IDENTIFIED BY {$quotedProjectDbPass}");
-    $serverPdo->exec("CREATE USER IF NOT EXISTS {$quotedProjectDbUser}@'localhost' IDENTIFIED BY {$quotedProjectDbPass}");
-    installCoreLog('usuario de projetos criado');
-    $serverPdo->exec("ALTER USER {$quotedProjectDbUser}@'%' IDENTIFIED BY {$quotedProjectDbPass}");
-    $serverPdo->exec("ALTER USER {$quotedProjectDbUser}@'localhost' IDENTIFIED BY {$quotedProjectDbPass}");
-    installCoreLog('senha do usuario de projetos atualizada');
-    $serverPdo->exec("GRANT ALL PRIVILEGES ON `project\\_%`.* TO {$quotedProjectDbUser}@'%'");
-    $serverPdo->exec("GRANT ALL PRIVILEGES ON `project\\_%`.* TO {$quotedProjectDbUser}@'localhost'");
-    installCoreLog('permissoes project_* aplicadas');
-    $serverPdo->exec('FLUSH PRIVILEGES');
-    installCoreLog('usuario de projetos pronto');
+// Preserve configured connections. Never recreate, unlock or grant wildcard
+// privileges to the obsolete shared project account during installation.
+if (!isset($config['project_provisioner']) && is_string(getenv('CORE_PROVISIONER_USER')) && getenv('CORE_PROVISIONER_USER') !== '') {
+    $config['project_provisioner'] = [
+        'host' => $config['project_db']['host'],
+        'user' => getenv('CORE_PROVISIONER_USER'),
+        'pass' => getenv('CORE_PROVISIONER_PASSWORD') ?: '',
+        'account_host' => '%',
+    ];
+}
+if (($config['project_provisioner']['user'] ?? '') === '' && empty($config['project_provisioner']['credentials_file'])) {
+    installCoreLog('configure o provisionador explicito antes de criar projetos');
 }
 
 $envContents = "<?php\n\ndeclare(strict_types=1);\n\nreturn " . var_export($config, true) . ";\n";

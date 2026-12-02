@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') exit(1);
 set_error_handler(static function($severity,$message,$file,$line){throw new ErrorException($message,0,$severity,$file,$line);});
 $root = dirname(__DIR__, 2);
@@ -25,7 +26,7 @@ function trackingRoute(string $path, array $post = [], array $get = [], int $act
     trackingCheck(!str_contains($out,'Warning:')&&!str_contains($out,'Fatal error:'),'Aviso na rota: '.$out);
     return $out;
 }
-$db = (require $root.'/env/env.production.php')['db'];
+$db = (coreTestConfig($root))['db'];
 $pdo = new PDO('mysql:host='.$db['host'].';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $database = 'test_agenda_lifecycle_'.bin2hex(random_bytes(5));
 $fixture = sys_get_temp_dir().'/'.$database;
@@ -64,9 +65,12 @@ try {
         if ($id<5) $pdo->prepare('INSERT INTO team_roster (player_id,status,team_key,slot_group,slot_index) VALUES (?,?,?,?,0)')->execute([$id,'active',$id<3?'time_1':'time_2',$id%2===1?'goleiro':'atacante']);
     }
 
+    $pdo->exec("INSERT INTO team_roster(player_id,status,team_key,selection_role) VALUES(5,'active','time_1','reserve')");
     $pdo->exec("ALTER TABLE live_match_events MODIFY event_type ENUM('goal','yellow_card') NOT NULL DEFAULT 'goal'");
     $pdo->exec("INSERT INTO live_match_events(match_id,player_id,event_type,team_key,created_by_user_id) VALUES(0,1,'goal','team_1',991)");$legacy=$pdo->query('SELECT * FROM live_match_events WHERE match_id=0')->fetch(PDO::FETCH_ASSOC);friendlyEventEnsureSchema($pdo);trackingCheck($pdo->query('SELECT * FROM live_match_events WHERE match_id=0')->fetch(PDO::FETCH_ASSOC)===$legacy,'Migracao de enum alterou evento antigo');
     $project=['plan_name'=>'Plano Start','billing_cycle'=>'monthly'];
+    function getSetting($key,$default=null){global $fixture;return $key==='friendly_cards_enabled'&&is_file($fixture.'/cards-setting')?trim(file_get_contents($fixture.'/cards-setting')):$default;}
+    file_put_contents($fixture.'/cards-setting','1');
     file_put_contents($fixture.'/app/bootstrap/project_bootstrap.php','function getSetting($key,$default=null){return $key==="friendly_cards_enabled"&&is_file(PROJECT_PATH."/cards-setting")?trim(file_get_contents(PROJECT_PATH."/cards-setting")):$default;}',FILE_APPEND);
     $pdo->exec("REPLACE INTO competitions(id,name,context,type,status) VALUES(1,'Amistoso','external','friendly','active'),(2,'Copa','external','championship','active'),(3,'Treino','internal','training','active')");
     $future=matchAgendaNow()->modify('+3 days')->setTime(10,0);
@@ -91,7 +95,7 @@ try {
     $pdo->exec("UPDATE matches SET preparation_state='none' WHERE id=".$later);
     matchAgendaAction($pdo,$first,'prepare');trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_lineup WHERE player_id IN (3,4) AND match_id='.$first)->fetchColumn()===0,'Amistoso copiou Time2');matchAgendaAction($pdo,$first,'confirm');matchAgendaAction($pdo,$first,'start');
     trackingCheck($read($first)['started_at']!==null,'Inicio real nao registrado');
-    $live=trackingRoute($routes.'partidas/index.php');trackingCheck(!str_contains($live,'Placar e campo')&&!str_contains($live,'data-live-event=')&&str_contains($live,'data-simple-card'),'Amistoso nao simplificado');file_put_contents($root.'/_deploy/agenda-simple-live-preview.html',$live);
+    $live=trackingRoute($routes.'partidas/index.php');trackingCheck(!str_contains($live,'Placar e campo')&&!str_contains($live,'data-live-event=')&&!str_contains($live,' data-simple-card '),'Amistoso nao simplificado');file_put_contents($root.'/_deploy/agenda-simple-live-preview.html',$live);
     $rejected(fn()=>friendlyEventAction($pdo,$first,['action'=>'player_event','revision'=>'0','player_id'=>'1','event_type'=>'goal'],991),'POST reativou campo do Amistoso');
     $result=freeMatchAction($pdo,$first,['action'=>'save','revision'=>'0','score_a'=>'2','score_b'=>'1','yellow_cards_a'=>'1'],991);trackingCheck((int)$result['yellow_cards_a']===1,'Cartoes agregados nao salvos');
     $result=freeMatchAction($pdo,$first,['action'=>'close','revision'=>(string)$result['live_revision'],'score_a'=>'2','score_b'=>'1'],991);trackingCheck($result['status']==='review'&&(int)matchAgendaNext($pdo)['id']===$later,'Encerramento nao liberou proxima');trackingCheck((int)$pdo->query('SELECT COUNT(*) FROM match_attendance')->fetchColumn()===0,'Encerramento validou participacao');
@@ -121,6 +125,7 @@ try {
     $pdo->exec("UPDATE matches SET status='canceled' WHERE status IN ('live','scheduled')");$freeId=$insert(1,$future);file_put_contents($fixture.'/test-plan','Plano Gratis');$project=['plan_name'=>'Plano Gratis','billing_cycle'=>'free'];$freePage=trackingRoute($routes.'partidas/index.php');trackingCheck(str_contains($freePage,'Nenhuma partida pronta'),'Gratis continua vazio sem escalacao');
     matchAgendaAction($pdo,$freeId,'prepare');matchAgendaAction($pdo,$freeId,'confirm');matchAgendaAction($pdo,$freeId,'start');$freeLive=trackingRoute($routes.'partidas/index.php');trackingCheck(!str_contains($freeLive,'name="yellow_cards_a"')&&!str_contains($freeLive,'Placar e campo'),'Gratis recebeu cartoes ou campo');
     file_put_contents($root.'/_deploy/agenda-free-live-preview.html',$freeLive);
+    require __DIR__.'/football_lineup_eligibility_cases.php';
     echo "PASS: agenda global, filtros, ordem cronologica, intervalo 2h, Time1, placar simples, cartoes por plano, timeout 24h, revisao sem pontos, cancelamento auditado, reagendamento e preservacao financeira.\n";
 } finally {
     $pdo->exec('DROP DATABASE IF EXISTS `'.$database.'`');

@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 if (!function_exists('renderMatchLineupField')) {
-    function renderMatchLineupField(array $slots, array $fieldPlayers, bool $editable=true, bool $interactive=false): void
+    function renderMatchLineupField(array $slots, array $fieldPlayers, bool $editable=true, bool $interactive=false, int $selfPlayerId=0): void
     {
         ?>
         <div class="c-lineup-field">
+            <?php if($editable): ?><label class="match-hide-x"><input type="checkbox" data-match-hide-x> Ocultar x</label><?php endif; ?>
             <span class="c-field-line c-field-mid"></span>
             <span class="c-field-circle c-field-circle-center"></span>
             <span class="c-field-spot c-field-spot-center"></span>
@@ -25,10 +26,11 @@ if (!function_exists('renderMatchLineupField')) {
                 <?php endforeach; ?>
             <?php endforeach; ?>
             <?php foreach ($fieldPlayers as $player): ?>
-                <div class="c-lineup-token" <?php if($interactive): ?>role="button" tabindex="0" aria-label="Selecionar <?= htmlspecialchars($player['player_name']) ?>" data-field-player="<?= (int)$player['player_id'] ?>" data-player-name="<?= htmlspecialchars($player['player_name']) ?>"<?php endif; ?> style="left:<?= (int)$player['x'] ?>%;top:<?= (int)$player['y'] ?>%;">
+                <div class="c-lineup-token<?= $selfPlayerId>0&&(int)$player['player_id']===$selfPlayerId?' is-self':'' ?>" <?php if($interactive): ?>role="button" tabindex="0" aria-label="Selecionar <?= htmlspecialchars($player['player_name']) ?>" data-field-player="<?= (int)$player['player_id'] ?>" data-player-name="<?= htmlspecialchars($player['player_name']) ?>"<?php endif; ?> style="left:<?= (int)$player['x'] ?>%;top:<?= (int)$player['y'] ?>%;">
                     <?= matchLineupAvatar($player['avatar'] ?? null, $player['player_name'], 'c-lineup-token-avatar') ?>
                     <strong><?= htmlspecialchars($player['player_name']) ?></strong>
                     <small><?= htmlspecialchars(matchLineupFieldPosition($slots, $player)) ?></small>
+                    <?php if($selfPlayerId>0&&(int)$player['player_id']===$selfPlayerId): ?><span class="player-lineup-self">Você</span><?php endif; ?>
                     <?php if($editable): ?><form action="<?= PROJECT_URL ?>/admin/partidas/lineup_remove.php?id=<?= (int)$player['id'] ?>" method="POST">
                         <?= csrf_field(); ?>
                         <button title="Remover do campo">x</button>

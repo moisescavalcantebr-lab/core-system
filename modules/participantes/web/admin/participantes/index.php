@@ -1,161 +1,23 @@
 <?php
-declare(strict_types=1);
-ini_set('display_errors', 1);
-error_reporting(E_ALL);
-
-require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
-require __DIR__ . '/helpers.php';
-
-participantRequireAdmin();
-
-$title = participantLabel(true);
-$enabled = participantPublicRegistrationEnabled();
-$publicRegistrationUrl = PROJECT_URL . '/cadastro-participante.php';
-$participantSingular = participantLabel();
-$participantPlural = participantLabel(true);
-
-$counts = $pdo->query("
-    SELECT
-        SUM(status = 'active') AS active_total,
-        SUM(status = 'inactive') AS inactive_total,
-        SUM(status = 'pending') AS pending_total
-    FROM participants
-")->fetch(PDO::FETCH_ASSOC) ?: ['active_total' => 0, 'inactive_total' => 0, 'pending_total' => 0];
-
-$stmt = $pdo->query("
-    SELECT p.*, u.email, u.username, u.avatar, u.status AS user_status
-    FROM participants p
-    LEFT JOIN project_users u ON u.id = p.user_id
-    ORDER BY p.status = 'active' DESC, p.name ASC
-");
-$participants = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-ob_start();
-?>
-
-<div class="c-page c-participants-page">
-    <div class="c-page-header">
-        <div>
-            <h1 class="c-page-title"><?= htmlspecialchars(participantLabel(true)) ?></h1>
-            <p class="c-page-subtitle"><?= participantOptionalAccess()?'Pessoas cadastradas no projeto':'Cadastro de '.htmlspecialchars(strtolower($participantPlural)).' vinculado aos usuarios do projeto' ?></p>
-        </div>
-
-        <?php if (participantOptionalAccess()): ?><a class="c-btn-secondary" href="<?= participantAdminUrl('create.php') ?>">Novo <?= htmlspecialchars(participantLabel()) ?></a><?php endif; ?>
-
-        <form action="<?= participantAdminUrl('registration_toggle.php') ?>" method="POST" style="display:inline;">
-            <?= csrf_field(); ?>
-            <input type="hidden" name="enabled" value="<?= $enabled ? '0' : '1' ?>">
-            <button type="submit" class="c-btn-secondary">
-                <?= $enabled ? 'Bloquear Cadastro' : 'Liberar Cadastro' ?>
-            </button>
-        </form>
-
-        <?php if ($enabled): ?>
-            <a href="<?= htmlspecialchars($publicRegistrationUrl) ?>" target="_blank" class="c-btn-secondary">
-                Link de Cadastro
-            </a>
-        <?php endif; ?>
-    </div>
-
-    <div class="c-page-content">
-        <?php flash_show(); ?>
-
-        <div class="c-kpi-grid">
-            <div class="c-kpi-card">
-                <span>Ativos</span>
-                <strong><?= (int)($counts['active_total'] ?? 0) ?></strong>
-            </div>
-            <div class="c-kpi-card">
-                <span>Pendentes</span>
-                <strong><?= (int)($counts['pending_total'] ?? 0) ?></strong>
-            </div>
-            <div class="c-kpi-card">
-                <span>Inativos</span>
-                <strong><?= (int)($counts['inactive_total'] ?? 0) ?></strong>
-            </div>
-        </div>
-
-        <div class="c-participant-list">
-            <?php if (empty($participants)): ?>
-                <p>Nenhum <?= htmlspecialchars(strtolower($participantSingular)) ?> cadastrado.</p>
-            <?php else: ?>
-                <div class="c-participant-grid">
-                    <?php foreach ($participants as $participant): ?>
-                        <?php $displayName = participantDisplayName($participant['nickname'] ?? null, (string)$participant['name']); ?>
-                        <div class="c-participant-card">
-                            <?= participantAvatar($participant['avatar'] ?? null, $displayName) ?>
-                            <strong title="<?= htmlspecialchars((string)$participant['name']) ?>"><?= htmlspecialchars($displayName) ?></strong>
-                            <span><?= htmlspecialchars((string)($participant['email'] ?? '-')) ?></span>
-                            <span class="c-badge <?= participantStatusBadge((string)$participant['status']) ?>">
-                                <?= htmlspecialchars(participantStatusLabel((string)$participant['status'])) ?>
-                            </span>
-                            <?php if (participantOptionalAccess()): ?><span class="c-badge c-badge--neutral"><?= htmlspecialchars(empty($participant['user_id'])?'Sem acesso':match ($participant['user_status'] ?? '') { 'active'=>'Acesso ativo','inactive'=>'Acesso inativo','blocked'=>'Acesso bloqueado',default=>'Acesso vinculado' }) ?></span><?php endif; ?>
-                            <div class="c-participant-actions">
-                                <a class="c-btn-secondary" href="<?= participantAdminUrl('edit.php?id=' . (int)$participant['id']) ?>">Editar</a>
-                                <form action="<?= participantAdminUrl('toggle.php?id=' . (int)$participant['id']) ?>" method="POST">
-                                    <?= csrf_field(); ?>
-                                    <button type="submit" class="c-btn-secondary">
-                                        <?= $participant['status'] === 'active' ? 'Desativar' : 'Ativar' ?>
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-    </div>
-</div>
-
-<style>
-.c-participants-page .c-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
-.c-participants-page .c-kpi-card{padding:10px 0;border-bottom:1px solid var(--border,#334155)}
-.c-participants-page .c-kpi-card span{display:block;color:var(--muted);font-size:13px}
-.c-participants-page .c-kpi-card strong{display:block;font-size:22px;margin-top:4px}
-.c-participant-card strong{max-width:100%;overflow-wrap:anywhere}
-.c-participant-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-    gap: 12px;
-}
-
-.c-participant-card {
-    border: 1px solid rgba(148, 163, 184, .28);
-    padding: 14px;
-    min-height: 170px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    align-items: flex-start;
-}
-
-.c-participant-avatar {
-    width: 54px;
-    height: 54px;
-    border-radius: 999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, rgba(59, 130, 246, .95), rgba(34, 197, 94, .85));
-    color: #fff;
-    font-weight: 800;
-    object-fit: cover;
-}
-
-.c-participant-card span:not(.c-badge) {
-    color: var(--muted);
-    font-size: .82rem;
-    overflow-wrap: anywhere;
-}
-
-.c-participant-actions {
-    margin-top: auto;
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-</style>
-
-<?php
-$content = ob_get_clean();
-require APP_PATH . '/views/layout_admin.php';
+ declare(strict_types=1);
+ require __DIR__.'/../../../app/bootstrap/project_bootstrap.php';require __DIR__.'/helpers.php';participantRequireAdmin();
+ $title=participantLabel(true);$enabled=participantPublicRegistrationEnabled();$publicRegistrationUrl=PROJECT_URL.'/cadastro-participante.php';
+ $search=trim(is_string($_GET['search']??null)?mb_substr($_GET['search'],0,100):'');$statusFilter=is_string($_GET['status']??null)?$_GET['status']:'';if(!in_array($statusFilter,['','active','pending','inactive'],true))$statusFilter='';
+ $page=max(1,min(100000,(int)($_GET['page']??1)));$perPage=25;$args=[];$where=[];
+ if($search!==''){$term='%'.strtr($search,['!'=>'!!','%'=>'!%','_'=>'!_']).'%';$where[]="(p.name LIKE ? ESCAPE '!' OR p.nickname LIKE ? ESCAPE '!' OR i.registration_number LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!')";$args=[$term,$term,$term,$term];}if($statusFilter!==''){$where[]='p.status=?';$args[]=$statusFilter;}
+ $from=' FROM participants p LEFT JOIN project_users u ON u.id=p.user_id LEFT JOIN participant_identifiers i ON i.participant_id=p.id';$filter=$where?' WHERE '.implode(' AND ',$where):'';
+ $s=$pdo->prepare('SELECT COUNT(*)'.$from.$filter);$s->execute($args);$total=(int)$s->fetchColumn();$pages=max(1,(int)ceil($total/$perPage));$page=min($page,$pages);$offset=($page-1)*$perPage;
+ $s=$pdo->prepare("SELECT p.*,i.registration_number,u.email,u.username,u.avatar,u.status AS user_status".$from.$filter." ORDER BY p.status='active' DESC,p.name,p.id LIMIT ".$perPage.' OFFSET '.$offset);$s->execute($args);$participants=$s->fetchAll(PDO::FETCH_ASSOC);
+ $counts=$pdo->query("SELECT COALESCE(SUM(status='active'),0) AS active_total,COALESCE(SUM(status='pending'),0) AS pending_total,COALESCE(SUM(status='inactive'),0) AS inactive_total FROM participants")->fetch(PDO::FETCH_ASSOC);
+ $urlFor=static fn(int $p):string=>participantAdminUrl('index.php').'?'.http_build_query(['search'=>$search,'status'=>$statusFilter,'page'=>$p]);ob_start(); ?>
+ <div class="c-page c-participants-page"><header class="c-page-header"><div><span class="participant-eyebrow">GESTÃO DE PESSOAS</span><h1 class="c-page-title"><?= htmlspecialchars($title) ?></h1><p class="c-page-subtitle">Cadastros, matrículas e acesso ao projeto em um só lugar.</p></div><div class="participant-header-actions"><a class="c-btn-secondary participant-primary" href="<?= participantAdminUrl('create.php') ?>">+ Novo <?= htmlspecialchars(participantLabel()) ?></a><form action="<?= participantAdminUrl('registration_toggle.php') ?>" method="post"><?= csrf_field() ?><input type="hidden" name="enabled" value="<?= $enabled?'0':'1' ?>"><button class="c-btn-secondary"><?= $enabled?'Bloquear Cadastro':'Liberar Cadastro' ?></button></form><?php if($enabled): ?><a class="c-btn-secondary" href="<?= htmlspecialchars($publicRegistrationUrl) ?>" target="_blank" rel="noopener">Link de Cadastro</a><?php endif; ?></div></header>
+ <div class="c-page-content"><?php flash_show(); ?><div class="c-kpi-grid"><?php foreach(['active_total'=>'Ativos','pending_total'=>'Pendentes','inactive_total'=>'Inativos']as$key=>$label): ?><div class="c-kpi-card"><span><?= $label ?></span><strong><?= (int)$counts[$key] ?></strong></div><?php endforeach; ?></div>
+ <section class="c-card participant-directory"><form method="get" class="participant-filters"><label>Buscar<input class="c-input" name="search" maxlength="100" value="<?= htmlspecialchars($search,ENT_QUOTES,'UTF-8') ?>" placeholder="Nome, matrícula ou e-mail"></label><label>Situação<select class="c-input" name="status"><option value="">Todas</option><?php foreach(['active'=>'Ativos','pending'=>'Pendentes','inactive'=>'Inativos']as$key=>$label): ?><option value="<?= $key ?>" <?= $statusFilter===$key?'selected':'' ?>><?= $label ?></option><?php endforeach; ?></select></label><button class="c-btn-secondary">Buscar</button><?php if($search!==''||$statusFilter!==''): ?><a class="c-btn-secondary" href="<?= participantAdminUrl() ?>">Limpar</a><?php endif; ?></form>
+ <div class="participant-list-heading"><h2><?= htmlspecialchars($title) ?></h2><span><?= $total ?> <?= $total===1?'cadastro encontrado':'cadastros encontrados' ?></span></div>
+ <?php if(!$participants): ?><div class="participant-empty">Nenhum cadastro encontrado<?= $search!==''||$statusFilter!==''?' para os filtros informados':'' ?>.</div><?php else: ?><div class="participant-table-wrap"><table class="participant-table"><thead><tr><th>Nome</th><th>Matrícula</th><th>Contato</th><th>Situação</th><th>Acesso</th><th>Ações</th></tr></thead><tbody>
+ <?php foreach($participants as$participant): ?><tr><td><div class="participant-person"><?= participantAvatar($participant['avatar']??null,$participant['name']) ?><div><strong><?= htmlspecialchars($participant['name']) ?></strong><?php if($participant['nickname']): ?><small><?= htmlspecialchars($participant['nickname']) ?></small><?php endif; ?></div></div></td><td><span class="participant-registration"><?= htmlspecialchars($participant['registration_number']??'—') ?></span></td><td><span><?= htmlspecialchars($participant['email']?:'—') ?></span><?php if($participant['whatsapp']): ?><small><?= htmlspecialchars($participant['whatsapp']) ?></small><?php endif; ?></td><td><span class="c-badge <?= participantStatusBadge($participant['status']) ?>"><?= htmlspecialchars(participantStatusLabel($participant['status'])) ?></span></td><td><small><?= htmlspecialchars(empty($participant['user_id'])?'Sem acesso':match($participant['user_status']??''){'active'=>'Ativo','inactive'=>'Inativo','blocked'=>'Bloqueado',default=>'Vinculado'}) ?></small></td><td><div class="c-participant-actions"><a class="c-btn-secondary" href="<?= participantAdminUrl('edit.php?id='.(int)$participant['id']) ?>">Editar</a><form action="<?= participantAdminUrl('toggle.php?id='.(int)$participant['id']) ?>" method="post"><?= csrf_field() ?><button class="c-btn-secondary"><?= $participant['status']==='active'?'Desativar':'Ativar' ?></button></form></div></td></tr><?php endforeach; ?>
+ </tbody></table></div><?php endif; ?><nav class="participant-pagination" aria-label="Paginação"><span>Página <?= $page ?> de <?= $pages ?> · até 25 por página</span><div><?php if($page>1): ?><a class="c-btn-secondary" href="<?= htmlspecialchars($urlFor($page-1),ENT_QUOTES,'UTF-8') ?>">Anterior</a><?php endif; ?><?php if($page<$pages): ?><a class="c-btn-secondary" href="<?= htmlspecialchars($urlFor($page+1),ENT_QUOTES,'UTF-8') ?>">Próxima</a><?php endif; ?></div></nav></section></div></div>
+ <style>
+ .c-participants-page .c-page-header{align-items:flex-start;gap:20px}.participant-eyebrow{display:block;font-size:10px;letter-spacing:.12em;color:var(--primary-color,#3b82f6);font-weight:700;margin-bottom:8px}.participant-header-actions,.c-participant-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.participant-header-actions{justify-content:flex-end}.participant-header-actions form,.c-participant-actions form{margin:0}.c-participants-page .c-page-content{display:grid;gap:18px}.c-participants-page .c-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.c-participants-page .c-kpi-card{padding:16px 20px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px}.c-kpi-card span{color:var(--text-secondary);font-size:12px}.c-kpi-card strong{display:block;font-size:26px;margin-top:7px}.participant-directory{margin:0!important;border-radius:12px;min-width:0}.participant-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end;border-bottom:1px solid var(--border-color);padding-bottom:18px}.participant-filters label{display:grid;gap:7px;font-size:12px}.participant-filters label:first-child{flex:1;min-width:200px}.participant-filters select{min-width:150px}.participant-list-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 0 14px}.participant-list-heading h2{font-size:16px;margin:0}.participant-list-heading>span,.participant-pagination{font-size:12px;color:var(--text-secondary)}.participant-table-wrap{overflow:auto}.participant-table{width:100%;border-collapse:collapse;font-size:13px}.participant-table th{font-size:11px;font-weight:600;color:var(--text-secondary);background:var(--bg-main);white-space:nowrap}.participant-table th,.participant-table td{padding:14px 12px;border-bottom:1px solid var(--border-color);text-align:left}.participant-table tbody tr:hover{background:var(--bg-hover)}.participant-table small{display:block;color:var(--text-secondary);font-size:12px;margin-top:4px}.participant-person{display:flex;gap:10px;align-items:center;min-width:160px}.participant-person strong{font-weight:600}.participant-person .c-participant-avatar{width:34px;height:34px;flex-shrink:0;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;background:var(--bg-hover);color:var(--primary-color,#3b82f6);font-weight:700}.participant-registration{font-variant-numeric:tabular-nums;white-space:nowrap}.c-participant-actions{min-width:150px}.c-participants-page .c-btn-secondary{min-height:38px;white-space:nowrap;border-radius:7px;font-size:12px;box-sizing:border-box}.participant-primary{border-color:var(--primary-color,#3b82f6)!important;color:var(--primary-color,#3b82f6)!important}.participant-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:18px}.participant-pagination>div{display:flex;gap:8px}.participant-empty{padding:35px 12px;text-align:center;color:var(--text-secondary)}@media(max-width:700px){.c-participants-page .c-page-header{flex-wrap:wrap}.participant-header-actions{justify-content:flex-start}.c-participants-page .c-kpi-grid{gap:8px}.c-participants-page .c-kpi-card{padding:12px}.participant-filters{align-items:stretch}.participant-filters label{flex:1}.participant-pagination{align-items:flex-start;flex-wrap:wrap}}
+ </style>
+ <?php $content=ob_get_clean();require APP_PATH.'/views/layout_admin.php';

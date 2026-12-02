@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') exit(1);
 $root = dirname(__DIR__, 2);
 require $root.'/modules/landing_page/web/admin/landing_page/helpers.php';
@@ -21,7 +22,7 @@ function runRoute(string $fixture, string $route, array $post = [], array $get =
     expect(proc_close($process) === 0 && $error === '', 'Rota falhou: '.$error);
     return $output;
 }
-$config = require $root.'/env/env.production.php'; $db = $config['db'];
+$config = coreTestConfig($root); $db = $config['db'];
 $pdo = new PDO('mysql:host='.$db['host'].';charset=utf8mb4', $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $database = 'test_landing_banners_'.bin2hex(random_bytes(6));
 $fixture = sys_get_temp_dir().'/'.$database;

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -8,9 +8,10 @@ require APP_PATH . '/helpers/auth.php';
 require APP_PATH . '/helpers/flash.php';
 
 requireAdmin();
+csrf_verify();
 
-$kind = (string)($_GET['kind'] ?? '');
-$id = (int)($_GET['id'] ?? 0);
+$kind = (string)($_POST['kind'] ?? '');
+$id = (int)($_POST['id'] ?? 0);
 
 if ($id <= 0) {
     flash('error', 'Item invalido.');

@@ -137,8 +137,8 @@ function competitionRelatedCount(PDO $pdo, int $competitionId): int
 $isClosed = in_array($competition['status'] ?? '', ['finished', 'canceled'], true);
 $isFriendlyExternal = ($competition['context'] ?? '') === 'external' && ($competition['type'] ?? '') === 'friendly';
 $isChampionshipExternal = ($competition['context'] ?? '') === 'external' && ($competition['type'] ?? '') === 'championship';
-$isDefaultFriendly = competitionIsDefaultFriendly($competition);
-$showCardsMetric = !($isFriendlyExternal&&matchAgendaFree()) && (!$isDefaultFriendly || $friendlyCardsEnabled);
+$isTraining = ($competition['context']??'')==='internal'&&($competition['type']??'')==='training';
+$showCardsMetric = !($isFriendlyExternal&&matchAgendaFree()) && (!$isFriendlyExternal || $friendlyCardsEnabled);
 if($isChampionshipExternal){$showCardsMetric=competitionCardsEnabled($competition);$archivePolicy=json_decode($competition['closed_snapshot']??'null',true)?:[];if($competition['status']==='finished'&&array_key_exists('cards_enabled',$archivePolicy))$showCardsMetric=(bool)$archivePolicy['cards_enabled'];}
 $hasLiveMatch = false;
 try {
@@ -154,7 +154,7 @@ foreach ($matches as $match) {
     if(($match['status']??'')==='review')$reviewMatches[]=$match;
     if (($match['status'] ?? '') === 'scheduled') {
         $scheduledMatchesCount++;
-        if(($isFriendlyExternal||$isChampionshipExternal)&&matchAgendaReview($match))$reviewMatches[]=$match;else $scheduledMatches[] = $match;
+        if(($isFriendlyExternal||$isChampionshipExternal||$isTraining)&&matchAgendaReview($match))$reviewMatches[]=$match;else $scheduledMatches[] = $match;
     }
 
     if (($match['status'] ?? '') === 'finished') {
@@ -222,61 +222,58 @@ function competitionViewResultClass(array $match): string
     };
 }
 
-$friendlyDashboard=$isFriendlyExternal||$isChampionshipExternal;
+$friendlyDashboard=$isFriendlyExternal||$isChampionshipExternal||$isTraining;
+if($isTraining)require __DIR__.'/training_overview_data.php';
 $recentFinished=$finishedMatchesList;
 usort($recentFinished,static fn($a,$b)=>strcmp((string)($b['match_date']?:$b['created_at']),(string)($a['match_date']?:$a['created_at']))?:((int)$b['id']<=>(int)$a['id']));
 $recentFinished=array_slice($recentFinished,0,4);
-$protectedMatches=[];
-if($friendlyDashboard){$confirmationFields=$pdo->query('SHOW COLUMNS FROM match_confirmations')->fetchAll(PDO::FETCH_COLUMN);if(in_array('finance_entry_id',$confirmationFields,true))$protectedMatches=array_fill_keys($pdo->query('SELECT DISTINCT match_id FROM match_confirmations WHERE finance_entry_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN),true);}
 $title = 'Ver Competicao';
 
 ob_start();
 ?>
 
-<div class="c-page competition-simple-overview <?= $friendlyDashboard?'friendly-dashboard'.($isChampionshipExternal?' football-start-dashboard championship-dashboard':''):(!matchAgendaFree()?'football-start-dashboard':'') ?>">
+<div class="c-page competition-simple-overview <?= $friendlyDashboard?'friendly-dashboard'.($isChampionshipExternal?' football-start-dashboard championship-dashboard':($isTraining?' football-start-dashboard training-dashboard':'')):(!matchAgendaFree()?'football-start-dashboard':'') ?>">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars((string)$competition['name']) ?></h1>
             <p class="c-page-subtitle">
-                <?= $isDefaultFriendly
-                    ? 'Partidas rápidas e estatísticas simples do seu time'
+                <?= $isFriendlyExternal
+                    ? ($isClosed?'Amistoso encerrado · histórico preservado':'Partidas rápidas e estatísticas simples do seu time')
                     : ($isChampionshipExternal
                         ? ($isClosed?'Campeonato encerrado · histórico preservado':'Campeonato ativo com partidas, agenda e resumo do Meu Time')
-                        : htmlspecialchars($contextLabels[$competition['context']] ?? $competition['context']) . ' · ' . htmlspecialchars($typeLabels[$competition['type']] ?? $competition['type'])) ?>
+                        : ($isTraining?($isClosed?'Treino encerrado · histórico preservado':'Partidas dos dois times, participação e classificação do elenco'):htmlspecialchars($contextLabels[$competition['context']] ?? $competition['context']) . ' · ' . htmlspecialchars($typeLabels[$competition['type']] ?? $competition['type']))) ?>
             </p>
         </div>
 
         <div>
-            <?php if (!$isDefaultFriendly&&!$isClosed): ?>
+            <?php if (!$isClosed): ?>
                 <a href="<?= PROJECT_URL ?>/admin/competicoes/edit.php?id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
                     Editar
                 </a>
-                <a href="<?= PROJECT_URL ?>/admin/competicoes/rules.php?id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
+                <?php if(!$isFriendlyExternal): ?><a href="<?= PROJECT_URL ?>/admin/competicoes/rules.php?id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
                     Regras
-                </a>
+                </a><?php endif; ?>
             <?php endif; ?>
             <?php if ($canCreateMatch): ?>
                 <a href="<?= PROJECT_URL ?>/admin/partidas/create.php?competition_id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
                     Criar Partida
                 </a>
             <?php endif; ?>
-            <?php if($isChampionshipExternal&&$classificationEnabled&&$classification): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/classificacao/view.php?id=<?= (int)$classification['id'] ?>">Classificação</a><?php endif; ?>
+            <?php if($isChampionshipExternal&&$classificationEnabled&&$classification): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/classificacao/view.php?id=<?= (int)$classification['id'] ?>">Desempenho do Meu Time</a><?php endif; ?>
             <?php if (($competition['context'] ?? '') !== 'external' && $classificationEnabled): ?>
                 <?php if ($classification): ?>
                     <a href="<?= PROJECT_URL ?>/admin/classificacao/view.php?id=<?= (int)$classification['id'] ?>" class="c-btn-secondary">
                         Ver Classificacao
                     </a>
-                <?php else: ?>
+                <?php elseif(!$isClosed): ?>
                     <a href="<?= PROJECT_URL ?>/admin/classificacao/create.php?competition_id=<?= (int)$competition['id'] ?>" class="c-btn-secondary">
                         Criar Classificacao
                     </a>
                 <?php endif; ?>
             <?php endif; ?>
-            <?php if (!$isDefaultFriendly): ?>
-                <?php if($isChampionshipExternal&&!$isClosed): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/finish.php?id=<?= (int)$competition['id'] ?>">Finalizar campeonato</a><?php endif; ?>
-                <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/delete.php?id=<?= (int)$competition['id'] ?>">Excluir</a>
-            <?php endif; ?>
-            <a href="<?= PROJECT_URL ?>/admin/competicoes/<?= $isChampionshipExternal&&$competition['status']==='finished'?'history.php':'index.php' ?>" class="c-btn-secondary">
+            <?php if(($isFriendlyExternal||$isChampionshipExternal||$competition['type']==='training')&&!$isClosed): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/finish.php?id=<?= (int)$competition['id'] ?>"><?= ['training'=>'Finalizar treino','friendly'=>'Finalizar amistoso'][$competition['type']]??'Finalizar campeonato' ?></a><?php endif; ?>
+            <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/delete.php?id=<?= (int)$competition['id'] ?>">Excluir</a>
+            <a href="<?= PROJECT_URL ?>/admin/competicoes/<?= ($isFriendlyExternal||$isChampionshipExternal||$competition['type']==='training')&&$competition['status']==='finished'?'history.php?type='.urlencode($competition['type']):'index.php' ?>" class="c-btn-secondary">
                 Voltar
             </a>
         </div>
@@ -284,10 +281,14 @@ ob_start();
 
     <div class="c-page-content">
         <?php flash_show(); ?>
-        <?php if($isChampionshipExternal&&$competition['status']==='finished'): ?><div class="c-card" style="border-radius:10px;margin-bottom:16px"><strong>Campeonato finalizado</strong><p>Resultados e classificação preservados para consulta.<?php $archived=json_decode($competition['closed_snapshot']??'null',true)?:[];if(!empty($archived['team_name'])): ?> Meu Time no encerramento: <?= htmlspecialchars($archived['team_name']) ?>.<?php endif; ?></p></div><?php endif; ?>
+        <?php if($isFriendlyExternal&&$competition['status']==='finished'): ?><section class="c-card"><strong>Amistoso finalizado</strong><p>Partidas, resultados e participações preservados para consulta.</p></section><?php endif; ?>
+        <?php if($competition['type']==='training'&&$competition['status']==='finished'): ?><section class="c-card"><strong>Treino finalizado</strong><p>Partidas, resultados e classificação preservados para consulta.</p></section><?php endif; ?>
+        <?php if($isChampionshipExternal&&$competition['status']==='finished'): ?><div class="c-card" style="border-radius:10px;margin-bottom:16px"><strong>Campeonato finalizado</strong><p>Resultados e desempenho preservados para consulta.<?php $archived=json_decode($competition['closed_snapshot']??'null',true)?:[];if(!empty($archived['team_name'])): ?> Meu Time no encerramento: <?= htmlspecialchars($archived['team_name']) ?>.<?php endif; ?></p></div><?php endif; ?>
+        <?php if($isChampionshipExternal && $classificationEnabled) require __DIR__.'/../classificacao/competition_panel.php'; ?>
         <div class="c-competition-overview">
             <div class="c-competition-metrics">
-                <?php if (($competition['context'] ?? '') === 'internal'): ?>
+                <?php if($isTraining):require __DIR__.'/training_metrics.php'; ?>
+                <?php elseif (($competition['context'] ?? '') === 'internal'): ?>
                     <div class="c-dashboard-card c-card--info">
                         <h4>Partidas</h4>
                         <div class="c-metric"><?= count($matches) ?></div>
@@ -315,12 +316,6 @@ ob_start();
                     <div class="c-dashboard-card c-card--info">
                         <h4>Pontos do meu time</h4>
                         <div class="c-metric" data-championship-points><?= $points ?></div><?php if($isChampionshipExternal): ?><small class="c-page-subtitle">Inicial: <?= $initialPoints ?> · Jogos conferidos: <?= $points-$initialPoints ?></small><?php endif; ?>
-                    </div>
-                    <?php endif; ?>
-                    <?php if (($competition['type'] ?? '') === 'championship'): ?>
-                    <div class="c-dashboard-card c-card--neutral">
-                        <h4>Posição oficial</h4>
-                        <div class="c-metric"><?= !empty($competition['official_position']) ? (int)$competition['official_position'] . 'º' : '-' ?></div>
                     </div>
                     <?php endif; ?>
                     <div class="c-dashboard-card c-card--info">
@@ -388,7 +383,7 @@ ob_start();
                 <?php if($friendlyDashboard): ?>
                 <div class="friendly-results"><p class="friendly-history-caption">Ultimos resultados</p>
                 <?php if(!$recentFinished): ?><p class="friendly-empty">Os resultados aparecerao aqui depois que as partidas forem finalizadas.</p><?php endif; ?>
-                <?php foreach($recentFinished as $result): $hasScore=$result['score_a']!==null&&$result['score_b']!==null;$outcome=!$hasScore?'Sem placar':((int)$result['score_a']>(int)$result['score_b']?'Vitoria':((int)$result['score_a']<(int)$result['score_b']?'Derrota':'Empate')); ?>
+                <?php foreach($recentFinished as $result): $hasScore=$result['score_a']!==null&&$result['score_b']!==null;$outcome=!$hasScore?'Sem placar':((int)$result['score_a']>(int)$result['score_b']?($isTraining?'Time 1 venceu':'Vitoria'):((int)$result['score_a']<(int)$result['score_b']?($isTraining?'Time 2 venceu':'Derrota'):'Empate')); ?>
                   <article class="friendly-result"><div class="friendly-result-heading"><time><?= !empty($result['match_date'])?htmlspecialchars(date('d/m/Y',strtotime($result['match_date']))):'Data nao informada' ?></time><span class="friendly-outcome <?= $outcome==='Vitoria'?'is-win':($outcome==='Derrota'?'is-loss':'is-draw') ?>"><?= $outcome ?></span></div><div class="friendly-result-score"><div><strong><?= htmlspecialchars($result['participant_a']) ?></strong><span><?= htmlspecialchars($result['participant_b']??'Adversario') ?></span></div><b><?= $hasScore?(int)$result['score_a'].' × '.(int)$result['score_b']:'—' ?></b></div></article>
                 <?php endforeach; ?></div>
                 <div class="friendly-history-footer"><p><strong><?= count($finishedMatchesList) ?></strong> partida(s) finalizada(s).</p>
@@ -398,8 +393,8 @@ ob_start();
                 </a><?php if($friendlyDashboard): ?></div><?php endif; ?>
             </div>
 
-            <?php if($isChampionshipExternal): ?><div class="championship-center-stack"><?php endif; ?>
-            <section class="c-card c-upcoming-card competition-next-only"><h3>Próxima partida da competição</h3>
+            <?php if($isChampionshipExternal||$isTraining): ?><div class="championship-center-stack"><?php endif; ?>
+            <section class="c-card c-upcoming-card competition-next-only"><h3><?= $isTraining?'Próxima partida do treino':'Próxima partida da competição' ?></h3>
                 <?php if(!$nextScheduledMatch): ?><p class="friendly-empty">Nenhuma partida agendada.</p><?php else: ?>
                 <strong class="competition-next-teams"><?= htmlspecialchars($nextScheduledMatch['participant_a'].' × '.($nextScheduledMatch['participant_b']??'Adversário')) ?></strong>
                 <div class="competition-next-data"><div><small>Data e hora</small><strong><?= !empty($nextScheduledMatch['match_date'])?htmlspecialchars(date('d/m/Y · H:i',strtotime($nextScheduledMatch['match_date']))):'A definir' ?></strong></div><div><small>Local</small><strong><?= htmlspecialchars($nextScheduledMatch['venue']?:'A definir') ?></strong></div></div>
@@ -407,7 +402,8 @@ ob_start();
                 <span class="c-badge"><?= htmlspecialchars(matchAgendaLabel($nextScheduledMatch)) ?></span>
                 <?php endif; ?>
             </section>
-            <?php if($isChampionshipExternal): ?><?php if($classificationEnabled)require __DIR__.'/../classificacao/competition_panel.php'; ?></div><?php endif; ?>
+            <?php if($isTraining&&$classificationEnabled)require __DIR__.'/training_classification_panel.php'; ?>
+            <?php if($isChampionshipExternal||$isTraining): ?></div><?php endif; ?>
         </div>
     </div>
 </div>

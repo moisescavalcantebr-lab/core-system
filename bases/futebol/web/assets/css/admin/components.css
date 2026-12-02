@@ -443,32 +443,6 @@ border-color:var(--primary-color);
 }
 
 
-/* Shared Futebol forms: same sections and spacing as Configurar Time. */
-.football-form{display:grid;gap:20px;min-width:0;border-radius:10px;padding:20px}
-.football-form .c-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:16px;align-items:start}
-.football-form .c-form-group{display:grid;gap:7px;min-width:0;align-content:start;margin:0}
-.football-form .c-form-group label{font-size:12px;color:var(--text-secondary);line-height:1.5}
-.football-form .c-form-group small{font-size:11px;color:var(--text-secondary);line-height:1.5}
-.football-form .c-input{width:100%;box-sizing:border-box;min-width:0;min-height:42px;border-radius:7px;margin:0}
-.football-form textarea.c-input{min-height:100px;resize:vertical}
-.football-form input[type=file]{padding:8px;line-height:1.5;max-width:100%}
-.football-form input[type=file]::file-selector-button{border:1px solid var(--border-color);border-radius:5px;background:var(--bg-card);color:var(--text-primary);padding:5px 9px;margin-right:10px;cursor:pointer}
-.football-form input[type=checkbox]{accent-color:#10b981;vertical-align:middle;margin-right:5px;width:16px;height:16px}
-.football-form .c-btn-secondary{min-height:42px;box-sizing:border-box;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;width:auto;justify-self:start}
-.football-form>.c-btn-secondary,.football-form-save{background:rgba(16,185,129,.14);border-color:rgba(52,211,153,.5);font-weight:600}
-.football-form .football-form-section-title h2{font-size:16px;margin:0}
-.football-form .football-form-section-title p{font-size:12px;color:var(--text-secondary);margin:6px 0 0;line-height:1.5}
-.football-form .football-form-section{display:grid;gap:18px;margin:0;border-radius:10px;padding:20px;min-width:0}
-.football-form .football-form-section:hover{transform:none}
-.football-player-form{padding:0;border:0;background:transparent;gap:16px}
-.football-form-wide{grid-column:1/-1}
-.football-form .football-player-identity-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-.football-form .c-badge{justify-self:start}
-.football-form-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.football-form .football-form-actions button{margin:0}
-@media(max-width:700px){.football-form{padding:16px}.football-player-form{padding:0}.football-form .football-form-section{padding:16px}.football-form .c-form-grid,.football-form .football-player-identity-grid{grid-template-columns:minmax(0,1fr)}.football-form-actions>*{flex:1}.football-form .football-form-actions .c-btn-secondary{justify-self:stretch}}
-
-
 /* Financial forms use the same Futebol form system. */
 .football-form [hidden]{display:none!important}
 .football-form.football-form-embedded{padding:0;border:0;background:transparent;gap:16px;margin-top:16px}

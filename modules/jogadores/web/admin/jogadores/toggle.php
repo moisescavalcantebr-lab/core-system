@@ -15,6 +15,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 csrf_verify();
+require_once __DIR__.'/registration_helpers.php';
+$playerMutationLock=playerRegistrationLock($pdo);
+register_shutdown_function(static function()use($pdo,$playerMutationLock){
+    if($pdo->inTransaction())$pdo->rollBack();
+    $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$playerMutationLock]);
+});
 
 $id = (int)($_GET['id'] ?? 0);
 $return = (string)($_GET['return'] ?? '');
@@ -31,6 +37,12 @@ $stmt = $pdo->prepare("
 ");
 $stmt->execute([$id]);
 $player = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if ($player && $player['status'] === 'archived') {
+    flash('error', 'Cadastro encerrado. Para voltar, envie um novo cadastro.');
+    header('Location: ' . $redirect);
+    exit;
+}
 
 if ($player) {
     $nextStatus = $player['status'] === 'active' ? 'inactive' : 'active';

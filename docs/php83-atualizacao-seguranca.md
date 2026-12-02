@@ -225,3 +225,9 @@ Proibido nesta atualizacao: `down -v`, limpeza indiscriminada, recriar MySQL, mu
 Conforme a documentacao oficial da DigitalOcean, pode-se redimensionar o Droplet existente, preferindo CPU/RAM sem aumentar o disco quando disponivel. A operacao exige parada; fazer backup/snapshot recente antes e desligamento ordenado pelo sistema. O preco e a configuracao disponivel devem ser conferidos no painel antes de confirmar. Nenhum upgrade foi executado.
 
 Fonte: https://docs.digitalocean.com/products/droplets/how-to/resize/
+
+### Publicação concluída em 30/10/2026
+
+O usuário autorizou atualizar o runtime e publicar Core, bases e módulos mantendo 1 GB, deixando o upgrade para uma decisão posterior. Após backup remoto, cópia protegida local, restauração dos cinco bancos de aplicação em MySQL 8.0.46 isolado e ensaio das migrações necessárias, a publicação foi concluída. Aplicativo e phpMyAdmin estão em PHP 8.3.36; Apache do aplicativo em 2.4.69. O container, o volume e o contador de reinicializações do MySQL permaneceram iguais. Configurações privadas e arquivos dos projetos foram conferidos por hash e preservados. Não houve sincronização automática dos projetos de clientes.
+
+Detalhes, hashes, backup, conjunto Compose e limitações da memória: [publicacao-servidor-2026-10-30.md](publicacao-servidor-2026-10-30.md). O histórico de capacidade acima continua válido como contexto; o upgrade de RAM não foi executado.

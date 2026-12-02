@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require dirname(__DIR__, 3) . '/app/bootstrap/bootstrap.php';
@@ -21,7 +21,7 @@ function applySettingsProjectPdo(array $project): ?PDO
         return null;
     }
 
-    $dbConfig = require $configPath;
+    $dbConfig = ProjectDatabaseConfig::load($configPath,PROJECTS_PATH);
 
     if (!is_array($dbConfig)) {
         return null;

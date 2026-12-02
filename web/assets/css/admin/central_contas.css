@@ -230,3 +230,12 @@
 .mail-full-navigation button:disabled { opacity:.5; cursor:default; }
 /* Page navigation belongs to the list, not the open message. */
 .mail-inbox-clean:has(.mail-reader-layout.has-message) > .mail-inbox-navigation .mail-pagination { display:none; }
+
+/* Read state remains distinct across the full row, including marks and received date. */
+.mail-center .mail-message-row:not(.is-unread):not(.is-selected) .mail-row-subject { color:var(--text-secondary,#64748b); }
+.mail-center .mail-message-entry:not(.is-flagged):has(> .mail-message-row.is-unread:not(.is-selected)),
+.mail-center .mail-message-entry:not(.is-flagged) > .mail-message-row.is-unread:not(.is-selected) { background:color-mix(in srgb,var(--primary-color,#2563eb) 24%,var(--bg-card,#fff)); }
+.mail-center .mail-message-entry:not(.is-flagged) > .mail-message-row.is-unread:not(.is-selected):hover { background:color-mix(in srgb,var(--primary-color,#2563eb) 32%,var(--bg-card,#fff)); }
+.mail-center .mail-message-row.is-unread .mail-row-subject { color:var(--text-primary,#0f172a); }
+.mail-sync-status { margin:0; padding:7px 10px; font-size:12px; line-height:1.5; color:var(--text-secondary,#64748b); background:var(--bg-card,#fff); border:1px solid var(--border-color,#cbd5e1); border-radius:5px; }
+.mail-center > form[data-mail-auto-sync][hidden], .mail-sync-status[hidden] { display:none!important; }

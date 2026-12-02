@@ -1,9 +1,12 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
-require dirname(__DIR__, 3) . '/app/bootstrap/bootstrap.php';require APP_PATH . '/helpers/auth.php';
+require dirname(__DIR__, 3) . '/app/bootstrap/bootstrap.php';
+require APP_PATH . '/helpers/auth.php';
+requireAdmin();
+csrf_verify();
 
 /* =========================
 VALIDAÇÃO BÁSICA
@@ -28,6 +31,7 @@ try {
 
     if (isset($_FILES['images']) && is_array($_FILES['images']['name'])) {
         $total = count($_FILES['images']['name']);
+        if ($total > 20) throw new InvalidArgumentException('Envie até 20 imagens por vez.');
 
         for ($i = 0; $i < $total; $i++) {
             if ($_FILES['images']['error'][$i] === UPLOAD_ERR_NO_FILE) {
@@ -53,5 +57,6 @@ try {
 } catch (Throwable $e) {
 
     /* retorno simples (pode melhorar depois) */
-    echo $e->getMessage();
+    http_response_code($e instanceof InvalidArgumentException ? 422 : 500);
+    echo $e instanceof InvalidArgumentException ? $e->getMessage() : 'Não foi possível enviar a imagem. Tente novamente.';
 }

@@ -1,5 +1,5 @@
 <?php
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require dirname(__DIR__, 3) . '/app/bootstrap/bootstrap.php';
@@ -7,8 +7,9 @@ require APP_PATH . '/helpers/auth.php';
 require APP_PATH . '/helpers/base_manifest.php';
 
 requireAdmin();
+csrf_verify();
 
-$id = (int)($_GET['id'] ?? 0);
+$id = (int)($_POST['id'] ?? 0);
 
 $stmt = $pdo->prepare("SELECT * FROM bases WHERE id = :id");
 $stmt->execute(['id' => $id]);

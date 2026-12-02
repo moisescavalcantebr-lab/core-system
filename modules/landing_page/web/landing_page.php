@@ -6,7 +6,12 @@ require PROJECT_PATH . '/modules/landing_page/web/admin/landing_page/helpers.php
 
 landingPageEnsureSchema($pdo);
 
-$slug = landingPageSlug((string)($_GET['slug'] ?? ''));
+$funnelPath = PROJECT_PATH . '/modules/funil_afiliados/src/funil.php';
+if (is_file($funnelPath)) require_once $funnelPath;
+$relationshipPath = PROJECT_PATH . '/modules/relacionamento/src/relacionamento.php';
+if (is_file($relationshipPath)) require_once $relationshipPath;
+
+$slug = landingPageSlug(is_string($_GET['slug'] ?? null) ? $_GET['slug'] : '');
 $preview = isset($_GET['preview']) && projectUserRole() === 'ADMIN';
 $stmt = $pdo->prepare('SELECT * FROM landing_page_pages WHERE slug = ?' . ($preview ? '' : " AND status = 'published'") . ' LIMIT 1');
 $stmt->execute([$slug]);
@@ -30,6 +35,7 @@ if ($successMessage === '') {
 }
 $offerImage = trim((string)($page['offer_image'] ?? ''));
 $banners = landingPageBanners($page, true);
+$funnel = function_exists('funilLandingStart') ? funilLandingStart($pdo, $page, $preview) : null;
 ?>
 <!doctype html>
 <html lang="pt-BR">
@@ -118,6 +124,10 @@ $banners = landingPageBanners($page, true);
             <?php if (!empty($page['body'])): ?>
                 <div class="body"><?= htmlspecialchars((string)$page['body']) ?></div>
             <?php endif; ?>
+            <?php if (!empty($funnel['link'])): ?>
+                <p><a class="cta" href="<?= htmlspecialchars($funnel['out_url'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($funnel['link']['cta_text'], ENT_QUOTES, 'UTF-8') ?></a></p>
+                <p class="subtitle" style="font-size:13px">Link de afiliado: uma indicação pode gerar comissão. Você pode conhecer a oferta sem preencher o formulário.</p>
+            <?php endif; ?>
         </section>
 
         <div class="capture-column">
@@ -135,6 +145,10 @@ $banners = landingPageBanners($page, true);
             <?php endif; ?>
             <form method="post" action="<?= PROJECT_URL ?>/landing_page-lead.php">
                 <?= csrf_field() ?>
+                <?php if ($funnel !== null): ?>
+                    <input type="hidden" name="funnel_form" value="<?= htmlspecialchars($funnel['form_token'], ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="website" value="">
+                <?php endif; ?>
                 <input type="hidden" name="page_id" value="<?= (int)$page['id'] ?>">
                 <input type="hidden" name="slug" value="<?= htmlspecialchars((string)$page['slug']) ?>">
                 <?php foreach ($leadFields as $field => $mode): ?>
@@ -144,6 +158,7 @@ $banners = landingPageBanners($page, true);
                         <input type="<?= $field === 'email' ? 'email' : ($field === 'phone' ? 'tel' : 'text') ?>" name="<?= $field ?>" autocomplete="<?= $field === 'phone' ? 'tel' : $field ?>" maxlength="<?= ['name' => 140, 'email' => 180, 'phone' => 40][$field] ?>" <?= $mode === 'required' ? 'required' : '' ?>>
                     </label>
                 <?php endforeach; ?>
+                <?php if (!$preview && function_exists('relationshipOptin')) relationshipOptin($pdo, $page); ?>
                 <button type="submit"><?= htmlspecialchars(trim((string)$page['cta_text']) !== '' ? (string)$page['cta_text'] : $formTexts['title']) ?></button>
             </form>
         </aside>

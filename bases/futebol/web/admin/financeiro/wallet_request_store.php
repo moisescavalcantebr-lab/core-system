@@ -7,6 +7,11 @@ require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
 require __DIR__ . '/helpers.php';
 
 requireProjectAuth();
+if(financeTeamEnabled()&&projectUserRole()==='PLAYER'){
+    if(!is_file(__DIR__.'/../player/access.php')){http_response_code(403);exit('Área do jogador indisponível.');}
+    require_once __DIR__.'/../player/access.php';playerAreaRequire($pdo);
+}
+
 financeEnsureEntryMetaSchema($pdo);
 
 if (!financeUsesParticipants($pdo)) {
@@ -20,6 +25,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 csrf_verify();
+if(financeTeamEnabled()){
+ try{if(financeCorePixSettings()['upgrade_pix_key']==='')throw new DomainException('Os dados para depósito ainda não foram configurados.');$id=financeTeamPlayerRequestCredit($pdo,(int)projectUser()['id'],$_POST,$_FILES['receipt']??[]);flash('success','Depósito #'.$id.' registrado. Acompanhe a conferência no financeiro; o crédito só fica disponível após a aprovação.');}
+ catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();flash('error',$e instanceof DomainException?$e->getMessage():'Não foi possível enviar. Confira seus depósitos antes de repetir.');}
+ redirect(PROJECT_URL.'/admin/player/adicionar_creditos.php');exit;
+}
+
 
 $user = projectUser();
 $userId = (int)($user['id'] ?? 0);

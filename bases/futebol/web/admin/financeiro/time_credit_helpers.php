@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/time_match_cancellation_helpers.php';
 function financeTeamCreditCategoryId(PDO $pdo):int{
  $q=$pdo->query("SELECT id FROM finance_categories WHERE template_key='team_credit_deposit' AND type='income' AND status='active' ORDER BY id LIMIT 1");$id=(int)$q->fetchColumn();
  if(!$id)throw new DomainException('Categoria de creditos indisponivel. Confira as categorias do time.');return $id;
@@ -41,7 +42,9 @@ function financeTeamCreditRecord(PDO $pdo,array $input,int $actor,?array $reques
  $uploadedReceipt=null;if($ownsTransaction)financeTeamTransaction($pdo);
  try{
   $s=$pdo->prepare('SELECT id,fingerprint FROM finance_team_credit_movements WHERE request_key=?');$s->execute([$key]);$old=$s->fetch(PDO::FETCH_ASSOC);if($old){if(!hash_equals($old['fingerprint'],$fp))throw new DomainException('Envio ja utilizado.');if($ownsTransaction)$pdo->commit();return (int)$old['id'];}
+  financeTeamParty($pdo,['team_party_kind'=>'player','team_player_id'=>$player]);
   if($request){$s=$pdo->prepare('SELECT status FROM finance_wallet_requests WHERE id=? FOR UPDATE');$s->execute([$request['id']]);if($s->fetchColumn()!=='pending')throw new DomainException('Solicitacao ja revisada.');}
+  if($kind==='use'&&financeTeamChargeInReview($pdo,(int)($input['charge_id']??0)))throw new DomainException('Partida cancelada. Regularize a cobrança no financeiro.');
   if($kind!=='deposit'&&financeTeamCreditBalance($pdo,$player)<$amount)throw new DomainException('Credito insuficiente para esta operacao.');
   if($kind==='deposit' && $request===null){
    if(in_array($receiptFile['error']??null,[UPLOAD_ERR_INI_SIZE,UPLOAD_ERR_FORM_SIZE],true))throw new DomainException('Comprovante deve ter ate 2 MB.');
@@ -60,7 +63,7 @@ function financeTeamCreditRecord(PDO $pdo,array $input,int $actor,?array $reques
   else{$pdo->prepare("INSERT INTO finance_entries(category_id,type,title,description,amount,party_type,party_module,party_id,party_name,paid_at,status,source,payment_method,receipt_path,created_by_user_id,updated_by_user_id) VALUES(?,?,?,?,?,?,?,?,?,?,'paid',?,?,?,?,?)")->execute([$kind==='refund'?financeTeamRefundCategoryId($pdo,'credit'):financeTeamCreditCategoryId($pdo),$kind==='deposit'?'income':'expense',$kind==='deposit'?'Credito antecipado':$refundTitle,'Credito de '.$owner['party_name'].($description!==''?' · '.$description:''),financeTeamDecimal($amount),$payer['party_type'],$payer['party_module'],$payer['party_id'],$payer['party_name'],$date,$kind==='deposit'?'team_credit_deposit':'team_credit_refund',$method?:null,$uploadedReceipt??$request['receipt_path']??null,$actor,$actor]);$entryId=(int)$pdo->lastInsertId();financeTeamAudit($pdo,$entryId,'created',$actor,null,$reason,$accountId);}
   $pdo->prepare('INSERT INTO finance_team_credit_movements(player_id,player_name,kind,amount,entry_id,charge_id,movement_date,actor_user_id,request_key,fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?)')->execute([$player,$owner['party_name'],$kind,financeTeamDecimal($amount),$entryId,$chargeId,$date,$actor,$key,$fp]);$id=(int)$pdo->lastInsertId();financeTeamCreditAudit($pdo,$id,'created',$actor,$reason??($description?:null));
   if($before)financeTeamChargeAudit($pdo,(int)$chargeId,'credit_applied',$actor,$before);
-  if($request)$pdo->prepare("UPDATE finance_wallet_requests SET status='approved',reviewed_by_user_id=?,reviewed_at=NOW() WHERE id=?")->execute([$actor,$request['id']]);
+  if($request)$pdo->prepare("UPDATE finance_wallet_requests SET status='approved',reviewed_by_user_id=?,reviewed_at=NOW(),notes=COALESCE(?,notes) WHERE id=?")->execute([$actor,$description!==''?$description:null,$request['id']]);
   if($ownsTransaction)$pdo->commit();return $id;
  }catch(Throwable $e){if($ownsTransaction&&$pdo->inTransaction())$pdo->rollBack();if($uploadedReceipt!==null){$file=STORAGE_PATH.'/uploads/finance_receipts/'.basename($uploadedReceipt);if(is_file($file))unlink($file);}throw $e;}
 }

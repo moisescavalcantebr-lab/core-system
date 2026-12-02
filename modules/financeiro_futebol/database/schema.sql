@@ -189,3 +189,42 @@ CREATE TABLE IF NOT EXISTS finance_team_payment_proofs (
  FOREIGN KEY(charge_id) REFERENCES finance_team_charges(id) ON DELETE RESTRICT,
  FOREIGN KEY(entry_id) REFERENCES finance_entries(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS finance_team_match_contributions (
+ match_id INT NOT NULL PRIMARY KEY,amount DECIMAL(12,2) NOT NULL,
+ pix_key VARCHAR(255) NOT NULL DEFAULT '',pix_holder VARCHAR(150) NOT NULL DEFAULT '',
+ updated_by_user_id INT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS finance_team_match_deposits (
+ entry_id INT NOT NULL PRIMARY KEY,charge_id BIGINT UNSIGNED NOT NULL,
+ deposit_movement_id BIGINT UNSIGNED NOT NULL UNIQUE,use_movement_id BIGINT UNSIGNED NULL UNIQUE,
+ applied_amount DECIMAL(12,2) NOT NULL,request_key CHAR(64) NOT NULL UNIQUE,fingerprint CHAR(64) NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,INDEX(charge_id),
+ FOREIGN KEY(entry_id) REFERENCES finance_entries(id) ON DELETE RESTRICT,
+ FOREIGN KEY(charge_id) REFERENCES finance_team_charges(id) ON DELETE RESTRICT,
+ FOREIGN KEY(deposit_movement_id) REFERENCES finance_team_credit_movements(id) ON DELETE RESTRICT,
+ FOREIGN KEY(use_movement_id) REFERENCES finance_team_credit_movements(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO finance_categories(name,type,template_key,is_system) SELECT 'Contribuição para partida','income','team_match_contribution',1 WHERE NOT EXISTS(SELECT 1 FROM finance_categories WHERE name IN ('Contribuição para partida','Contribuicao para partida') AND type IN ('income','both'));
+
+CREATE TABLE IF NOT EXISTS finance_team_credit_request_keys(
+ request_key CHAR(64) PRIMARY KEY,user_id INT NOT NULL,request_id INT NOT NULL,
+ receipt_hash CHAR(64) NOT NULL,fingerprint CHAR(64) NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(user_id,receipt_hash),INDEX(request_id),FOREIGN KEY(request_id) REFERENCES finance_wallet_requests(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS finance_team_activity_archives (
+ target_kind ENUM('charge','batch','entry') NOT NULL,
+ target_id BIGINT UNSIGNED NOT NULL,
+ original_match_id INT NOT NULL,
+ original_competition_id INT NULL,
+ match_label VARCHAR(500) NOT NULL,
+ competition_name VARCHAR(150) NULL,
+ match_status VARCHAR(20) NOT NULL,
+ deleted_by_user_id INT NOT NULL,
+ deleted_at DATETIME NOT NULL,
+ PRIMARY KEY(target_kind,target_id,original_match_id),
+ INDEX(original_match_id),INDEX(original_competition_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

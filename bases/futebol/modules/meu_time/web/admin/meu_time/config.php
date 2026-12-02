@@ -47,10 +47,12 @@ function teamEnsureCustomSchema(PDO $pdo): void
 
 teamEnsureCustomSchema($pdo);
 require_once __DIR__ . '/formations_helpers.php';
-teamEnsureFormationNamesSchema($pdo);
+teamEnsureFormationsSchema($pdo);
 
 $pdo->exec("INSERT INTO team_profile (id, name) VALUES (1, 'Meu Time') ON DUPLICATE KEY UPDATE id = id");
 $team = $pdo->query("SELECT * FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$bankCounts = $pdo->query("SELECT r.team_key,COUNT(*) total FROM team_roster r JOIN players p ON p.id=r.player_id WHERE r.status='active' AND r.selection_role='reserve' AND p.status='active' GROUP BY r.team_key")->fetchAll(PDO::FETCH_ASSOC);
+$bankOccupancy = array_map(static fn(array $bank): array => ['name'=>teamFormationName($team,$bank['team_key']),'count'=>(int)$bank['total']], $bankCounts);
 $currentType = 'custom';
 $currentSetup = ['label' => 'Personalizado', 'starters' => 11, 'reserves' => 8];
 $currentStarters = (int)($team['starters_count'] ?? $currentSetup['starters']);
@@ -194,6 +196,7 @@ ob_start();
                             </option>
                         <?php endfor; ?>
                     </select>
+                    <p id="teamReserveLimitNotice" role="status" aria-live="polite" class="c-text-muted" hidden></p>
                 </div>
             </div>
 
@@ -229,7 +232,7 @@ ob_start();
                 <div class="c-team-config-section-head">
                     <div>
                         <h3>Posições do campo</h3>
-                        <p class="c-text-muted">Marque as subposições que devem aparecer no campo.</p>
+                        <p class="c-text-muted">Marque as subposições que devem aparecer no campo. Jogadores de posições removidas voltarão aos Disponíveis após sua confirmação.</p>
                     </div>
                     <span id="customSlotsCounter">0/11 no campo</span>
                 </div>
@@ -343,8 +346,14 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
     }
 
+    const bankOccupancy = <?= json_encode($bankOccupancy, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?>;
+    const reserveNotice = document.getElementById('teamReserveLimitNotice');
     const syncSetup = function () {
         setupPreview.value = startersInput.value + ' titulares + ' + reservesInput.value + ' reservas';
+        const limit = Number(reservesInput.value);
+        const exceeded = bankOccupancy.filter(bank => bank.count > limit);
+        reserveNotice.hidden = exceeded.length === 0;
+        reserveNotice.textContent = exceeded.length ? 'Com esta escolha, os reservas excedentes voltarão aos Disponíveis: ' + exceeded.map(bank => bank.name + ' tem ' + bank.count).join('; ') + '. O limite escolhido é ' + limit + ' por time. Você poderá conferir os jogadores antes de confirmar.' : '';
     };
 
     const syncCustomStarters = function () {
@@ -416,6 +425,7 @@ document.addEventListener('DOMContentLoaded', function () {
         syncCustomStarters();
     });
     startersInput.addEventListener('change', syncCustomStarters);
+    reservesInput.addEventListener('change', syncSetup);
     reservesInput.addEventListener('input', function () {
         syncSetup();
     });

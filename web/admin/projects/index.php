@@ -10,18 +10,18 @@ requireAdmin();
 |--------------------------------------------------------------------------
 */
 
-$status  = $_GET['status'] ?? '';
-$billing = $_GET['billing'] ?? '';
-$search  = trim($_GET['search'] ?? '');
-$order   = $_GET['order'] ?? 'p.id';
-$dir     = $_GET['dir'] ?? 'DESC';
+$status  = is_string($_GET['status']??null) ? $_GET['status'] : '';
+$billing = is_string($_GET['billing']??null) ? $_GET['billing'] : '';
+$search  = is_string($_GET['search']??null) ? mb_substr(trim($_GET['search']),0,200) : '';
+$order   = is_string($_GET['order']??null) ? $_GET['order'] : 'p.id';
+$dir     = is_string($_GET['dir']??null) ? $_GET['dir'] : 'DESC';
 
-$page  = max(1, (int)($_GET['page'] ?? 1));
+$page  = filter_var($_GET['page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]])?:1;
 $limit = 10;
 $offset = ($page - 1) * $limit;
 
 $allowedOrder = [
-    'p.name','b.name','pl.price',
+    'p.id','p.name','p.owner_name','b.name','pl.price',
     'p.status','p.billing_status',
     'p.expires_at','p.created_at'
 ];
@@ -46,8 +46,9 @@ if ($billing && in_array($billing, ['pending','active','suspended'])) {
 }
 
 if ($search !== '') {
-    $where[] = "(p.name LIKE :search OR p.slug LIKE :search)";
-    $params['search'] = "%$search%";
+    $pattern='%'.str_replace(['!','%','_'],['!!','!%','!_'],$search).'%';
+    $where[] = "(p.name LIKE :search_name ESCAPE '!' OR p.slug LIKE :search_slug ESCAPE '!' OR p.owner_name LIKE :search_owner ESCAPE '!' OR p.owner_email LIKE :search_email ESCAPE '!')";
+    foreach(['search_name','search_slug','search_owner','search_email']as$key)$params[$key]=$pattern;
 }
 
 $whereSql = implode(' AND ', $where);
@@ -63,6 +64,8 @@ $stmt->execute($params);
 
 $totalProjects = $stmt->fetchColumn();
 $totalPages = max(1, ceil($totalProjects / $limit));
+$page=min($page,(int)$totalPages);
+$offset=($page-1)*$limit;
 
 $pendingRequests = (int)$pdo->query("
     SELECT COUNT(*)
@@ -149,7 +152,7 @@ ob_start();
                     <div class="c-form-group">
                         <label>Buscar</label>
                         <input class="c-input" type="text" name="search"
-                               placeholder="Buscar projeto ou slug..."
+                               maxlength="200" placeholder="Projeto, slug, proprietário ou e-mail..."
                                value="<?= htmlspecialchars($search) ?>">
                     </div>
 
@@ -195,6 +198,7 @@ ob_start();
                     <thead>
                         <tr>
                             <th>Projeto</th>
+                            <th>Proprietário</th>
                             <th>Base</th>
                             <th>Slug</th>
                             <th>Plano</th>
@@ -225,6 +229,11 @@ ob_start();
 
                             <td data-label="Projeto">
                                 <strong><?= htmlspecialchars($project['name']) ?></strong>
+                            </td>
+
+                            <td data-label="Proprietário" class="c-project-owner">
+                                <strong><?= htmlspecialchars((string)($project['owner_name']?:'Não informado'),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8') ?></strong>
+                                <?php if (!empty($project['owner_email'])): ?><small><?= htmlspecialchars((string)$project['owner_email'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8') ?></small><?php endif; ?>
                             </td>
 
                             <td data-label="Base"><?= htmlspecialchars($project['base_name']) ?></td>
@@ -270,11 +279,20 @@ ob_start();
 
         <?php endif; ?>
 
+        <?php if ($totalPages>1): $pageFilters=['search'=>$search,'status'=>$status,'billing'=>$billing,'order'=>$order,'dir'=>$dir]; ?>
+            <nav class="c-projects-pagination" aria-label="Paginação de projetos">
+                <?php if ($page>1): ?><a class="c-btn-secondary" href="?<?= htmlspecialchars(http_build_query($pageFilters+['page'=>$page-1]),ENT_QUOTES,'UTF-8') ?>">Anterior</a><?php endif; ?>
+                <span>Página <?= $page ?> de <?= (int)$totalPages ?></span>
+                <?php if ($page<$totalPages): ?><a class="c-btn-secondary" href="?<?= htmlspecialchars(http_build_query($pageFilters+['page'=>$page+1]),ENT_QUOTES,'UTF-8') ?>">Próxima</a><?php endif; ?>
+            </nav>
+        <?php endif; ?>
+
     </div>
 
 </div>
 
 <style>
+.c-project-owner strong,.c-project-owner small{display:block;overflow-wrap:anywhere}.c-project-owner small{color:var(--text-secondary);margin-top:4px}.c-projects-pagination{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:20px}
 .c-projects-filter-grid {
     display: grid;
     grid-template-columns: minmax(220px, 1fr) 160px 160px;

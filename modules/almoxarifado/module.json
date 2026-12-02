@@ -1,0 +1,58 @@
+{
+  "name": "almoxarifado",
+  "label": "Gestão de EPIs",
+  "description": "Catálogo de EPI, solicitação de troca e entrega com foto. Integra funcionários cadastrados em Participantes.",
+  "version": "0.2.2",
+  "type": "project",
+  "kind": "main",
+  "status": "draft",
+  "category": "Gestao",
+  "segments": [
+    "geral",
+    "empresa"
+  ],
+  "recommended_bases": [
+    "geral"
+  ],
+  "tags": [
+    "epi",
+    "funcionarios",
+    "equipamentos",
+    "troca"
+  ],
+  "menu": {
+    "section": "Gestao",
+    "label": "EPIs",
+    "url": "/admin/almoxarifado/index.php",
+    "key": "almoxarifado",
+    "order": 35
+  },
+  "member_menu": {
+    "label": "Meus EPIs",
+    "url": "/admin/almoxarifado/index.php"
+  },
+  "database": {
+    "schema": "database/schema.sql",
+    "tables": [
+      "epi_products",
+      "epi_requests",
+      "epi_request_events",
+      "epi_request_photos",
+      "epi_product_sizes",
+      "epi_request_sizes",
+      "epi_orders",
+      "epi_order_items"
+    ]
+  },
+  "copy": [
+    {
+      "from": "web/admin/almoxarifado",
+      "to": "web/admin/almoxarifado"
+    }
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true
+  }
+}

@@ -20,9 +20,9 @@ if (!$table) {
 }
 
 classificationRequireOpenCompetition(classificationCompetition($pdo,$table));
-$title = 'Editar Classificacao';
+$title = classificationIsChampionship(classificationCompetition($pdo,$table)) ? 'Configurar desempenho do Meu Time' : 'Editar Classificacao';
 $formAction = PROJECT_URL . '/admin/classificacao/update.php?id=' . $id;
-$submitLabel = 'Atualizar Classificacao';
+$submitLabel = classificationIsChampionship(classificationCompetition($pdo,$table)) ? 'Salvar desempenho' : 'Atualizar Classificacao';
 
 ob_start();
 require __DIR__ . '/form.php';

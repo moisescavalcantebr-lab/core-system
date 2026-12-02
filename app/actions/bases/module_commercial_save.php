@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require dirname(__DIR__, 3) . '/app/bootstrap/bootstrap.php';
@@ -32,11 +32,7 @@ function modulePriceDecimal(?string $value): ?float
 
 function baseModuleEnsureSettingsColumn(PDO $pdo): void
 {
-    $columns = $pdo->query("SHOW COLUMNS FROM base_module_prices")->fetchAll(PDO::FETCH_COLUMN);
-
-    if (!in_array('settings_json', $columns, true)) {
-        $pdo->exec("ALTER TABLE base_module_prices ADD COLUMN settings_json LONGTEXT NULL AFTER annual_price");
-    }
+    $pdo->query('SELECT settings_json FROM base_module_prices LIMIT 0');
 }
 
 function moduleParticipantSettingsFromPost(): array

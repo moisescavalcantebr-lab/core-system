@@ -18,7 +18,7 @@ try{
         financeTeamChargeSnapshot($pdo,$id);
         financeTeamParty($pdo,$_POST);
         $receipt=financeReceiptUpload($_FILES['receipt']??[],'team_payment');
-        financeTeamChargePay($pdo,$id,$_POST,$actor,$receipt);
+        if(($_POST['settlement_mode']??'')==='match_credit')financeTeamMatchDeposit($pdo,$id,$_POST,$actor,$receipt);else financeTeamChargePay($pdo,$id,$_POST,$actor,$receipt);
     }elseif($action==='cancel')financeTeamChargeCancel($pdo,$id,(string)($_POST['reason']??''),$actor);
     else throw new DomainException('Acao invalida.');
 }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();http_response_code($e instanceof DomainException?422:500);exit($e instanceof DomainException?htmlspecialchars($e->getMessage()):'Nao foi possivel concluir. Nenhum recebimento foi gravado parcialmente.');}

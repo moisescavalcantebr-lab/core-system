@@ -18,6 +18,7 @@ function coreSidebarIcon(string $key): string
         'content_studio' => '<path d="M4 5h16v14H4Z"/><path d="M8 9h8"/><path d="M8 13h5"/><path d="M17 13l2 2-4 4h-2v-2Z"/>',
         'quick_links' => '<path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/>',
         'users' => '<path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/>',
+        'agents' => '<path d="M12 3 21 7v6c0 4-4 7-9 9-5-2-9-5-9-9V7Z"/><path d="m8 12 3 3 5-6"/>',
         'logs' => '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
         'system' => '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 21h8"/><path d="M12 16v5"/><path d="m9 10 2 2 4-4"/>',
         'settings' => '<path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.8 1.8 0 0 0 .4 2l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.8 1.8 0 0 0-1-1.6 1.8 1.8 0 0 0-2 .4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.8 1.8 0 0 0 1.6-1 1.8 1.8 0 0 0-.4-2l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.8 1.8 0 0 0 1 1.6 1.8 1.8 0 0 0 2-.4l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.8 1.8 0 0 0-1.5 1Z"/>',
@@ -50,6 +51,7 @@ $menu = [
     ],
 
     'Sistema' => [
+        ['label' => 'Central de Agentes', 'url' => '/web/admin/agents/index.php', 'key' => 'agents'],
         ['label' => 'Acessos Rápidos', 'url' => '/web/admin/quick_links/index.php', 'key' => 'quick_links'],
         ['label' => 'Usuários', 'url' => '/web/admin/users/index.php', 'key' => 'users'],
         ['label' => 'Logs', 'url' => '/web/admin/logs/index.php', 'key' => 'logs'],
@@ -58,8 +60,9 @@ $menu = [
     ],
 ];
 
-if (isset($pdo, $config) && function_exists('mailCenterOwnerId') && mailCenterOwnerId($pdo, $config, $_SESSION) !== null) {
-    $menu['Principal'][] = ['label' => 'Central de E-mail', 'url' => '/web/admin/central_contas/unified.php', 'key' => 'central_contas'];
+if (isset($pdo, $config) && function_exists('mailCenterOwnerId') && ($sidebarMailOwner=mailCenterOwnerId($pdo, $config, $_SESSION)) !== null) {
+    $sidebarMailUnread=mailCenterUnreadCount($pdo,$sidebarMailOwner);
+    array_unshift($menu['Sistema'], ['label' => 'Central de E-mail', 'url' => '/web/admin/central_contas/unified.php', 'key' => 'central_contas', 'unread'=>$sidebarMailUnread]);
 }
 ?>
 
@@ -70,11 +73,14 @@ if (isset($pdo, $config) && function_exists('mailCenterOwnerId') && mailCenterOw
 
             <?php foreach ($items as $item): ?>
                 <a
-                    href="<?= $item['url'] ?>" aria-label="<?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?>"
+                    href="<?= $item['url'] ?>" aria-label="<?= htmlspecialchars($item['label'] . (($item['unread'] ?? 0) > 0 ? ': ' . (int)$item['unread'] . ' e-mails não lidos' : ''), ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?>"
                     class="c-sidebar-link <?= isActive($item['key']) ?>"
                 >
                     <?= coreSidebarIcon($item['key']) ?>
                     <span><?= $item['label'] ?></span>
+                    <?php if (($item['unread'] ?? 0) > 0): ?>
+                        <span class="c-sidebar-unread" title="<?= (int)$item['unread'] ?> e-mails não lidos na última sincronização" aria-label="<?= (int)$item['unread'] ?> e-mails não lidos"><?= $item['unread'] > 99 ? '99+' : (int)$item['unread'] ?></span>
+                    <?php endif; ?>
                 </a>
             <?php endforeach; ?>
         </div>

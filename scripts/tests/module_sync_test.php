@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI!=='cli') exit(1);
 $root=dirname(__DIR__,2);
 function checkSync(bool $ok,string $message): void { if (!$ok) throw new RuntimeException($message); }
@@ -12,7 +13,7 @@ function syncTestRoute(string $route,array $post,int $role=1): string
     checkSync(!str_contains($out,'Fatal error')&&!str_contains($out,'Warning:'),'Falha nao tratada: '.$out);
     return $out;
 }
-$config=require $root.'/env/env.production.php';$db=$config['db'];
+$config=coreTestConfig($root);$db=$config['db'];
 $pdo=new PDO('mysql:host='.$db['host'].';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $name='test_module_sync_'.bin2hex(random_bytes(5)); $projectDb=$name.'_project'; $fixture=sys_get_temp_dir().'/'.$name;
 $pdo->exec('CREATE DATABASE `'.$name.'`'); $pdo->exec('CREATE DATABASE `'.$projectDb.'`');

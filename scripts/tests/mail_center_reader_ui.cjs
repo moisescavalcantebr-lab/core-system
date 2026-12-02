@@ -1,5 +1,5 @@
 const fs=require('node:fs');const path=require('node:path');const {chromium}=require('playwright');const root=path.resolve(__dirname,'../..');
-function cssFile(relative){const file=path.join(root,relative);return fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'').replace(/@import\s+(?:url\()?['"]([^'"]+)['"]\)?\s*;/g,(_,url)=>/^https?:/.test(url)?'':cssFile(url.startsWith('/web/')?url.slice(1):path.relative(root,path.resolve(path.dirname(file),url))));}
+function cssFile(relative){relative=relative.split(/[?#]/)[0];const file=path.join(root,relative);return fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'').replace(/@import\s+(?:url\()?['"]([^'"]+)['"]\)?\s*;/g,(_,url)=>/^https?:/.test(url)?'':cssFile(url.startsWith('/web/')?url.slice(1):path.relative(root,path.resolve(path.dirname(file),url))));}
 (async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});let checks=0;try{
 for(const theme of ['light','dark'])for(const width of [1600,390]){
  const page=await browser.newPage({viewport:{width,height:1000}});let fail=false,requests=0;const errors=[];page.on('pageerror',e=>errors.push(e.message));

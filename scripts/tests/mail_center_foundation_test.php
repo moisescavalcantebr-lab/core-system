@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') { exit(1); }
 $root = dirname(__DIR__, 2);
 require $root . '/app/helpers/mail_center.php';
@@ -24,7 +25,7 @@ function mcRoute(string $file, array $post = [], array $get = [], int $actor = 1
     preg_match('/MC_RESULT:(.*)/', $errors, $matches);
     return ['html' => $html] + json_decode($matches[1] ?? '{}', true);
 }
-$config = require $root . '/env/env.production.php'; $db = $config['db'];
+$config = coreTestConfig($root); $db = $config['db'];
 $pdo = new PDO('mysql:host=' . $db['host'] . ';charset=utf8mb4', $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $database = 'test_mail_center_' . bin2hex(random_bytes(6));
 $fixture = sys_get_temp_dir() . '/' . $database;
@@ -85,7 +86,7 @@ try {
     foreach (['app/bootstrap','web/admin/central_contas','app/actions/central_contas'] as $dir) { mkdir($fixture.'/'.$dir,0700,true); }
     foreach (glob($root.'/web/admin/central_contas/*.php') as $file) { copy($file,$fixture.'/web/admin/central_contas/'.basename($file)); }
     foreach (glob($root.'/app/actions/central_contas/*.php') as $file) { copy($file,$fixture.'/app/actions/central_contas/'.basename($file)); }
-    $bootstrap = '<?php $source=' . var_export($root,true) . ';$real=require $source."/env/env.production.php";$d=$real["db"];$pdo=new PDO("mysql:host=".$d["host"].";dbname=' . $database . ';charset=utf8mb4",$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$config=["mail_center"=>["enabled"=>true,"owner_user_id"=>1]];$_SESSION=["core_user"=>["id"=>$testActor,"role"=>"SUPER_ADMIN"],"_csrf"=>"test","core_authenticated_at"=>$testActivity];define("ROOT_PATH",$source);define("APP_PATH",$source."/app");define("PUBLIC_PATH",$source."/web");define("STORAGE_PATH",' . var_export($fixture.'/storage',true) . ');foreach(["csrf","flash","http","ui_helper","mail_center"] as $h) require_once APP_PATH."/helpers/".$h.".php";require_once APP_PATH."/services/mail/MailAccountService.php";$coreSettings=["app_name"=>"Core","app_logo"=>"","app_favicon"=>""];$theme="light";';
+    $bootstrap = '<?php $source=' . var_export($root,true) . ';$d=' . var_export(coreTestConfig($root)['db'],true) . ';$pdo=new PDO("mysql:host=".$d["host"].";dbname=' . $database . ';charset=utf8mb4",$d["user"],$d["pass"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$config=["mail_center"=>["enabled"=>true,"owner_user_id"=>1]];$_SESSION=["core_user"=>["id"=>$testActor,"role"=>"SUPER_ADMIN"],"_csrf"=>"test","core_authenticated_at"=>$testActivity];define("ROOT_PATH",$source);define("APP_PATH",$source."/app");define("PUBLIC_PATH",$source."/web");define("STORAGE_PATH",' . var_export($fixture.'/storage',true) . ');foreach(["csrf","flash","http","ui_helper","mail_center"] as $h) require_once APP_PATH."/helpers/".$h.".php";require_once APP_PATH."/services/mail/MailAccountService.php";$coreSettings=["app_name"=>"Core","app_logo"=>"","app_favicon"=>""];$theme="light";';
     file_put_contents($fixture.'/app/bootstrap/bootstrap.php',$bootstrap);
     $page = $fixture.'/web/admin/central_contas/accounts.php'; $action=$fixture.'/app/actions/central_contas/account_save.php';
     foreach ([0,2,3,4] as $actor) { mcExpect(mcRoute($page,[],[],$actor)['status']===404,'Rota autorizou outro usuário'); }

@@ -9,7 +9,7 @@ function playerProfileText(array $input,string $key): string
 
 function playerProfileVersion(array $player,string $section): string
 {
-    $fields=$section==='personal'?['name','nickname','whatsapp','birth_date','notes','participant_id','user_id']:['position_id','shirt_number','dominant_foot','roster_status','status'];
+    $fields=$section==='personal'?['name','nickname','whatsapp','birth_date','notes','participant_id','user_id']:['position_id','shirt_number','dominant_foot','status'];
     $values=[];foreach($fields as $key)$values[$key]=$player[$key]??null;
     return hash('sha256',json_encode($values,JSON_THROW_ON_ERROR));
 }
@@ -24,7 +24,7 @@ function playerProfileSave(PDO $pdo,int $id,string $section,array $input): void
     try{
         $pdo->beginTransaction();
         $q=$pdo->prepare('SELECT * FROM players WHERE id=? FOR UPDATE');$q->execute([$id]);$current=$q->fetch(PDO::FETCH_ASSOC);
-        if(!$current)throw new DomainException('Jogador nao encontrado.');
+        if(!$current||$current['status']==='archived')throw new DomainException('Cadastro encerrado; não pode ser alterado ou reativado.');
         if(!hash_equals(playerProfileVersion($current,$section),playerProfileText($input,'version')))throw new DomainException('Esta secao foi atualizada em outra janela. Recarregue a ficha antes de salvar.');
         if($section==='personal'){
             $name=playerProfileText($input,'name');$nickname=playerProfileText($input,'nickname');$phone=playerProfileText($input,'whatsapp');$birth=playerProfileText($input,'birth_date');$notes=playerProfileText($input,'notes');
@@ -45,9 +45,9 @@ function playerProfileSave(PDO $pdo,int $id,string $section,array $input): void
             $q=$pdo->prepare("SELECT id FROM player_positions WHERE id=? AND status='active'");$q->execute([$position]);if(!$q->fetchColumn())throw new DomainException('Posicao indisponivel.');
             if(($error=playerValidateShirtNumber($pdo,$shirt,$id,'active'))!==null)throw new DomainException($error);
             if(($error=playerValidateActiveRoster($pdo,'active',$position,$id))!==null)throw new DomainException($error);
-            $foot=playerProfileText($input,'dominant_foot');$roster=playerProfileText($input,'roster_status');
-            if(!in_array($foot,['','right','left','both'],true)||!in_array($roster,['titular','reserva'],true))throw new DomainException('Confira o pe dominante e a situacao no elenco.');
-            $pdo->prepare('UPDATE players SET position_id=?,shirt_number=?,dominant_foot=?,roster_status=? WHERE id=?')->execute([$position,$shirt,$foot?:null,$roster,$id]);
+            $foot=playerProfileText($input,'dominant_foot');
+            if(!in_array($foot,['','right','left','both'],true))throw new DomainException('Confira o pe dominante.');
+            $pdo->prepare('UPDATE players SET position_id=?,shirt_number=?,dominant_foot=? WHERE id=?')->execute([$position,$shirt,$foot?:null,$id]);
         }
         $pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}

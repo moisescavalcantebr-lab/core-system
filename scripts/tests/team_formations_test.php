@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') exit(1);
 $root = dirname(__DIR__, 2);
 function teamCheck(bool $ok, string $message): void { if (!$ok) throw new RuntimeException($message); }
@@ -13,7 +14,7 @@ function teamRoute(string $path, array $post = [], array $get = [], int $actor =
     teamCheck(!str_contains($out, 'Warning:') && !str_contains($out, 'Fatal error:'), 'Aviso na rota: '.$out);
     return $out;
 }
-$db = (require $root.'/env/env.production.php')['db'];
+$db = (coreTestConfig($root))['db'];
 $pdo = new PDO('mysql:host='.$db['host'].';charset=utf8mb4', $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $database = 'test_team_formations_'.bin2hex(random_bytes(5));
 $fixture = sys_get_temp_dir().'/'.$database;
@@ -94,6 +95,19 @@ try {
     $form = teamRoute($routes.'config.php');
     teamCheck(str_contains($form,'name="friendly_cards_enabled"'), 'Start perdeu configuracao de cartoes');
     teamCheck(str_contains($form,'name="time_1_name"') && str_contains($form,'value="Equipe &lt;Verde&gt;"'), 'Formulario nao recuperou nomes');
+    // Regression: the chosen 9 starters and 1 reserve must persist without an occupied bench.
+    $profileBeforeCounts=$pdo->query('SELECT * FROM team_profile WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+    $nineSlots=array_fill_keys(['GO','ZC1','ZC2','LE','LD','VOL1','MAT1','PTE','CA1'],1);
+    $saveNine=teamRoute($routes.'save.php',[...$names,'starters_count'=>9,'reserves_count'=>1,'custom_slots'=>$nineSlots]);
+    $nine=$pdo->query('SELECT * FROM team_profile WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+    teamCheck(str_contains($saveNine,'Time atualizado.')&&(int)$nine['starters_count']===9&&(int)$nine['reserves_count']===1,'Nao persistiu 9 titulares e 1 reserva');
+    teamCheck(count(json_decode($nine['custom_slots_json'],true))===9,'Nao persistiu nove posicoes');
+    $nineForm=teamRoute($routes.'config.php');
+    teamCheck((bool)preg_match('~id="teamStartersInput".*?<option value="9" selected~s',$nineForm)&&(bool)preg_match('~id="teamReservesInput".*?<option value="1" selected~s',$nineForm),'Formulario nao recuperou 9 titulares e 1 reserva');
+    $ninePage=teamRoute($routes.'index.php');
+    teamCheck(str_contains($ninePage,'/9</small>')&&str_contains($ninePage,'/1</span>'),'Escalacao nao recuperou limites 9/1');
+    $restoreProfile=$pdo->prepare('UPDATE team_profile SET team_type=?,starters_count=?,reserves_count=?,custom_slots_json=? WHERE id=1');
+    $restoreProfile->execute([$profileBeforeCounts['team_type'],$profileBeforeCounts['starters_count'],$profileBeforeCounts['reserves_count'],$profileBeforeCounts['custom_slots_json']]);
     teamRoute($routes.'save.php', ['_csrf'=>'test','name'=>'Meu Time']);
     teamCheck($pdo->query('SELECT time_1_name FROM team_profile WHERE id=1')->fetchColumn() === 'Azul & Branco', 'Formulario antigo apagou nomes');
     teamRoute($routes.'save.php', [...$names,'time_1_name'=>str_repeat('x',81)]);
@@ -205,14 +219,103 @@ try {
     // Presentation fixtures: exactly thirty available, then two complete fields.
     $pdo->exec("UPDATE players SET status='inactive'; UPDATE players SET status='active' ORDER BY id LIMIT 30; UPDATE team_roster SET status='inactive'; UPDATE team_profile SET team_type='field',custom_slots_json=NULL,starters_count=11,formations_count=2 WHERE id=1");
     $thirty=teamRoute($routes.'index.php');
-    teamCheck(substr_count($thirty,'<details class="c-team-available-player">')===30,'Visual perdeu jogador no elenco de trinta');
+    teamCheck(substr_count($thirty,'<details class="c-team-available-player"')===30,'Visual perdeu jogador no elenco de trinta');
     file_put_contents($root.'/_deploy/team-thirty-preview.html',$thirty);
     require_once $root.'/modules/meu_time/web/admin/meu_time/lineup_helpers.php';
     $slots=teamFormationSlots($pdo->query('SELECT * FROM team_profile WHERE id=1')->fetch(PDO::FETCH_ASSOC));
     $activeIds=$pdo->query("SELECT id FROM players WHERE status='active' ORDER BY id LIMIT 22")->fetchAll(PDO::FETCH_COLUMN);
     foreach($activeIds as$i=>$playerId){$slot=array_values($slots)[$i%11];$pdo->prepare("INSERT INTO team_roster(player_id,status,team_key,slot_group,slot_index,field_position_code) VALUES(?,'active',?,?,?,?) ON DUPLICATE KEY UPDATE status=VALUES(status),team_key=VALUES(team_key),slot_group=VALUES(slot_group),slot_index=VALUES(slot_index),field_position_code=VALUES(field_position_code)")->execute([$playerId,$i<11?'time_1':'time_2',$slot['group'],$slot['index'],$slot['code']]);}
     file_put_contents($root.'/_deploy/team-full-roster-preview.html',teamRoute($routes.'index.php'));
-    echo "PASS: formacoes, migracao, vagas e posicao escolhida independentes da principal, atualizacao opcional atomica, cadastro compartilhado, retirada/reinclusao, CSRF e permissoes.\n";
+    // A separate preset bench belongs to each formation and never changes player positions.
+    $pdo->exec('UPDATE team_profile SET formations_count=2,reserves_count=2 WHERE id=1');
+    for($bankId=501;$bankId<=518;$bankId++)$pdo->prepare("INSERT INTO players(id,name,nickname,position_id,status) VALUES(?,?,?,?,'active')")->execute([$bankId,'Reserva '.$bankId,'Reserva '.$bankId,$position]);
+    $bankPost=['_csrf'=>'test','player_id'=>501,'team_key'=>'time_1'];
+    teamCheck(str_contains(teamRoute($routes.'bench_store.php',[...$bankPost,'_csrf'=>'invalid']),'CSRF'),'Banco sem CSRF');
+    teamCheck(str_contains(teamRoute($routes.'bench_store.php',$bankPost,[],2),'Acesso negado'),'Cliente escolheu banco');
+    foreach([501=>'time_1',502=>'time_1',503=>'time_2',504=>'time_2']as$bankId=>$bankTeam)teamRoute($routes.'bench_store.php',[...$bankPost,'player_id'=>$bankId,'team_key'=>$bankTeam]);
+    teamRoute($routes.'bench_store.php',$bankPost);
+    teamCheck((int)$pdo->query("SELECT COUNT(*) FROM team_roster WHERE status='active' AND selection_role='reserve'")->fetchColumn()===4,'Limite por time ou reenvio de reserva incorreto');
+    teamCheck(str_contains(teamRoute($routes.'bench_store.php',[...$bankPost,'player_id'=>505]),'Banco completo'),'Excedeu limite do Time 1');
+    teamCheck(str_contains(teamRoute($routes.'bench_store.php',[...$bankPost,'team_key'=>'time_2']),'Banco completo')&&$read(501)['team_key']==='time_1','Transferencia para banco cheio apagou origem');
+    teamRoute($routes.'bench_store.php',[...$bankPost,'player_id'=>504,'team_key'=>'time_2','action'=>'remove']);
+    teamRoute($routes.'bench_store.php',[...$bankPost,'team_key'=>'time_2']);
+    teamCheck($read(501)['team_key']==='time_2'&&$read(504)['status']==='inactive','Troca de banco nao ficou exclusiva');
+    teamRoute($routes.'bench_store.php',[...$bankPost,'player_id'=>505]);
+    $bankPage=teamRoute($routes.'index.php');
+    teamCheck(substr_count($bankPage,'class="c-team-bench"')===2&&!str_contains($bankPage,'Ajustar quantidade de reservas'),'Bancos por campo ausentes ou mensagem redundante');
+    file_put_contents($root.'/_deploy/team-benches-two-preview.html',$bankPage);
+    $bankBefore=$read(502);
+    teamRoute($routes.'roster_store.php',['_csrf'=>'test','player_id'=>502,'team_key'=>'time_1','field_slot'=>'goleiro:0']);
+    teamCheck($bankBefore===$read(502),'Tentativa de campo ocupado apagou reserva');
+    teamCheck(str_contains(teamRoute($routes.'config.php'),'teamReserveLimitNotice'),'Formulario sem aviso de ocupacao do banco');
+    $startersBeforeReduce=(int)$pdo->query('SELECT starters_count FROM team_profile WHERE id=1')->fetchColumn();
+    $reduce=teamRoute($routes.'save.php',['_csrf'=>'test','starters_count'=>9,'reserves_count'=>1]);
+    teamCheck((int)$pdo->query('SELECT starters_count FROM team_profile WHERE id=1')->fetchColumn()===$startersBeforeReduce,'Reducao bloqueada alterou titulares');
+    teamCheck(str_contains($reduce,'Confirmar ajuste do time')&&str_contains($reduce,'Confirmar e salvar'),'Nao apresentou confirmacao dos excedentes');
+    teamCheck(str_contains($reduce,'voltarão aos Disponíveis')&&(int)$pdo->query('SELECT reserves_count FROM team_profile WHERE id=1')->fetchColumn()===2,'Reduziu limite apagando banco');
+    $fieldMember=$pdo->query("SELECT id FROM team_roster WHERE status='active' AND selection_role='starter' AND team_key='time_1' AND slot_group='goleiro' AND slot_index=0 LIMIT 1")->fetchColumn();
+    teamRoute($routes.'roster_remove.php',['_csrf'=>'test'],['id'=>$fieldMember]);
+    teamRoute($routes.'roster_store.php',['_csrf'=>'test','player_id'=>502,'team_key'=>'time_1','field_slot'=>'goleiro:0']);
+    teamCheck($read(502)['selection_role']==='starter'&&$read(502)['slot_group']==='goleiro','Reserva nao entrou no campo');
+    $primaryAfter=(int)$pdo->query('SELECT position_id FROM players WHERE id=502')->fetchColumn();teamCheck($primaryAfter===$position,'Banco alterou posicao principal');
+    teamRoute($routes.'formations_save.php',['_csrf'=>'test']);
+    teamCheck($read(501)['status']==='inactive'&&$read(503)['status']==='inactive'&&$read(505)['status']==='active','Desativar Time 2 mudou banco errado ou nao liberou reservas');
+    file_put_contents($root.'/_deploy/team-benches-one-preview.html',teamRoute($routes.'index.php'));
+    teamCheck(str_contains(teamRoute($routes.'bench_store.php',[...$bankPost,'team_key'=>'time_2']),'Ative o segundo'),'Escolheu banco de time desativado');
+    file_put_contents($fixture.'/test-plan','Plano Gratis');
+    teamCheck(str_contains(teamRoute($routes.'bench_store.php',[...$bankPost,'team_key'=>'time_2']),'Ative o segundo'),'Gratis permitiu banco do segundo time');
+    teamRoute($routes.'bench_store.php',[...$bankPost,'player_id'=>505,'action'=>'remove']);
+    $pdo->exec('UPDATE team_profile SET reserves_count=0 WHERE id=1');
+    teamCheck(str_contains(teamRoute($routes.'bench_store.php',$bankPost),'desativado'),'Banco com limite zero aceitou reserva');
+    file_put_contents($fixture.'/test-plan','Plano Start');
+    $pdo->exec("UPDATE team_profile SET formations_count=2,reserves_count=8 WHERE id=1; UPDATE team_roster SET status='inactive'");
+    foreach($activeIds as$i=>$playerId){$slot=array_values($slots)[$i%11];$pdo->prepare("UPDATE team_roster SET status='active',selection_role='starter',team_key=?,slot_group=?,slot_index=?,field_position_code=? WHERE player_id=?")->execute([$i<11?'time_1':'time_2',$slot['group'],$slot['index'],$slot['code'],$playerId]);}
+    for($bankId=501;$bankId<=516;$bankId++)teamRoute($routes.'bench_store.php',[...$bankPost,'player_id'=>$bankId,'team_key'=>$bankId<=508?'time_1':'time_2']);
+    file_put_contents($root.'/_deploy/team-benches-full-preview.html',teamRoute($routes.'index.php'));
+    $pdo->exec("UPDATE team_roster SET status='inactive' WHERE team_key='time_2' AND selection_role='reserve'");
+    file_put_contents($root.'/_deploy/team-benches-uneven-preview.html',teamRoute($routes.'index.php'));
+    // Both fields shrink to nine, both benches shrink to one; confirmation is required.
+    $pdo->exec("UPDATE team_roster SET status='active',updated_at='2020-01-01 00:00:00' WHERE player_id BETWEEN 501 AND 516; UPDATE team_profile SET team_type='field',starters_count=11,reserves_count=8,custom_slots_json=NULL WHERE id=1");
+    $beforeShrink=$pdo->query('SELECT * FROM team_roster ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $playersBeforeShrink=$pdo->query('SELECT * FROM players ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $shrinkPost=['_csrf'=>'test','name'=>'Meu Time','starters_count'=>9,'reserves_count'=>1,'custom_slots'=>array_fill_keys(['GO','ZC1','ZC2','LE','LD','VOL1','MAT1','MAT2','CA1'],1)];
+    $confirmPage=teamRoute($routes.'save.php',$shrinkPost);
+    teamCheck(str_contains($confirmPage,'Confirmar ajuste do time'),'Reducao nao pediu confirmacao');
+    teamCheck($beforeShrink===$pdo->query('SELECT * FROM team_roster ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),'Previa alterou selecoes');
+    teamCheck((int)$pdo->query('SELECT starters_count FROM team_profile WHERE id=1')->fetchColumn()===11,'Previa salvou configuracao');
+    preg_match('~name="roster_adjustment_confirmation" value="([a-f0-9]{64})"~',$confirmPage,$confirmation);
+    teamCheck(isset($confirmation[1]),'Confirmacao sem token');
+    file_put_contents($root.'/_deploy/team-config-confirmation-preview.html',$confirmPage);
+    $invalidPage=teamRoute($routes.'save.php',[...$shrinkPost,'roster_adjustment_confirmation'=>str_repeat('0',64)]);
+    teamCheck(str_contains($invalidPage,'Confirmar ajuste do time')&&$beforeShrink===$pdo->query('SELECT * FROM team_roster ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),'Token invalido alterou selecoes');
+    // A changed roster invalidates the old preview.
+    $pdo->exec("UPDATE team_roster SET updated_at='2020-01-02 00:00:00' WHERE player_id=501");
+    $stale=teamRoute($routes.'save.php',[...$shrinkPost,'roster_adjustment_confirmation'=>$confirmation[1]]);
+    teamCheck(str_contains($stale,'Confirmar ajuste do time'),'Previa desatualizada foi aplicada');
+    preg_match('~name="roster_adjustment_confirmation" value="([a-f0-9]{64})"~',$stale,$fresh);
+    $applied=teamRoute($routes.'save.php',[...$shrinkPost,'roster_adjustment_confirmation'=>$fresh[1]]);
+    teamCheck(str_contains($applied,'Time atualizado.'),'Confirmacao nao salvou');
+    $afterShrink=$pdo->query('SELECT * FROM team_profile WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+    teamCheck((int)$afterShrink['starters_count']===9&&(int)$afterShrink['reserves_count']===1,'Nao salvou limites 9/1');
+    require_once $root.'/modules/meu_time/web/admin/meu_time/configuration_helpers.php';
+    $reconciled=teamResolveFormationRoster(teamLoadFormationRoster($pdo),$afterShrink);
+    foreach(['time_1','time_2']as$key){teamCheck(count($reconciled['teams'][$key]['players'])===9&&count($reconciled['teams'][$key]['reserves'])===1,'Limites nao aplicados em '.$key);}
+    teamCheck($read(502)['status']==='active'&&$read(501)['status']==='inactive'&&$read(509)['status']==='active','Banco nao preservou os primeiros adicionados');
+    foreach($pdo->query("SELECT * FROM team_roster WHERE status='inactive' AND player_id BETWEEN 501 AND 516")->fetchAll(PDO::FETCH_ASSOC)as$row)teamCheck($row['slot_group']===null&&$row['slot_index']===null&&$row['field_position_code']===null,'Reserva removido manteve posicao');
+    teamCheck($playersBeforeShrink===$pdo->query('SELECT * FROM players ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),'Ajuste alterou cadastro de jogadores');
+    $stable=$pdo->query('SELECT * FROM team_roster ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    teamRoute($routes.'save.php',[...$shrinkPost,'roster_adjustment_confirmation'=>$fresh[1]]);
+    teamCheck($stable===$pdo->query('SELECT * FROM team_roster ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),'Reenvio duplicou alteracao');
+    // Removing VOL1 must preserve MAT players while reindexing the midfield slots.
+    $reindexPost=[...$shrinkPost,'starters_count'=>8,'custom_slots'=>array_fill_keys(['GO','ZC1','ZC2','LE','LD','MAT1','MAT2','CA1'],1)];
+    $reindexPage=teamRoute($routes.'save.php',$reindexPost);preg_match('~name="roster_adjustment_confirmation" value="([a-f0-9]{64})"~',$reindexPage,$reindexToken);
+    teamCheck(isset($reindexToken[1]),'Remocao de posicao nao pediu confirmacao');
+    teamRoute($routes.'save.php',[...$reindexPost,'roster_adjustment_confirmation'=>$reindexToken[1]]);
+    $reindexed=$pdo->query('SELECT * FROM team_profile WHERE id=1')->fetch(PDO::FETCH_ASSOC);$newRoster=teamResolveFormationRoster(teamLoadFormationRoster($pdo),$reindexed);
+    foreach(['time_1','time_2']as$key)teamCheck(count($newRoster['teams'][$key]['players'])===8,'Reindexacao perdeu titular mantido');
+    echo "PASS: configuracao 9/1, confirmacao obrigatoria, token invalido/desatualizado, campo e banco por time, ordem dos reservas, reenvio e reindexacao.\n";
+    require $root.'/scripts/tests/team_auto_cases.php';
+    echo "PASS: formacoes, vagas, bancos independentes, limites, troca campo/banco, migracao, CSRF e permissoes.\n";
 } finally {
     $pdo->exec('DROP DATABASE IF EXISTS `'.$database.'`');
     if (is_dir($fixture)) {

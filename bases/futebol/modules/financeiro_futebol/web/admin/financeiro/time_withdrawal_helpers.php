@@ -28,6 +28,10 @@ function financeTeamWithdrawalReceipt(array $file):string{
  if(file_put_contents($dir.'/.htaccess',"Require all denied\n")===false)throw new RuntimeException('Protecao do comprovante indisponivel.');
  $name=bin2hex(random_bytes(16)).'.'.$extension;if(!move_uploaded_file($file['tmp_name'],$dir.'/'.$name))throw new RuntimeException('Falha ao guardar comprovante.');return $name;
 }
+function financeTeamWithdrawalDebt(PDO $pdo,int $player):int{return financeTeamCents(financeTeamOutstanding($pdo,$player));}
+function financeTeamWithdrawalRequireClear(PDO $pdo,int $player):void{
+ if(financeTeamWithdrawalDebt($pdo,$player)>0)throw new DomainException('Saque bloqueado: quite as pendências do jogador antes de solicitar, aprovar ou pagar um saque.');
+}
 function financeTeamWithdrawalAction(PDO $pdo,array $input,array $user,array $file=[]):int{
  $actor=(int)($user['id']??0);if($actor<=0||($user['status']??'')!=='active')throw new DomainException('Acesso negado.');$admin=financeTeamWithdrawalAdmin($user);$action=(string)($input['action']??'request');
  $receipt=null;financeTeamTransaction($pdo);
@@ -38,6 +42,7 @@ function financeTeamWithdrawalAction(PDO $pdo,array $input,array $user,array $fi
    $pix=trim((string)($input['pix_key']??''));$holder=trim((string)($input['pix_holder']??''));if($pix===''||mb_strlen($pix)>255||$holder===''||mb_strlen($holder)>150)throw new DomainException('Informe a chave Pix e o nome do titular.');
    $reason=financeTeamReason((string)($input['reason']??''));$key=(string)($input['request_key']??'');if(!preg_match('/^[a-f0-9]{64}$/D',$key))throw new DomainException('Reabra o formulario.');
    $fp=hash('sha256',json_encode([$actor,$player,$amount,$pix,$holder,$reason],JSON_THROW_ON_ERROR));$q=$pdo->prepare('SELECT id,fingerprint FROM finance_team_withdrawals WHERE request_key=?');$q->execute([$key]);$old=$q->fetch(PDO::FETCH_ASSOC);if($old){if(!hash_equals($old['fingerprint'],$fp))throw new DomainException('Envio ja utilizado.');$pdo->commit();return (int)$old['id'];}
+   financeTeamWithdrawalRequireClear($pdo,$player);
    if(financeTeamCreditBalance($pdo,$player)<$amount)throw new DomainException('Credito disponivel insuficiente para solicitar o saque.');
    $pdo->prepare('INSERT INTO finance_team_withdrawals(player_id,player_name,amount,pix_key,pix_holder,reason,requested_by_user_id,requested_via,request_key,fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?)')->execute([$player,$party['party_name'],financeTeamDecimal($amount),$pix,$holder,$reason,$actor,$admin?'admin':'player',$key,$fp]);$id=(int)$pdo->lastInsertId();financeTeamWithdrawalAudit($pdo,$id,'requested',$actor,$reason);
   }else{
@@ -46,6 +51,7 @@ function financeTeamWithdrawalAction(PDO $pdo,array $input,array $user,array $fi
    if(!$admin&&($action!=='cancel'||$row['status']!=='pending'))throw new DomainException('Somente a administracao pode analisar ou pagar saques.');
    if($action==='pay'){
     if($row['status']==='paid'){$pdo->commit();return $id;}
+    financeTeamWithdrawalRequireClear($pdo,(int)$row['player_id']);
     if($row['status']!=='approved')throw new DomainException('Aprove a solicitacao antes de registrar o pagamento.');
     $amount=financeTeamCents($row['amount']);$date=(string)($input['paid_at']??'');if(!financeTeamDate($date))throw new DomainException('Informe a data efetiva do Pix.');
     $account=(int)($input['account_id']??0);financeTeamAccountValid($pdo,$account);financeTeamAccountDate($pdo,$account,$date);
@@ -57,6 +63,7 @@ function financeTeamWithdrawalAction(PDO $pdo,array $input,array $user,array $fi
     $pdo->prepare("UPDATE finance_team_withdrawals SET status='paid',paid_by_user_id=?,paid_date=?,receipt_path=?,entry_id=?,credit_movement_id=? WHERE id=?")->execute([$actor,$date,$receipt,$entryId,$movement,$id]);financeTeamWithdrawalAudit($pdo,$id,'paid',$actor,mb_substr($reason,0,500));
    }elseif(in_array($action,['approve','reject','cancel'],true)){
     $reason=financeTeamReason((string)($input['reason']??''));$target=['approve'=>'approved','reject'=>'rejected','cancel'=>'canceled'][$action];
+    if($action==='approve')financeTeamWithdrawalRequireClear($pdo,(int)$row['player_id']);
     if($row['status']===$target){$pdo->commit();return $id;}
     if(!in_array($row['status'],['pending','approved'],true))throw new DomainException('Solicitacao encerrada. Saque pago exige conferencia administrativa; nao pode ser cancelado como registro comum.');
     $pdo->prepare('UPDATE finance_team_withdrawals SET status=?,reviewed_by_user_id=? WHERE id=?')->execute([$target,$actor,$id]);financeTeamWithdrawalAudit($pdo,$id,$target,$actor,$reason);

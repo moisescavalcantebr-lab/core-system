@@ -94,12 +94,7 @@
                 </div>
 
                 <div class="c-form-group">
-                    <label>Situação no elenco</label>
-                    <select name="roster_status" class="c-input">
-                        <option value="titular" <?= ($player['roster_status'] ?? 'titular') === 'titular' ? 'selected' : '' ?>>Titular</option>
-                        <option value="reserva" <?= ($player['roster_status'] ?? '') === 'reserva' ? 'selected' : '' ?>>Reserva</option>
-                    </select>
-                    <small>Define se o jogador entra no time titular ou fica como reserva. Inativos continuam fora desta tela.</small>
+                    <small>O jogador ficará disponível. Titulares e banco são definidos em Meu Time.</small>
                 </div>
 
                 <div class="c-form-group">

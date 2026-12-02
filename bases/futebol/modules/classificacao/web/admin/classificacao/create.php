@@ -23,19 +23,19 @@ if ($competitionId > 0) {
 }
 
 if($competition)classificationRequireOpenCompetition($competition);
-$title = 'Nova Classificacao';
+$title = classificationIsChampionship($competition?:[]) ? 'Desempenho do Meu Time' : 'Nova Classificacao';
 $table = [
     'id' => null,
     'competition_id' => $competition ? (int)$competition['id'] : null,
     'name' => '',
     'description' => '',
-    'active_fields' => json_encode(classificationIsChampionship($competition?:[])?['position','name','points','played','wins','draws','losses','goals_for','goals_against','balance']:classificationDefaultFields($competition['context'] ?? null)),
-    'sort_field' => ($competition['context'] ?? '') === 'internal' ? 'points' : 'position',
+    'active_fields' => json_encode(classificationIsChampionship($competition?:[])?['name','points','played','wins','draws','losses','goals_for','goals_against','balance']:classificationDefaultFields($competition['context'] ?? null)),
+    'sort_field' => classificationIsChampionship($competition?:[])||($competition['context'] ?? '') === 'internal' ? 'points' : 'position',
     'sort_direction' => ($competition['context'] ?? '') === 'internal' ? 'desc' : 'asc',
     'status' => 'active',
 ];
 $formAction = PROJECT_URL . '/admin/classificacao/store.php' . ($competition ? '?competition_id=' . (int)$competition['id'] : '');
-$submitLabel = 'Salvar Classificacao';
+$submitLabel = classificationIsChampionship($competition?:[]) ? 'Salvar desempenho' : 'Salvar Classificacao';
 
 ob_start();
 require __DIR__ . '/form.php';

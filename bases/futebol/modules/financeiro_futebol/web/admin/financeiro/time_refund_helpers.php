@@ -12,7 +12,7 @@ function financeTeamPaymentRefunded(PDO $pdo,int $id):int{
  $q=$pdo->prepare("SELECT COALESCE(SUM(r.amount),0) FROM finance_team_payment_refunds r JOIN finance_entries e ON e.id=r.refund_entry_id WHERE r.original_entry_id=? AND e.status='paid'");$q->execute([$id]);return financeTeamSignedCents((string)$q->fetchColumn());
 }
 function financeTeamRefundablePayments(PDO $pdo):array{
- return $pdo->query("SELECT e.id,e.title,e.party_id,e.party_name,e.paid_at,e.amount-COALESCE((SELECT SUM(r.amount) FROM finance_team_payment_refunds r JOIN finance_entries x ON x.id=r.refund_entry_id WHERE r.original_entry_id=e.id AND x.status='paid'),0) AS remaining FROM finance_entries e WHERE e.type='income' AND e.status='paid' AND e.party_module='jogadores' AND e.source IN ('manual','installment','recurring','team_payment') AND EXISTS(SELECT 1 FROM finance_team_history h WHERE h.entry_id=e.id) HAVING remaining>0 ORDER BY e.id DESC")->fetchAll(PDO::FETCH_ASSOC);
+ return $pdo->query("SELECT e.id,e.title,e.party_id,e.party_name,e.paid_at,e.amount-COALESCE((SELECT SUM(r.amount) FROM finance_team_payment_refunds r JOIN finance_entries x ON x.id=r.refund_entry_id WHERE r.original_entry_id=e.id AND x.status='paid'),0) AS remaining FROM finance_entries e WHERE e.type='income' AND e.status='paid' AND e.party_module='jogadores' AND e.source IN ('manual','installment','recurring','team_payment') AND EXISTS(SELECT 1 FROM finance_team_history h WHERE h.entry_id=e.id) AND NOT EXISTS(SELECT 1 FROM finance_team_credit_movements v WHERE v.entry_id=e.id AND v.kind='deposit' AND v.status='active') HAVING remaining>0 ORDER BY e.id DESC")->fetchAll(PDO::FETCH_ASSOC);
 }
 /** Optional refund attachment uses the same 2 MB limit as received credits. */
 function financeTeamRefundReceipt(array $file):?string{
@@ -45,6 +45,7 @@ function financeTeamRefundRecord(PDO $pdo,array $input,int $actor,array $file=[]
   if($old){if(!hash_equals($old['fingerprint'],$fingerprint))throw new DomainException('Este envio ja foi utilizado.');$pdo->commit();return (int)$old['refund_entry_id'];}
   $q=$pdo->prepare('SELECT * FROM finance_entries WHERE id=? FOR UPDATE');$q->execute([$originalId]);$original=$q->fetch(PDO::FETCH_ASSOC);
   if(!$original||$original['type']!=='income'||$original['status']!=='paid'||$original['party_module']!=='jogadores'||(int)$original['party_id']!==(int)$party['party_id']||!in_array($original['source'],['manual','installment','recurring','team_payment'],true)||!financeTeamTracked($pdo,$originalId))throw new DomainException('Selecione um pagamento recebido desse jogador, sem ser deposito de credito.');
+  $q=$pdo->prepare("SELECT 1 FROM finance_team_credit_movements WHERE entry_id=? AND kind='deposit' AND status='active'");$q->execute([$originalId]);if($q->fetchColumn())throw new DomainException('Este valor já está no crédito do jogador. Use o fluxo de saque para devolver por Pix.');
   $refunded=financeTeamPaymentRefunded($pdo,$originalId);
   if($amount>financeTeamCents($original['amount'])-$refunded)throw new DomainException('Valor ultrapassa o saldo disponivel para devolver desse pagamento.');
   if($date<$original['paid_at'])throw new DomainException('Devolucao nao pode ser anterior ao recebimento.');

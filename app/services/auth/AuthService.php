@@ -69,6 +69,7 @@ class AuthService
         }
         unset($_SESSION['_csrf'], $_SESSION['mail_center_last_activity']);
         $_SESSION['core_authenticated_at'] = time();
+        $_SESSION['core_last_activity'] = time();
         $_SESSION['core_user'] = [
             'id' => $user['id'],
             'name' => $user['name'],
@@ -79,7 +80,7 @@ class AuthService
 
     public function logout(): void
     {
-        unset($_SESSION['core_user']);
+        unset($_SESSION['core_user'], $_SESSION['_csrf'], $_SESSION['core_authenticated_at'], $_SESSION['core_last_activity'], $_SESSION['mail_center_last_activity']);
         session_destroy();
     }
 }

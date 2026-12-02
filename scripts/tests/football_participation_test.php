@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') exit(1);
 $root=dirname(__DIR__,2);
 require $root.'/modules/jogadores/web/admin/jogadores/participation_helpers.php';
 $free=true;
 function footballPlanIsFree():bool { return $GLOBALS['free']; }
 function rankingCheck(bool $ok,string $message):void { if(!$ok) throw new RuntimeException($message); }
-$db=(require $root.'/env/env.production.php')['db'];
+$db=(coreTestConfig($root))['db'];
 $pdo=new PDO('mysql:host='.$db['host'].';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $database='test_football_participation_'.bin2hex(random_bytes(5));
 $pdo->exec('CREATE DATABASE `'.$database.'`');

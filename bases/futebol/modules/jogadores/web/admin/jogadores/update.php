@@ -15,6 +15,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 csrf_verify();
+require_once __DIR__.'/registration_helpers.php';
+$playerMutationLock=playerRegistrationLock($pdo);
+register_shutdown_function(static function()use($pdo,$playerMutationLock){
+    if($pdo->inTransaction())$pdo->rollBack();
+    $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$playerMutationLock]);
+});
 
 $id = (int)($_GET['id'] ?? 0);
 $name = trim((string)($_POST['name'] ?? ''));
@@ -35,14 +41,14 @@ $stmt = $pdo->prepare("SELECT * FROM players WHERE id = ? LIMIT 1");
 $stmt->execute([$id]);
 $currentPlayer = $stmt->fetch(PDO::FETCH_ASSOC);
 
-if (!$currentPlayer) {
+if (!$currentPlayer || $currentPlayer['status'] === 'archived') {
     exit('Jogador nao encontrado');
 }
 
 $shirtNumber = $_POST['shirt_number'] !== '' ? (int)$_POST['shirt_number'] : null;
 $positionId = $_POST['position_id'] !== '' ? (int)$_POST['position_id'] : null;
 $secondaryPositionId = null;
-$rosterStatus = in_array($_POST['roster_status'] ?? '', ['titular', 'reserva'], true) ? (string)$_POST['roster_status'] : 'titular';
+$rosterStatus = $currentPlayer['roster_status'];
 $birthDate = $_POST['birth_date'] !== '' ? $_POST['birth_date'] : null;
 $dominantFoot = $_POST['dominant_foot'] !== '' ? $_POST['dominant_foot'] : null;
 $status = in_array($_POST['status'] ?? '', ['active', 'inactive'], true) ? $_POST['status'] : 'active';

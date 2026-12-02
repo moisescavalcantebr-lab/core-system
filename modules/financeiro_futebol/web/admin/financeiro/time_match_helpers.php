@@ -9,7 +9,7 @@ function financeTeamMatchCategory(PDO $pdo,int $id):bool
 function financeTeamMatchChoices(PDO $pdo):array
 {
  $q=$pdo->query("SHOW TABLES LIKE 'matches'");if(!$q->fetchColumn())return [];
- return $pdo->query("SELECT id,participant_a,participant_b,match_date,venue FROM matches WHERE status='scheduled' ORDER BY match_date IS NULL,match_date,id")->fetchAll(PDO::FETCH_ASSOC);
+ return $pdo->query("SELECT id,participant_a,participant_b,match_date,venue FROM matches WHERE status IN ('scheduled','live','review','finished') ORDER BY status='scheduled' DESC,match_date IS NULL,match_date DESC,id DESC")->fetchAll(PDO::FETCH_ASSOC);
 }
 function financeTeamMatchLabel(array $match):string
 {
@@ -22,15 +22,22 @@ function financeTeamMatchInput(PDO $pdo,array $input):array
  $id=filter_var($input['match_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
  $required=financeTeamMatchCategory($pdo,(int)($input['category_id']??0));
  if(!$required){if(!empty($input['match_id']))throw new DomainException('Vincule a partida pela categoria Contribuicao para partida.');return ['match_id'=>null,'match_label'=>null,'receipt_whatsapp'=>$phone];}
- if(!$id)throw new DomainException('Selecione a partida agendada para esta contribuicao.');
+ if(!$id)throw new DomainException('Selecione a partida para esta contribuicao.');
  $q=$pdo->query("SHOW TABLES LIKE 'matches'");if(!$q->fetchColumn())throw new DomainException('Partidas nao disponiveis neste projeto.');
- $q=$pdo->prepare("SELECT id,participant_a,participant_b,match_date FROM matches WHERE id=? AND status='scheduled'".($pdo->inTransaction()?' FOR UPDATE':''));$q->execute([$id]);$m=$q->fetch(PDO::FETCH_ASSOC);
- if(!$m)throw new DomainException('Selecione uma partida agendada deste projeto.');
+ $q=$pdo->prepare("SELECT id,participant_a,participant_b,match_date FROM matches WHERE id=? AND status IN ('scheduled','live','review','finished')".($pdo->inTransaction()?' FOR UPDATE':''));$q->execute([$id]);$m=$q->fetch(PDO::FETCH_ASSOC);
+ if(!$m)throw new DomainException('Selecione uma partida deste projeto.');
  return ['match_id'=>(int)$id,'match_label'=>financeTeamMatchLabel($m),'receipt_whatsapp'=>$phone];
 }
 function financeTeamActivity(PDO $pdo,string $kind,int $id):array
 {
- $q=$pdo->prepare('SELECT * FROM finance_team_activity_links WHERE target_kind=? AND target_id=?');$q->execute([$kind,$id]);return $q->fetch(PDO::FETCH_ASSOC)?:[];
+ $q=$pdo->prepare('SELECT * FROM finance_team_activity_links WHERE target_kind=? AND target_id=?');$q->execute([$kind,$id]);$result=$q->fetch(PDO::FETCH_ASSOC)?:[];
+ if(!$result&&$kind==='entry'&&$pdo->query("SHOW TABLES LIKE 'finance_team_match_deposits'")->fetchColumn()){
+  $q=$pdo->prepare("SELECT l.* FROM finance_team_match_deposits d JOIN finance_team_activity_links l ON l.target_kind='charge' AND l.target_id=d.charge_id WHERE d.entry_id=?");$q->execute([$id]);$result=$q->fetch(PDO::FETCH_ASSOC)?:[];
+ }
+ if($result&&empty($result['match_id'])&&$pdo->query("SHOW TABLES LIKE 'finance_team_activity_archives'")->fetchColumn()){
+  $q=$pdo->prepare('SELECT original_match_id,original_competition_id,competition_name,match_status,deleted_at FROM finance_team_activity_archives WHERE target_kind=? AND target_id=? ORDER BY deleted_at DESC LIMIT 1');$q->execute([$result['target_kind'],$result['target_id']]);if($archive=$q->fetch(PDO::FETCH_ASSOC))$result['archived_origin']=$archive;
+ }
+ return $result;
 }
 function financeTeamActivitySave(PDO $pdo,string $kind,int $id,array $context):void
 {

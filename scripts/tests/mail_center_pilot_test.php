@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if(PHP_SAPI!=='cli')exit(1);
 $root=dirname(__DIR__,2);define('ROOT_PATH',$root);define('APP_PATH',$root.'/app');require APP_PATH.'/helpers/mail_center.php';require APP_PATH.'/helpers/mail_pilot.php';require APP_PATH.'/services/mail/MailAccountService.php';require APP_PATH.'/services/mail/MailSchemaMigration.php';mailPilotLoadCode();
 $checks=0;
@@ -19,7 +20,7 @@ final class PilotApi implements MailProviderInterface
     public function attachment(string $accessToken,string $messageId,string $attachmentId):array{return['data'=>rtrim(strtr(base64_encode('%PDF-1.4 synthetic'),'+/','-_'),'=')];}
     public function send(string $accessToken,string $raw,?string $threadId=null):array{$this->sendCalls++;$this->raw=$raw;if($this->sendError)throw new MailProviderException($this->sendError);return['id'=>'sent1'];}
 }
-$config=require $root.'/env/env.production.php';$d=$config['db'];$pdo=new PDO('mysql:host='.$d['host'].';charset=utf8mb4',$d['user'],$d['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$database='test_mail_pilot_'.bin2hex(random_bytes(6));$private=sys_get_temp_dir().'/'.$database;
+$config=coreTestConfig($root);$d=$config['db'];$pdo=new PDO('mysql:host='.$d['host'].';charset=utf8mb4',$d['user'],$d['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$database='test_mail_pilot_'.bin2hex(random_bytes(6));$private=sys_get_temp_dir().'/'.$database;
 $pdo->exec('CREATE DATABASE `'.$database.'`');mkdir($private,0700);mkdir($private.'/attachments',0700);
 try{
     $pdo->exec('USE `'.$database.'`');$pdo->exec("CREATE TABLE core_users(id INT UNSIGNED PRIMARY KEY,name VARCHAR(100),email VARCHAR(150),role VARCHAR(20),status TINYINT) ENGINE=InnoDB");$pdo->exec("INSERT INTO core_users VALUES(1,'Dono','owner@example.test','SUPER_ADMIN',1),(2,'Outro','other@example.test','ADMIN',1)");$pdo->exec('CREATE TABLE projects(id INT UNSIGNED PRIMARY KEY,name VARCHAR(100),status VARCHAR(20)) ENGINE=InnoDB');
@@ -71,6 +72,7 @@ try{
     require __DIR__.'/mail_center_remote_messages_test.php';
     require __DIR__.'/mail_center_sync_priority_test.php';
     require __DIR__.'/mail_center_trash_reconcile_test.php';
+    require __DIR__.'/mail_center_unread_test.php';
     echo 'PASS: '.$checks.' verificações do piloto — OAuth/PKCE, AEAD, isolamento, sync, MIME, anexos, idempotência e resultado incerto; provedores simulados, sem caixas reais.'.PHP_EOL;
 }finally{
     if(preg_match('/^test_mail_pilot_[a-f0-9]{12}$/D',$database))$pdo->exec('DROP DATABASE `'.$database.'`');

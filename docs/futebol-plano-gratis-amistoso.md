@@ -1,5 +1,7 @@
 # Plano Gratis: amistoso e time principal
 
+> Registro historico de entregas anteriores. As mencoes abaixo a posicao oficial e copia automatica ao criar partidas foram superadas. Para as regras atuais, consulte `futebol-competicoes-partidas.md` e `futebol-acesso-jogador-etapa1.md`. O Amistoso atual tem criacao nomeada, encerramento e historico; a escala e preparada explicitamente. O acesso individual do jogador permanece no Start.
+
 - O amistoso externo permanece disponivel no Gratis e no Start, respeitando os limites de competicoes e partidas ja existentes.
 - Seu resumo mostra partidas, resultados e gols, sem o indicador de pontos. Campeonatos continuam com pontos e posicao oficial.
 - Criacao e edicao fixam `lineup_mode=team_roster`, inclusive em POST direto. Os formularios identificam Meu Time principal, sem seletor de modo.

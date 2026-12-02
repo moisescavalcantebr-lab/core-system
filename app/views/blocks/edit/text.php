@@ -10,6 +10,7 @@
     <div class="c-card">
 
         <form method="post" action="/app/actions/pages/block_update.php">
+                    <?= csrf_field() ?>
 
             <input type="hidden" name="page_id" value="<?= $pageId ?>">
             <input type="hidden" name="index" value="<?= $index ?>">

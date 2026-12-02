@@ -8,6 +8,12 @@ final class TrafficApprovalService
 
     public static function ensureSchema(PDO $pdo): void
     {
+        require_once __DIR__ . '/system/CoreSchema.php';
+        CoreSchema::requireTables($pdo, ['content_studio_traffic_approvals']);
+    }
+
+    public static function installSchema(PDO $pdo): void
+    {
         $pdo->exec((string)file_get_contents(dirname(__DIR__).'/database/traffic_approvals.sql'));
     }
 

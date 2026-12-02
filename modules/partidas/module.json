@@ -1,56 +1,74 @@
 {
-    "name": "partidas",
+  "name": "partidas",
+  "label": "Partidas",
+  "description": "Motor de partidas usado pelas competicoes para criar amistosos e jogos vinculados.",
+  "version": "0.11.0",
+  "type": "project",
+  "kind": "addon",
+  "attach_to": [
+    "competicoes"
+  ],
+  "status": "draft",
+  "category": "Esporte",
+  "segments": [
+    "geral",
+    "esporte"
+  ],
+  "recommended_bases": [
+    "futebol"
+  ],
+  "tags": [
+    "partidas",
+    "eventos",
+    "confrontos"
+  ],
+  "menu": {
+    "section": "Gestao",
     "label": "Partidas",
-    "description": "Motor de partidas usado pelas competicoes para criar amistosos e jogos vinculados.",
-    "version": "0.11.0",
-    "type": "project",
-    "kind": "addon",
-    "attach_to": [
-        "competicoes"
-    ],
-    "status": "draft",
-    "category": "Esporte",
-    "segments": [
-        "geral",
-        "esporte"
-    ],
-    "recommended_bases": [
-        "futebol"
-    ],
-    "tags": [
-        "partidas",
-        "eventos",
-        "confrontos"
-    ],
-    "menu": {
-        "section": "Gestao",
-        "label": "Partidas",
-        "url": "/admin/partidas/index.php",
-        "key": "partidas",
-        "order": 5
-    },
-    "database": {
-        "schema": "database/schema.sql",
-        "tables": [
-            "match_events",
-            "matches",
-            "match_confirmations",
-            "match_confirmation_logs",
-            "match_lineup",
-            "match_attendance",
-            "match_agenda_mutex",
-            "live_match_events",
-            "match_lifecycle_logs"
-        ]
-    },
-    "copy": [
-        {
-            "from": "web/admin/partidas",
-            "to": "web/admin/partidas"
-        },
-        {
-            "from": "web/admin/player",
-            "to": "web/admin/player"
-        }
+    "url": "/admin/partidas/index.php",
+    "key": "partidas",
+    "order": 5
+  },
+  "database": {
+    "schema": "database/schema.sql",
+    "tables": [
+      "match_events",
+      "matches",
+      "match_confirmations",
+      "match_confirmation_logs",
+      "match_lineup",
+      "match_attendance",
+      "match_agenda_mutex",
+      "live_match_events",
+      "match_lifecycle_logs",
+      "match_availability_settings",
+      "match_availability_responses"
     ]
+  },
+  "copy": [
+    {
+      "from": "web/admin/partidas",
+      "to": "web/admin/partidas"
+    },
+    {
+      "from": "web/admin/player",
+      "to": "web/admin/player"
+    },
+    {
+      "from": "web/presenca.php",
+      "to": "web/presenca.php"
+    }
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true,
+    "settings_prefixes": [
+      "football_"
+    ],
+    "settings_groups": [
+      "futebol",
+      "football"
+    ]
+  }
 }

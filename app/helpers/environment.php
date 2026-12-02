@@ -50,8 +50,9 @@ function coreEnvironment(): string
         return coreNormalizeEnvironment($fromServer);
     }
 
-    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
-    if ($host === '' || str_contains($host, 'localhost') || str_contains($host, '127.0.0.1') || str_contains($host, '::1')) {
+    // Environment is a deployment decision; a request Host cannot unlock the laboratory.
+    $host = strtolower((string)parse_url((string)coreConfig('app_url', ''), PHP_URL_HOST));
+    if (in_array($host, ['localhost', '127.0.0.1', '[::1]', '::1'], true)) {
         return 'local';
     }
 

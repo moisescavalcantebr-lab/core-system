@@ -47,7 +47,11 @@
       "finance_team_withdrawals",
       "finance_team_withdrawal_history",
       "finance_team_activity_links",
-      "finance_team_payment_proofs"
+      "finance_team_payment_proofs",
+      "finance_team_match_contributions",
+      "finance_team_match_deposits",
+      "finance_team_credit_request_keys",
+      "finance_team_activity_archives"
     ]
   },
   "copy": [
@@ -59,5 +63,17 @@
       "from": "web/admin/player",
       "to": "web/admin/player"
     }
-  ]
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true,
+    "summary_provider": "data/backup_summary.php",
+    "summary_labels": {
+      "cash": "Caixa registrado",
+      "credit": "Créditos dos jogadores",
+      "charges": "Pendências registradas",
+      "withdrawals": "Saques em análise/aprovados"
+    }
+  }
 }

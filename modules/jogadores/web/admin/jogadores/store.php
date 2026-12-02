@@ -32,7 +32,7 @@ if (($nicknameError = playerValidateNickname($nickname)) !== null) {
 $shirtNumber = $_POST['shirt_number'] !== '' ? (int)$_POST['shirt_number'] : null;
 $positionId = $_POST['position_id'] !== '' ? (int)$_POST['position_id'] : null;
 $secondaryPositionId = null;
-$rosterStatus = in_array($_POST['roster_status'] ?? '', ['titular', 'reserva'], true) ? (string)$_POST['roster_status'] : 'titular';
+$rosterStatus = null;
 $birthDate = $_POST['birth_date'] !== '' ? $_POST['birth_date'] : null;
 $dominantFoot = $_POST['dominant_foot'] !== '' ? $_POST['dominant_foot'] : null;
 $status = in_array($_POST['status'] ?? '', ['active', 'inactive'], true) ? $_POST['status'] : 'inactive';

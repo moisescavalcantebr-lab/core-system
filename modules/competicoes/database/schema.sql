@@ -60,12 +60,4 @@ CREATE TABLE IF NOT EXISTS competition_rules (
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO competitions (name, context, type, season, expected_participants, expected_matches, status, starts_at, ends_at, notes)
-SELECT 'Amistoso', 'external', 'friendly', NULL, NULL, NULL, 'active', NULL, NULL, 'Competicao simples para partidas amistosas do plano gratis.'
-WHERE NOT EXISTS (
-    SELECT 1
-    FROM competitions
-    WHERE context = 'external'
-      AND type = 'friendly'
-      AND LOWER(name) = LOWER('Amistoso')
-);
+-- Friendly workspaces are created explicitly by the administrator.

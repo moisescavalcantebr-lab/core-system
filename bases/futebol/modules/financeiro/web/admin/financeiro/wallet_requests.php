@@ -90,7 +90,7 @@ ob_start();
                                         <?php if (($request['status'] ?? '') === 'pending'): ?>
                                             <form action="<?= PROJECT_URL ?>/admin/financeiro/wallet_request_review.php?id=<?= (int)$request['id'] ?>" method="POST" style="display:inline;">
                                                 <?= csrf_field(); ?>
-                                                <input type="hidden" name="action" value="approve"><?php if(financeTeamEnabled()): ?><label>Data recebida</label><input type="date" name="paid_at" class="c-input" required><?php require __DIR__.'/time_account_form.php'; endif; ?>
+                                                <input type="hidden" name="action" value="approve"><?php if(financeTeamEnabled()): ?><label>Valor efetivamente recebido</label><input name="received_amount" type="number" min="0.01" step="0.01" class="c-input" value="<?= htmlspecialchars($request['amount']) ?>" required><label>Observação (obrigatória se o valor for diferente)</label><input name="review_note" class="c-input" maxlength="500"><label><input type="checkbox" name="account_checked" value="1" required> Conferi o depósito na conta.</label><label>Data recebida</label><input type="date" name="paid_at" class="c-input" required><?php require __DIR__.'/time_account_form.php'; endif; ?>
                                                 <button class="c-btn-secondary">Aprovar</button>
                                             </form>
 

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../../app/bootstrap/project_bootstrap.php';
+$presenceHelper=__DIR__.'/partidas/presence_links.php';if(is_file($presenceHelper))require_once $presenceHelper;
 
 /* =========================
 CSRF
@@ -58,4 +59,4 @@ session_regenerate_id(true);
 REDIRECT
 ========================= */
 
-redirect(projectDashboardUrl());
+redirect((function_exists('matchPresenceReturnUrl')?matchPresenceReturnUrl():null)??projectDashboardUrl());

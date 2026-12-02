@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../bootstrap/bootstrap.php';
 
-ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
 csrf_verify();
@@ -14,10 +13,10 @@ csrf_verify();
 |--------------------------------------------------------------------------
 */
 
-$name = trim($_POST['name'] ?? '');
-$email = trim($_POST['email'] ?? '');
-$password = $_POST['password'] ?? '';
-$passwordConfirm = $_POST['password_confirm'] ?? '';
+$name = is_string($_POST['name'] ?? null) ? trim($_POST['name']) : '';
+$email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+$password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+$passwordConfirm = is_string($_POST['password_confirm'] ?? null) ? $_POST['password_confirm'] : '';
 
 /*
 |--------------------------------------------------------------------------
@@ -25,7 +24,7 @@ $passwordConfirm = $_POST['password_confirm'] ?? '';
 |--------------------------------------------------------------------------
 */
 
-if (!$name || !$email || !$password) {
+if (!$name || !$email || !$password || strlen($name) > 100 || strlen($email) > 150) {
     flash('error', 'Preencha todos os campos.');
     redirect('/web/admin/register.php');
 }
@@ -40,8 +39,8 @@ if ($password !== $passwordConfirm) {
     redirect('/web/admin/register.php');
 }
 
-if (strlen($password) < 6) {
-    flash('error', 'Senha deve ter no mínimo 6 caracteres.');
+if (strlen($password) < 6 || strlen($password) > 72) {
+    flash('error', 'Senha deve ter entre 6 e 72 bytes.');
     redirect('/web/admin/register.php');
 }
 

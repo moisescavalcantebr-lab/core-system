@@ -2,12 +2,17 @@
 declare(strict_types=1);
 require_once __DIR__.'/time_charge_helpers.php';
 require_once __DIR__.'/time_match_helpers.php';
+require_once __DIR__.'/time_partida_helpers.php';
+require_once __DIR__.'/time_match_payment_helpers.php';
 require_once __DIR__.'/time_group_helpers.php';
 require_once __DIR__.'/time_treasury_helpers.php';
 require_once __DIR__.'/time_credit_helpers.php';
 require_once __DIR__.'/time_refund_helpers.php';
 require_once __DIR__.'/time_credit_transfer_helpers.php';
 require_once __DIR__.'/time_withdrawal_helpers.php';
+require_once __DIR__.'/time_player_finance_helpers.php';
+require_once __DIR__.'/time_match_cancellation_helpers.php';
+require_once __DIR__.'/time_deletion_helpers.php';
 
 function financeTeamEnsureSchema(PDO $pdo): void
 {
@@ -22,9 +27,9 @@ function financeTeamTracked(PDO $pdo,int $id): bool
     $stmt=$pdo->prepare('SELECT 1 FROM finance_team_history WHERE entry_id=? LIMIT 1');$stmt->execute([$id]);return (bool)$stmt->fetchColumn();
 }
 
-function financeTeamPlayers(PDO $pdo): array
+function financeTeamPlayers(PDO $pdo,bool $includeArchived=false): array
 {
-    return $pdo->query('SELECT id,name,status FROM players ORDER BY name,id')->fetchAll(PDO::FETCH_ASSOC);
+    return $pdo->query('SELECT id,name,status FROM players'.($includeArchived?'':" WHERE status <> 'archived'").' ORDER BY name,id')->fetchAll(PDO::FETCH_ASSOC);
 }
 
 function financeTeamDate(string $value): bool
@@ -40,7 +45,7 @@ function financeTeamParty(PDO $pdo,array $input,?array $existing=null): array
     if($kind==='player'){
         $id=filter_var($input['team_player_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
         if(!$id)throw new DomainException('Selecione um jogador cadastrado no projeto.');
-        $stmt=$pdo->prepare('SELECT id,name FROM players WHERE id=?');$stmt->execute([$id]);$player=$stmt->fetch(PDO::FETCH_ASSOC);
+        $stmt=$pdo->prepare("SELECT id,name FROM players WHERE id=? AND status <> 'archived'".($pdo->inTransaction()?' FOR UPDATE':''));$stmt->execute([$id]);$player=$stmt->fetch(PDO::FETCH_ASSOC);
         if(!$player)throw new DomainException('Jogador nao encontrado neste projeto.');
         $name=trim((string)$player['name']);
         if($existing && ($existing['party_module']??'')==='jogadores' && (int)$existing['party_id']===$id && trim((string)($existing['party_name']??''))!=='')$name=$existing['party_name'];
@@ -119,6 +124,7 @@ function financeTeamNavigationItems(): array
 {
     return [
         'time_cobrancas.php'=>'Cobrancas do elenco',
+        'time_partidas_canceladas.php'=>'Partidas canceladas',
         'time_grupo.php'=>'Rateios',
         'time_creditos.php'=>'Creditos dos jogadores',
         'time_saques.php'=>'Saques',

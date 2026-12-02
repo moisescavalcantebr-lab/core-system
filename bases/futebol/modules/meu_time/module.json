@@ -1,41 +1,53 @@
 {
-    "name":  "meu_time",
-    "label":  "Meu Time",
-    "description":  "Identidade do time, elenco ativo e base para escalações.",
-    "version":  "0.3.5",
-    "type":  "project",
-    "kind":  "main",
-    "status":  "draft",
-    "category":  "Esporte",
-    "segments":  [
-                     "esporte"
-                 ],
-    "recommended_bases":  [
-                              "futebol"
-                          ],
-    "tags":  [
-                 "time",
-                 "elenco",
-                 "identidade"
-             ],
-    "menu":  {
-                 "section":  "Gestao",
-                 "label":  "Meu Time",
-                 "url":  "/admin/meu_time/index.php",
-                 "key":  "meu_time",
-                 "order":  1
-             },
-    "database":  {
-                     "schema":  "database/schema.sql",
-                     "tables":  [
-                                    "team_profile",
-                                    "team_roster"
-                                ]
-                 },
-    "copy":  [
-                 {
-                     "from":  "web/admin/meu_time",
-                     "to":  "web/admin/meu_time"
-                 }
-             ]
+  "name": "meu_time",
+  "label": "Meu Time",
+  "description": "Identidade do time, elenco ativo e base para escalações.",
+  "version": "0.3.5",
+  "type": "project",
+  "kind": "main",
+  "status": "draft",
+  "category": "Esporte",
+  "segments": [
+    "esporte"
+  ],
+  "recommended_bases": [
+    "futebol"
+  ],
+  "tags": [
+    "time",
+    "elenco",
+    "identidade"
+  ],
+  "menu": {
+    "section": "Gestao",
+    "label": "Meu Time",
+    "url": "/admin/meu_time/index.php",
+    "key": "meu_time",
+    "order": 1
+  },
+  "database": {
+    "schema": "database/schema.sql",
+    "tables": [
+      "team_profile",
+      "team_roster"
+    ]
+  },
+  "copy": [
+    {
+      "from": "web/admin/meu_time",
+      "to": "web/admin/meu_time"
+    }
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true,
+    "settings_prefixes": [
+      "team_"
+    ],
+    "settings_groups": [
+      "team",
+      "meu_time"
+    ]
+  }
 }

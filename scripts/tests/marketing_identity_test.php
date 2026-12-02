@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') exit(1);
 require dirname(__DIR__, 2).'/app/helpers/marketing_identity.php';
 require dirname(__DIR__, 2).'/modules/landing_page/web/admin/landing_page/helpers.php';
@@ -15,7 +16,7 @@ function rejects(callable $operation): void
     throw new RuntimeException('Conflito nao foi rejeitado.');
 }
 
-$config = require dirname(__DIR__, 2).'/env/env.production.php';
+$config = coreTestConfig(dirname(__DIR__, 2));
 $db = $config['db'];
 $pdo = new PDO('mysql:host='.$db['host'].';charset=utf8mb4', $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $database = 'test_marketing_identity_'.bin2hex(random_bytes(6));

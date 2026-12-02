@@ -7,9 +7,35 @@
   "status": "draft",
   "kind": "main",
   "category": "Marketing",
-  "segments": ["geral", "servicos", "produtos"],
-  "recommended_bases": ["marketing"],
-  "tags": ["trafego", "campanhas", "briefing"],
-  "menu": {"section": "Gestao", "label": "Trafego", "url": "/admin/trafego/index.php", "key": "trafego", "order": 30},
-  "copy": [{"from": "web/admin/trafego", "to": "web/admin/trafego"}]
+  "segments": [
+    "geral",
+    "servicos",
+    "produtos"
+  ],
+  "recommended_bases": [
+    "marketing"
+  ],
+  "tags": [
+    "trafego",
+    "campanhas",
+    "briefing"
+  ],
+  "menu": {
+    "section": "Gestao",
+    "label": "Trafego",
+    "url": "/admin/trafego/index.php",
+    "key": "trafego",
+    "order": 30
+  },
+  "copy": [
+    {
+      "from": "web/admin/trafego",
+      "to": "web/admin/trafego"
+    }
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true
+  }
 }

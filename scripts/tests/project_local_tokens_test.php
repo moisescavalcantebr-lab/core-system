@@ -20,7 +20,7 @@ class ProjectTokenFailingPDO extends PDO {
         return parent::prepare($query,$options);
     }
 }
-foreach(['futebol','financeiro','cripto'] as $baseSlug){
+foreach(['futebol','financeiro','cripto','marketing'] as $baseSlug){
     $stmt=$pdo->prepare('SELECT id FROM bases WHERE slug=?');$stmt->execute([$baseSlug]);$baseId=(int)$stmt->fetchColumn();
     ptAssert($baseId>0,'Base ausente.');
     $slug='access-check-'.bin2hex(random_bytes(5));$fixture=null;$curl=null;
@@ -32,7 +32,9 @@ foreach(['futebol','financeiro','cripto'] as $baseSlug){
         $insert=$pdo->prepare('INSERT INTO project_access_tokens(project_id,email,token,expires_at,used) VALUES(?,?,?,DATE_ADD(NOW(),INTERVAL ? SECOND),?)');
         $valid=bin2hex(random_bytes(32));$expired=bin2hex(random_bytes(32));$used=bin2hex(random_bytes(32));$wrongOwner=bin2hex(random_bytes(32));
         foreach([[$valid,3600,0,$fixture['owner_email']],[$expired,-3600,0,$fixture['owner_email']],[$used,3600,1,$fixture['owner_email']],[$wrongOwner,3600,0,'other@example.invalid']] as [$token,$seconds,$consumed,$email]) $insert->execute([$fixture['project_id'],$email,$token,$seconds,$consumed]);
-        $bridge=new ProjectLocalAccessTokens($pdo,(int)$fixture['project_id'],$slug,$fixture['db_name'],$baseSlug);
+        $bridgeConfig=CoreDatabaseRoles::bridgeConfig($config,$root.'/projects/'.$slug);
+        $bridgePdo=CoreDatabaseRoles::connect($bridgeConfig);
+        $bridge=new ProjectLocalAccessTokens($bridgePdo,(int)$fixture['project_id'],$slug,$fixture['db_name'],$baseSlug);
         foreach([$expired,$used,$wrongOwner,'invalid-token'] as $token){
             try {$bridge->validate($token);throw new LogicException('Token invalido aceito.');}catch(InvalidArgumentException $e){}
         }
@@ -40,7 +42,7 @@ foreach(['futebol','financeiro','cripto'] as $baseSlug){
             try {(new ProjectLocalAccessTokens($pdo,$pid,$slug,$fixture['db_name'],$base))->validate($valid);throw new LogicException('Outro projeto/base aceito.');}catch(InvalidArgumentException $e){}
         }
         try {new ProjectLocalAccessTokens($pdo,(int)$fixture['project_id'],$slug,'project_other',$baseSlug);throw new LogicException('Outro banco aceito.');}catch(RuntimeException $e){ptAssert(!($e instanceof LogicException),'Outro banco aceito.');}
-        $d=$config['db'];$fail=new ProjectTokenFailingPDO('mysql:host='.$d['host'].';dbname='.$d['name'].';charset=utf8mb4',$d['user'],$d['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+        $d=$bridgeConfig;$fail=new ProjectTokenFailingPDO('mysql:host='.$d['host'].';dbname='.$d['name'].';charset=utf8mb4',$d['user'],$d['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
         try {(new ProjectLocalAccessTokens($fail,(int)$fixture['project_id'],$slug,$fixture['db_name'],$baseSlug))->setPassword($valid,'synthetic-test-password');throw new LogicException('Falha nao simulada.');}catch(PDOException $e){}
         ptAssert((int)$projectPdo->query('SELECT COUNT(*) FROM project_users')->fetchColumn()===0,'Senha escrita sem consumo atomico.');$bridge->validate($valid);
         $curl=curl_init();
@@ -49,7 +51,7 @@ foreach(['futebol','financeiro','cripto'] as $baseSlug){
             curl_setopt($curl,CURLOPT_URL,'https://127.0.0.1/projects/'.$slug.'/web/create-password.php?'.http_build_query(['token'=>$token]));
             if($form!==null){curl_setopt($curl,CURLOPT_POST,true);curl_setopt($curl,CURLOPT_POSTFIELDS,http_build_query($form));}else{curl_setopt($curl,CURLOPT_HTTPGET,true);}
             $body=curl_exec($curl);$code=curl_getinfo($curl,CURLINFO_RESPONSE_CODE);
-            ptAssert(is_string($body)&&!str_contains($body,'Warning')&&!str_contains($body,'Connection refused'),'Aviso ou falha HTTP.');
+            ptAssert(is_string($body)&&!str_contains($body,'Warning')&&!str_contains($body,'Connection refused'),'Falha HTTP: status '.(int)$code.'; transporte '.curl_errno($curl).'; permissao '.(is_string($body)&&str_contains($body,'Permission denied')?'negada':'sem indicio').'.');
             return [$code,$body];
         };
         foreach([$expired,$used,'invalid-token'] as $token) ptAssert($request($token)[0]===403,'Token HTTP indevido.');
@@ -66,10 +68,11 @@ foreach(['futebol','financeiro','cripto'] as $baseSlug){
         if($curl)curl_close($curl);
         if($fixture){
             ptAssert((bool)preg_match('/^access-check-[a-f0-9]{10}$/D',$slug)&&$fixture['db_name']===ProjectProvisioner::projectDatabaseName($slug),'Alvo de limpeza invalido.');
+            $projectCredentials=ProjectDatabaseConfig::load($root.'/projects/'.$slug.'/app/config/database.php',$root.'/projects');
+            ProjectDatabaseService::fromConfig($config)->remove($fixture['db_name'],$projectCredentials,is_file($root.'/projects/'.$slug.'/app/config/core_bridge.php')?CoreDatabaseRoles::privateConfig($root.'/projects/'.$slug.'/app/config/core_bridge.php'):null);
             $pdo->prepare('DELETE FROM project_access_tokens WHERE project_id=?')->execute([$fixture['project_id']]);
             $pdo->prepare('DELETE FROM project_logs WHERE project_id=?')->execute([$fixture['project_id']]);
             $pdo->prepare('DELETE FROM projects WHERE id=? AND slug=?')->execute([$fixture['project_id'],$slug]);
-            $d=$config['project_db'];$server=new PDO('mysql:host='.$d['host'].';charset=utf8mb4',$d['user'],$d['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$server->exec('DROP DATABASE `'.$fixture['db_name'].'`');
             $folder=realpath($root.'/projects/'.$slug);ptAssert($folder!==false&&str_starts_with($folder,realpath($root.'/projects').DIRECTORY_SEPARATOR),'Pasta fora de projects.');
             foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST) as $item){ptAssert(!$item->isLink(),'Link inesperado.');$item->isDir()?rmdir($item->getPathname()):unlink($item->getPathname());}rmdir($folder);
         }

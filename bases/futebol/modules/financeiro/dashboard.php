@@ -42,6 +42,7 @@ $summary['pending_expense'] = (float)($row['pending_expense_total'] ?? 0);
 $balance = $summary['income'] - $summary['expense'] + (financeTeamEnabled()?financeTeamOpeningTotal($pdo):0);
 $pendingBalance = $summary['pending_income'] - $summary['pending_expense'];
 $advancedCategories = financeAdvancedCategoriesEnabled();
+$footballFinance = financeTeamEnabled();
 
 function dashFinanceMonthBuckets(int $count): array
 {
@@ -289,13 +290,13 @@ $expenseSparkline = dashFinanceSparklinePoints($expenseTrend, 120, 42);
 
 ob_start();
 ?>
-<section class="dash-module dash-module--finance">
+<section class="dash-module dash-module--finance <?= $footballFinance?'football-finance-dashboard':'' ?>">
     <div class="dash-module-head">
         <div>
-            <h3>Resumo financeiro</h3>
-            <p>Saldo, movimento pago e pendencias do caixa.</p>
+            <?php if($footballFinance): ?><span class="finance-dashboard-eyebrow">Financeiro</span><h2>Caixa do time</h2><?php else: ?><h3>Resumo financeiro</h3><?php endif; ?>
+            <p>Saldo, entradas, saídas e pendências do caixa.</p>
         </div>
-        <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/index.php">Abrir</a>
+        <a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/index.php"><?= $footballFinance?'Abrir Financeiro':'Abrir' ?></a>
     </div>
 
     <div class="dash-finance-layout">
@@ -439,6 +440,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 <?php
+if($footballFinance)require PROJECT_PATH.'/web/admin/financeiro/dashboard_appearance.php';
 
 return [
     'type' => 'panel',

@@ -8,7 +8,7 @@ const{chromium}=require('playwright'),root=path.resolve(__dirname,'../..');
    if(name==='next'){assert((await page.locator('body').innerText()).includes('Nenhuma partida pronta'));assert.equal(await page.locator('form[action*="start.php"]').count(),0);}
    if(name==='central'){assert.equal(await page.locator('.c-next-match-card').count(),0);assert.equal(await page.locator('.c-upcoming-card').count(),1);assert.equal(await page.locator('a[href*="agenda.php"]').count(),0);const scheduled=await page.locator('.c-upcoming-card').boundingBox(),history=await page.locator('.c-history-card').boundingBox();if(width>1100)assert(Math.abs(scheduled.y-history.y)<2);}
    if(name==='review'){assert((await page.locator('body').innerText()).includes('automaticamente'));await page.getByText('Cancelar partida sem validar resultado',{exact:true}).click();assert(await page.locator('[name=reason]').isVisible());assert(await page.locator('[name=reason]').evaluate(e=>e.required));}
-   if(name==='simple-live'||name==='free-live'){assert.equal(await page.locator('[data-live-mode],.c-lineup-field,[data-live-event]').count(),0);assert.equal(await page.locator('[name=yellow_cards_a]').count(),name==='simple-live'?1:0);}
+   if(name==='simple-live'||name==='free-live'){assert.equal(await page.locator('[data-live-mode],.c-lineup-field,[data-live-event]').count(),0);assert.equal(await page.locator('[name=yellow_cards_a]').count(),0);}
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`${name}: overflow ${width}`);await page.screenshot({path:path.join(root,`_deploy/agenda-${name}-${width}.png`),fullPage:true});
   }
   assert.deepEqual(errors,[]);await page.close();

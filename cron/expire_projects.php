@@ -1,19 +1,12 @@
 <?php
-
-require __DIR__ . '/../app/bootstrap/bootstrap.php';
-
-/* =========================
-EXPIRAR PROJETOS NÃO ATIVADOS
-========================= */
-
-$stmt = $pdo->prepare("
-UPDATE projects
-SET status = 'expired'
-WHERE user_activated = 0
-AND created_at < NOW() - INTERVAL 7 DAY
-AND status = 'pending'
-");
-
-$stmt->execute();
-
-echo "Projetos expirados: " . $stmt->rowCount();
+declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+try {
+    require dirname(__DIR__) . '/app/bootstrap/console.php';
+    $result = (new ProjectLifecycleService($pdo))->process(true);
+    echo json_encode($result, JSON_UNESCAPED_UNICODE) . PHP_EOL;
+    exit($result['failed'] ? 1 : 0);
+} catch (Throwable $e) {
+    fwrite(STDERR, "Não foi possível concluir o processamento de projetos.\n");
+    exit(1);
+}

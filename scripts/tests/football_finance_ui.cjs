@@ -220,7 +220,7 @@ const root=path.resolve(__dirname,'../..');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
    await page.setContent(fs.readFileSync(path.join(root,'_deploy/football-finance-withdrawal-list-preview.html'),'utf8'));
    await page.locator('#newWithdrawal summary').click();
-   await page.locator('#withdrawalPlayer').selectOption('10');
+   await page.locator('#withdrawalPlayer').selectOption('100');
    assert.equal(await page.locator('#withdrawalAmount').getAttribute('max'),'30.00');
    await page.locator('#withdrawalAmount').fill('31');assert.equal(await page.locator('#withdrawalAmount').evaluate(e=>e.checkValidity()),false);
    for(const id of ['withdrawalPix','withdrawalHolder','withdrawalReason'])assert(await page.locator('#'+id).evaluate(e=>e.required));

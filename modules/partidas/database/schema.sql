@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS matches (
     venue VARCHAR(150) NULL,
     round_name VARCHAR(80) NULL,
     status ENUM('scheduled','live','review','finished','canceled') DEFAULT 'scheduled',
+    lineup_confirmed_only TINYINT UNSIGNED NULL DEFAULT NULL,
     lineup_mode enum('team_roster','arrival_order','automatic') NOT NULL DEFAULT 'team_roster',
     match_fee DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     field_type_snapshot VARCHAR(40) NULL,
@@ -145,3 +146,23 @@ CREATE TABLE IF NOT EXISTS live_match_events (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS match_lifecycle_logs(id INT AUTO_INCREMENT PRIMARY KEY,match_id INT NOT NULL,action VARCHAR(32) NOT NULL,actor_user_id INT NULL,details TEXT NULL,created_at DATETIME NOT NULL,INDEX(match_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS match_availability_settings (
+ match_id INT NOT NULL PRIMARY KEY,
+ is_open TINYINT(1) NOT NULL DEFAULT 0,
+ deadline DATETIME NULL,
+ updated_by_user_id INT NOT NULL,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ CONSTRAINT fk_availability_match FOREIGN KEY(match_id) REFERENCES matches(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS match_availability_responses (
+ match_id INT NOT NULL,
+ player_id INT NOT NULL,
+ status ENUM('confirmed','declined') NOT NULL,
+ source ENUM('player','admin') NOT NULL,
+ actor_user_id INT NOT NULL,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ PRIMARY KEY(match_id,player_id),
+ CONSTRAINT fk_response_match FOREIGN KEY(match_id) REFERENCES matches(id) ON DELETE CASCADE,
+ CONSTRAINT fk_response_player FOREIGN KEY(player_id) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

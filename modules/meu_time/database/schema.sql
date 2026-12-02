@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS team_roster (
     player_id INT NOT NULL,
     team_key ENUM('time_1','time_2') NOT NULL DEFAULT 'time_1',
     status ENUM('active','inactive') DEFAULT 'active',
+    selection_role ENUM('starter','reserve') NOT NULL DEFAULT 'starter',
     slot_group VARCHAR(40) NULL,
     slot_index INT NULL,
     field_position_code VARCHAR(20) NULL,

@@ -16,6 +16,9 @@ Options -Indexes
 RewriteEngine On
 RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
 RewriteRule (^|/)_notes(?:/|$) - [F,L,NC]
+RewriteRule (^|/)project\.json$ - [F,L,NC]
+# Uploaded bytes are data, never executable PHP, including double extensions.
+RewriteRule ^web/assets/uploads/.*\.(?:php[0-9]*|phtml|phar)(?:\.|/|$) - [F,L,NC]
 RewriteRule ^(?:projects/[^/]+/)?storage/uploads/avatars/[a-zA-Z0-9_-]+\.(?:png|jpe?g|gif|webp)$ - [L,NC]
 RewriteRule ^projects/[a-zA-Z0-9_-]+/web/storage/uploads/avatars/[a-zA-Z0-9_-]+\.(?:png|jpe?g|gif|webp)$ - [L,NC]
 RewriteRule (^|/)(?:env|storage|docker|cron|docs|scripts|tmp|output|_backups|_deploy)(?:/|$) - [F,L,NC]
@@ -24,3 +27,6 @@ RewriteRule ^(?:bases|modules|vendor)(?:/|$) - [F,L,NC]
 <FilesMatch "(?i)(?:\.(?:sql|log|bak|dump|ini|env|ps1|sh|ya?ml)|composer\.(?:json|lock))$">
     Require all denied
 </FilesMatch>
+
+# Short links for project presence and access requests.
+RewriteRule ^(p|a)/([A-Za-z0-9_-]{22})/?$ web/project-link.php?kind=$1&code=$2 [L]

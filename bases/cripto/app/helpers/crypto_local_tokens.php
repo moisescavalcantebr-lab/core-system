@@ -12,7 +12,7 @@ final class CryptoLocalAccessTokens
     private function access(#[SensitiveParameter] string $token, bool $lock = false): array
     {
         if ($token === '' || strlen($token) > 256) throw new InvalidArgumentException('Token invalido ou expirado.');
-        $stmt = $this->core->prepare("SELECT t.id, t.email, p.owner_name FROM project_access_tokens t JOIN projects p ON p.id=t.project_id JOIN bases b ON b.id=p.base_id WHERE t.token=? AND t.project_id=? AND p.slug=? AND p.status='active' AND b.slug='cripto' AND t.email=p.owner_email AND t.used=0 AND t.expires_at>=NOW()" . ($lock ? ' FOR UPDATE' : ''));
+        $stmt = $this->core->prepare("SELECT t.id, t.email, p.owner_name FROM project_access_tokens t JOIN projects p ON p.id=t.project_id JOIN bases b ON b.id=p.base_id WHERE t.token=? AND t.project_id=? AND p.slug=? AND p.status='active' AND b.slug='cripto' AND t.email=p.owner_email AND t.used=0 AND t.expires_at>=NOW()" . ($lock ? ' FOR UPDATE OF t,p' : ''));
         $stmt->execute([$token, $this->projectId, $this->slug]);
         $access = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$access) throw new InvalidArgumentException('Token invalido ou expirado.');
@@ -59,7 +59,10 @@ function cryptoLocalTokenBridge(array $project): ?CryptoLocalAccessTokens
     $host = strtolower((string)parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
     $local = $environment !== '' ? in_array($environment, ['local','development','laboratory','lab'], true) : in_array($host, ['localhost','127.0.0.1','[::1]'], true);
     if (!$local) return null;
-    $db = $config['db'] ?? [];
+    $roles=$file ? dirname($file,2).'/app/services/system/CoreDatabaseRoles.php' : '';
+    if(is_file($roles))require_once $roles;
+    if(!empty($config['database_roles']['enabled'])&&!class_exists('CoreDatabaseRoles',false))throw new RuntimeException('Integração restrita indisponível.');
+    $db = class_exists('CoreDatabaseRoles',false)?CoreDatabaseRoles::bridgeConfig($config,PROJECT_PATH):($config['db']??[]);
     $projectDb = require APP_PATH . '/config/database.php';
     if (!isset($db['host'], $db['name'], $db['user'], $db['pass']) || $db['host'] !== $projectDb['host']) throw new RuntimeException('Core local indisponivel.');
     $core = new PDO('mysql:host='.$db['host'].';dbname='.$db['name'].';charset=utf8mb4', $db['user'], $db['pass'], [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);

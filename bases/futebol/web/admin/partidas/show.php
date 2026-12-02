@@ -294,10 +294,8 @@ if($match['status']==='canceled'&&!empty($match['cancellation_reason']))echo '<s
             <?php if ((!$isFriendlyMatch||matchAgendaApplies($match)) && ($match['status'] ?? '') !== 'finished' && (!matchAgendaApplies($match)||(!matchAgendaReview($match)&&$match['status']==='scheduled'&&($match['preparation_state']??'none')!=='none'))): ?>
                 <a href="<?= PROJECT_URL ?>/admin/partidas/lineup.php?id=<?= (int)$match['id'] ?>" class="c-btn-secondary">Escalação</a>
             <?php endif; ?>
-            <?php if(!matchAgendaApplies($match)||(!matchAgendaReview($match)&&$match['status']==='scheduled')): ?><form action="<?= PROJECT_URL ?>/admin/partidas/delete.php?id=<?= (int)$match['id'] ?>" method="POST" style="display:inline;" onsubmit="return confirm('Apagar esta partida?');">
-                <?= csrf_field(); ?>
-                <button class="c-btn-secondary">Apagar</button>
-            </form><?php endif; ?>
+            <a href="<?= PROJECT_URL ?>/admin/partidas/delete.php?id=<?= (int)$match['id'] ?>" class="c-btn-secondary">Excluir partida</a>
+            <?php if(in_array($match['status'],['scheduled','live','review'],true)): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/cancel.php?id=<?= (int)$match['id'] ?>">Cancelar partida</a><?php endif; ?>
             <a href="<?= $backUrl ?>" class="c-btn-secondary">Voltar</a>
         </div>
     </div>

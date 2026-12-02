@@ -13,7 +13,7 @@ $favicon = function_exists('getSetting') ? getSetting('favicon') : '';
     
 <title><?= $title ?? 'Admin' ?></title>
 
-<link rel="stylesheet" href="<?= PROJECT_URL ?>/assets/css/core_admin.css">
+<link rel="stylesheet" href="<?= PROJECT_URL ?>/assets/css/core_admin.css?v=<?= (int) filemtime(PUBLIC_PATH . '/assets/css/core_admin.css') ?>">
 
 <?php
 $theme = getSetting('theme') ?: 'dark';

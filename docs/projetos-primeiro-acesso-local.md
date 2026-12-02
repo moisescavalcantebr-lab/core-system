@@ -25,7 +25,7 @@ docker exec app_php php /var/www/html/scripts/tests/project_local_tokens_test.ph
 docker exec app_php php /var/www/html/scripts/tests/project_local_tokens_environment_test.php
 ```
 
-O primeiro teste confere a igualdade dos helpers nas sete bases e cria projetos temporarios pelo ProjectProvisioner para Futebol, Financeiro e Cripto. Verifica formulario HTTP, CSRF, confirmacao de senha, criacao do administrador, expiracao, tokens usados, proprietario incorreto, isolamento de projeto/base/banco, uso unico e rollback de uma falha simulada apos gravar a senha. Nao chama sendAccessEmail. Remove apenas os projetos e bancos temporarios access-check-<hex>.
+O primeiro teste confere a igualdade dos helpers nas sete bases e cria projetos temporarios pelo ProjectProvisioner para Futebol, Financeiro, Cripto e Marketing. Verifica formulario HTTP, CSRF, confirmacao de senha, criacao do administrador, expiracao, tokens usados, proprietario incorreto, isolamento de projeto/base/banco, uso unico e rollback de uma falha simulada apos gravar a senha. Nao chama sendAccessEmail. Remove apenas os projetos e bancos temporarios access-check-<hex>.
 
 O segundo teste usa arquivos isolados e verifica producao, hosts externos e falha fechada de configuracao local invalida, sem banco de dados.
 

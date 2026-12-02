@@ -15,6 +15,12 @@ CREATE TABLE IF NOT EXISTS participants (
     INDEX(whatsapp)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS participant_identifiers (
+ participant_id INT PRIMARY KEY,
+ registration_number VARCHAR(40) NOT NULL,
+ UNIQUE KEY participant_registration_number(registration_number)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT INTO project_settings (setting_key, setting_value, setting_group)
 VALUES
 ('participant_context', 'custom', 'participants'),

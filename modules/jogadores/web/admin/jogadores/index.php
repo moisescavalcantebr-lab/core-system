@@ -15,6 +15,8 @@ $title = 'Jogadores';
 $activeCount = (int)$pdo->query("SELECT COUNT(*) FROM players WHERE status = 'active'")->fetchColumn();
 $inactiveCount = (int)$pdo->query("SELECT COUNT(*) FROM players WHERE status = 'inactive'")->fetchColumn();
 $playerAccessAvailable = playerAccessFeatureEnabled();
+$registrationPending=0;
+if($playerAccessAvailable){try{$registrationPending=(int)$pdo->query("SELECT COUNT(*) FROM player_registration_requests WHERE status='pending'")->fetchColumn();}catch(Throwable $e){$registrationPending=0;}}
 $publicRegistrationEnabled = $playerAccessAvailable && getSetting('player_public_registration_enabled', '0') === '1';
 $publicRegistrationUrl = PROJECT_URL . '/cadastro-jogador.php';
 
@@ -75,6 +77,7 @@ ob_start();
             </a>
 
             <?php if ($playerAccessAvailable): ?>
+                <a href="<?= PROJECT_URL ?>/admin/jogadores/registration_requests.php" class="c-btn-secondary">Solicitações: <?= $registrationPending ?></a>
                 <form action="<?= PROJECT_URL ?>/admin/jogadores/registration_toggle.php" method="POST">
                     <?= csrf_field(); ?>
                     <input type="hidden" name="enabled" value="<?= $publicRegistrationEnabled ? '0' : '1' ?>">

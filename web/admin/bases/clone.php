@@ -1,5 +1,5 @@
 <?php
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -39,6 +39,7 @@ ob_start();
         <?php flash_show(); ?>
 
         <form method="post" action="/app/actions/bases/base_clone_store.php">
+                    <?= csrf_field() ?>
 
             <input type="hidden" name="base_id" value="<?= (int)$base['id'] ?>">
 

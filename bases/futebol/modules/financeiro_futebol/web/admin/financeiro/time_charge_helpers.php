@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/time_match_cancellation_helpers.php';
 
 function financeTeamCents(string $value): int
 {
@@ -33,7 +34,7 @@ function financeTeamChargeAudit(PDO $pdo,int $id,string $action,int $actor,?arra
 
 function financeTeamOutstanding(PDO $pdo,?int $playerId=null): string
 {
-    $received=financeTeamChargeReceivedSql();$sql="SELECT COALESCE(SUM(GREATEST(c.total_amount-$received,0)),0) FROM finance_team_charges c WHERE c.status='open'";
+    $received=financeTeamChargeReceivedSql();$review=financeTeamChargeReviewSql($pdo);$sql="SELECT COALESCE(SUM(GREATEST(c.total_amount-$received,0)),0) FROM finance_team_charges c WHERE c.status='open' AND NOT ($review)";
     $params=[];if($playerId){$sql.=' AND c.beneficiary_player_id=?';$params[]=$playerId;}
     $stmt=$pdo->prepare($sql);$stmt->execute($params);return (string)$stmt->fetchColumn();
 }
@@ -66,6 +67,7 @@ function financeTeamChargeCreate(PDO $pdo,array $input,int $actor): int
 function financeTeamChargeWrite(PDO $pdo,array $party,string $title,int $cents,?int $categoryId,string $dueDate,int $actor,string $key): int
 {
     if(!$pdo->inTransaction()||$actor<=0||$cents<=0)throw new LogicException('Cobranca exige transacao, valor e responsavel.');
+    financeTeamParty($pdo,['team_party_kind'=>'player','team_player_id'=>$party['party_id']]);
     $fingerprint=hash('sha256',json_encode([$actor,$party,$title,$cents,$categoryId,$dueDate],JSON_THROW_ON_ERROR));
     $pdo->prepare('INSERT INTO finance_team_charges(beneficiary_player_id,beneficiary_name,title,total_amount,category_id,due_date,created_by_user_id,creation_key,creation_fingerprint) VALUES(?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)')->execute([$party['party_id'],$party['party_name'],$title,financeTeamDecimal($cents),$categoryId,$dueDate,$actor,$key,$fingerprint]);
     $id=(int)$pdo->lastInsertId();$charge=financeTeamChargeSnapshot($pdo,$id);
@@ -96,6 +98,7 @@ function financeTeamChargePay(PDO $pdo,int $chargeId,array $input,int $actor,?st
             $pdo->commit();return (int)$previous['entry_id'];
         }
         $before=financeTeamChargeSnapshot($pdo,$chargeId);
+        if(financeTeamChargeInReview($pdo,$chargeId))throw new DomainException('Partida cancelada. Confira o depósito como crédito no financeiro.');
         if($before['status']!=='open')throw new DomainException('Cobranca cancelada.');
         $proofId=(int)($input['proof_id']??0);
         if($proofId){

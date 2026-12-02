@@ -1,52 +1,17 @@
 <?php
-
 declare(strict_types=1);
-
-$rootCandidates = [
-    '/var/www/html',
-    dirname(__DIR__, 2),
-];
-
-$root = '';
-foreach ($rootCandidates as $candidate) {
-    if (is_file($candidate . '/env/env.production.php')) {
-        $root = $candidate;
-        break;
-    }
-}
-
-if ($root === '') {
-    $root = dirname(__DIR__, 2);
-}
-
-$envPath = $root . '/env/env.production.php';
-if (!is_file($envPath)) {
-    fwrite(STDERR, "ENV nao encontrado: {$envPath}" . PHP_EOL);
-    exit(1);
-}
-
-$config = require $envPath;
-$db = $config['db'] ?? [];
-
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 try {
-    $pdo = new PDO(
-        'mysql:host=' . ($db['host'] ?? 'db') . ';dbname=' . ($db['name'] ?? 'core') . ';charset=' . ($db['charset'] ?? 'utf8mb4'),
-        (string)($db['user'] ?? 'root'),
-        (string)($db['pass'] ?? 'root'),
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
-
-    $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
-    $settings = $pdo->query("SHOW TABLES LIKE 'core_settings'")->fetchColumn();
-
-    if ($database !== 'core' || $settings !== 'core_settings') {
-        fwrite(STDERR, 'Core incompleto: database=' . (string)$database . ' core_settings=' . (string)$settings . PHP_EOL);
-        exit(1);
-    }
-
-    echo 'Core OK: ' . $database . PHP_EOL;
+    require dirname(__DIR__) . '/bootstrap/console.php';
+    if (version_compare(PHP_VERSION, '8.3.0', '<')) throw new RuntimeException('PHP 8.3 ou superior é necessário.');
+    $status = CoreSchema::tableStatus($pdo);
+    $missing = array_keys(array_filter($status, static fn($exists) => !$exists));
+    if ($missing) throw new RuntimeException('Tabelas ausentes: ' . implode(', ', $missing));
+    $migrations = (new CoreSchemaMigration($pdo, $consoleRoot))->status();
+    $pending = array_keys(array_filter($migrations, static fn($state) => $state !== 'applied'));
+    if ($pending) throw new RuntimeException('Migrações pendentes: ' . implode(', ', $pending) . '. Use migrate_core.php.');
+    echo 'Core OK: ' . count($status) . ' tabelas essenciais; migrações conferidas; PHP ' . PHP_VERSION . PHP_EOL;
 } catch (Throwable $e) {
-    fwrite(STDERR, 'Core ERRO: ' . $e->getMessage() . PHP_EOL);
+    fwrite(STDERR, 'Core: ' . $e->getMessage() . PHP_EOL);
     exit(1);
 }
-

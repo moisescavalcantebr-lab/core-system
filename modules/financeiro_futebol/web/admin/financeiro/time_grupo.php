@@ -24,11 +24,21 @@ try{
 $players=financeTeamPlayers($pdo);
 $categories=$pdo->query("SELECT id,name FROM finance_categories WHERE status='active' AND type IN ('income','both') AND (template_key IS NULL OR template_key<>'team_credit_deposit') ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
 $recent=$pdo->query('SELECT id,title,total_amount,allocation_mode,created_at FROM finance_team_charge_batches ORDER BY id DESC LIMIT 20')->fetchAll(PDO::FETCH_ASSOC);
+$prefillMatch=(int)($_GET['match_id']??0);$prefillPlayers=[];$prefillCategory=0;
+if($prefillMatch&&!$batch&&!$plan){
+    require_once __DIR__.'/time_partida_helpers.php';
+    $valid=false;foreach(financeTeamMatchChoices($pdo)as$m)if((int)$m['id']===$prefillMatch)$valid=true;
+    if(!$valid){http_response_code(404);exit('Partida não encontrada.');}
+    foreach($categories as$c)if(financeTeamMatchCategory($pdo,(int)$c['id'])){$prefillCategory=(int)$c['id'];break;}
+    if(!$prefillCategory){http_response_code(422);exit('Ative a categoria Contribuição para partida antes de criar cobranças vinculadas.');}
+    $requestedPlayers=is_array($_GET['player_ids']??null)?array_values(array_filter($_GET['player_ids'],static fn($v)=>is_scalar($v)&&filter_var($v,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])!==false)):[];
+    foreach($players as$p)if($p['status']==='active'&&in_array((string)$p['id'],array_map('strval',$requestedPlayers),true)&&!financeTeamMatchPlayerPayment($pdo,$prefillMatch,(int)$p['id'])['blocked'])$prefillPlayers[]=(int)$p['id'];
+}
 $title='Cobrancas em grupo';ob_start();
 ?>
 <div class="c-page">
 <?php financeRenderNavigation($pdo, 'time_grupo.php'); ?>
- <div class="c-page-header"><h1 class="c-page-title">Cobrancas em grupo e rateios</h1><div class="c-page-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php">Cobrancas do elenco</a><?php if($batch||$plan): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_grupo.php">Nova selecao</a><?php endif; ?></div></div>
+ <div class="c-page-header"><h1 class="c-page-title">Cobrancas em grupo e rateios</h1><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_partida.php">Consultar pendências por partida</a><div class="c-page-actions"><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php">Cobrancas do elenco</a><?php if($batch||$plan): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/financeiro/time_grupo.php">Nova selecao</a><?php endif; ?></div></div>
  <div class="c-page-content">
  <?php if($plan): ?>
   <section class="c-card" id="teamGroupPreview">
@@ -46,10 +56,10 @@ $title='Cobrancas em grupo';ob_start();
     <button class="c-btn-secondary">Confirmar <?= count($plan['players']) ?> cobrancas</button>
    </form>
   </section>
- <?php elseif($batch): $received=0;$remaining=0;$canceledAmount=0;foreach($items as$item){$paid=financeTeamCents($item['received_amount']);$received+=$paid;if($item['status']==='open')$remaining+=max(0,financeTeamCents($item['total_amount'])-$paid);else $canceledAmount+=financeTeamCents($item['total_amount']);} ?>
+ <?php elseif($batch): $received=0;$remaining=0;$canceledAmount=0;foreach($items as$item){$paid=financeTeamCents($item['received_amount']);$received+=$paid;if($item['status']==='open'&&!financeTeamChargeInReview($pdo,(int)$item['id']))$remaining+=max(0,financeTeamCents($item['total_amount'])-$paid);else $canceledAmount+=financeTeamCents($item['total_amount']);} ?>
   <section class="c-card" id="teamGroupResult">
    <h3><?= htmlspecialchars($batch['title']) ?></h3><p><?= $batch['allocation_mode']==='per_player'?'Valor por jogador':'Rateio do total' ?> · <?= count($items) ?> cobrancas · Previsto: <?= htmlspecialchars($batch['due_date']) ?></p>
-   <?php if(!empty($batch['match_id'])): ?><p><strong>Partida:</strong> <?= htmlspecialchars($batch['match_label']) ?></p><?php endif; ?>
+   <?php if(!empty($batch['match_id'])||!empty($batch['match_label'])): ?><p><strong>Partida:</strong> <?= htmlspecialchars($batch['match_label']) ?><?= !empty($batch['archived_origin'])?' · registro esportivo excluído':'' ?></p><?php endif; ?>
    <p>Total gerado: <strong><?= financeMoney((float)$batch['total_amount']) ?></strong> · Recebido: <strong><?= financeMoney($received/100) ?></strong> · Em aberto: <strong><?= financeMoney($remaining/100) ?></strong></p>
    <?php if($canceledAmount): ?><p>Cobrancas canceladas: <strong><?= financeMoney($canceledAmount/100) ?></strong></p><?php endif; ?>
    <div class="team-group-rows"><?php foreach($items as$item): ?><div class="team-group-item"><div class="team-group-row"><span><?= htmlspecialchars($item['beneficiary_name']) ?></span><strong><?= financeMoney((float)$item['total_amount']) ?></strong></div><p><?= $item['status']==='canceled'?'Cancelada':'Recebido: '.financeMoney((float)$item['received_amount']).(financeTeamCents($item['received_amount'])<financeTeamCents($item['total_amount'])?' · '.financeTeamProofLabel($pdo,(int)$item['id']):'') ?> · <a href="<?= PROJECT_URL ?>/admin/financeiro/time_cobrancas.php?charge_id=<?= (int)$item['id'] ?>">Abrir cobranca</a></p></div><?php endforeach; ?></div>
@@ -63,11 +73,11 @@ $title='Cobrancas em grupo';ob_start();
     <div class="c-form-group"><label for="teamGroupMode">Como calcular</label><select id="teamGroupMode" class="c-input" name="allocation_mode" required><option value="">Selecione</option><option value="per_player">Mesmo valor por jogador</option><option value="split_total">Dividir um valor total</option></select></div>
     <div class="c-form-group"><label for="teamGroupAmount" id="teamGroupAmountLabel">Valor</label><input id="teamGroupAmount" class="c-input" type="number" name="amount" min="0.01" max="9999999999.99" step="0.01" required></div>
     <div class="c-form-group"><label for="teamGroupDue">Data prevista</label><input id="teamGroupDue" class="c-input" type="date" name="due_date" required></div>
-    <div class="c-form-group"><label for="teamGroupCategory">Categoria (opcional)</label><select id="teamGroupCategory" class="c-input" name="category_id"><option value="">Sem categoria</option><?php foreach($categories as$category): ?><option value="<?= (int)$category['id'] ?>"><?= htmlspecialchars($category['name']) ?></option><?php endforeach; ?></select></div>
+    <div class="c-form-group"><label for="teamGroupCategory">Categoria (opcional)</label><select id="teamGroupCategory" class="c-input" name="category_id"><option value="">Sem categoria</option><?php foreach($categories as$category): ?><option value="<?= (int)$category['id'] ?>" <?= (int)$category['id']===$prefillCategory?'selected':'' ?>><?= htmlspecialchars($category['name']) ?></option><?php endforeach; ?></select></div>
    </div>
    <?php $matchEntryForm=false;require __DIR__.'/time_match_form.php'; ?>
    <fieldset class="team-group-players"><legend>Jogadores que receberao a cobranca</legend><p class="c-muted">Selecione de 1 a 30 jogadores.</p><div class="c-page-actions"><button type="button" class="c-btn-secondary" id="teamGroupActive">Selecionar ativos</button><button type="button" class="c-btn-secondary" id="teamGroupClear">Limpar selecao</button></div><p id="teamGroupCount" role="status">0 selecionados</p>
-    <div class="team-group-checks"><?php foreach($players as$player): ?><label><input type="checkbox" name="player_ids[]" value="<?= (int)$player['id'] ?>" data-active="<?= $player['status']==='active'?'1':'0' ?>"><span><?= htmlspecialchars($player['name']) ?><?= $player['status']!=='active'?' (inativo)':'' ?></span></label><?php endforeach; ?></div>
+    <div class="team-group-checks"><?php foreach($players as$player): ?><label><input type="checkbox" name="player_ids[]" value="<?= (int)$player['id'] ?>" <?= in_array((int)$player['id'],$prefillPlayers,true)?'checked':'' ?> data-active="<?= $player['status']==='active'?'1':'0' ?>"><span><?= htmlspecialchars($player['name']) ?><?= $player['status']!=='active'?' (inativo)':'' ?></span></label><?php endforeach; ?></div>
    </fieldset>
    <button class="c-btn-secondary" id="teamGroupPreviewButton" disabled>Conferir distribuicao</button>
   </form>

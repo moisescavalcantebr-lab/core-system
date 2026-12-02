@@ -68,7 +68,7 @@ if ($competitionId > 0) {
 $agendaNew=matchAgendaApplies(['competition_context'=>$competitionContext,'competition_type'=>$competitionType]);
 if($agendaNew)$status='scheduled';
 $ownTeam = matchLineupOwnTeam($pdo);
-if ($agendaNew) $lineupMode = 'team_roster';
+if ($agendaNew) $lineupMode = $competitionContext === 'internal' ? 'automatic' : 'team_roster';
 if ($competitionContext === 'internal' && $competitionType === 'training') {
     if (!teamSecondFormationAllowed() || (int)($ownTeam['formations_count'] ?? 1) !== 2) {
         flash('error', 'Ative os dois times em Meu Time para criar um treino.');
@@ -102,8 +102,11 @@ if ($matchDate !== null) {
     $matchDate = str_replace('T', ' ', $matchDate);
 }
 
+require_once __DIR__.'/contribution_helpers.php';
+try{$contributionInput=matchContributionPrepare($pdo,$_POST);}catch(DomainException $e){flash('error',$e->getMessage());redirect(PROJECT_URL.'/admin/partidas/create.php?competition_id='.$competitionId);}
 matchAgendaLock($pdo);
 try {
+    if($contributionInput!==null)$pdo->query('SELECT id FROM finance_team_mutex WHERE id=1 FOR UPDATE')->fetchColumn();
     $freshCompetition=$pdo->prepare('SELECT status FROM competitions WHERE id=? FOR UPDATE');$freshCompetition->execute([$competitionId]);$freshStatus=$freshCompetition->fetchColumn();if(!$freshStatus||in_array($freshStatus,['finished','canceled'],true))throw new DomainException('Esta competicao esta encerrada ou foi excluida.');
     $matchDate=matchAgendaValidateSchedule($pdo,(string)$matchDate);
     if($status==='scheduled')matchAgendaAssertScheduleCapacity($pdo,$competitionId);
@@ -126,9 +129,10 @@ try {
     ]);
 
     $matchId = (int)$pdo->lastInsertId();
+    if($contributionInput!==null)financeTeamMatchContributionSave($pdo,$matchId,$contributionInput,(int)projectUser()['id']);
     if($status==='live'){$pdo->prepare('UPDATE matches SET started_at=? WHERE id=?')->execute([matchAgendaNow()->format('Y-m-d H:i:s'),$matchId]);}
 
-    if ($competitionContext === 'internal' && $competitionType === 'training') {
+    if (!$agendaNew && $competitionContext === 'internal' && $competitionType === 'training') {
         matchLineupSaveTrainingFieldSnapshot($pdo, $matchId, true);
         matchLineupSyncTrainingSnapshot($pdo, $matchId, true);
     } elseif (!$agendaNew) {

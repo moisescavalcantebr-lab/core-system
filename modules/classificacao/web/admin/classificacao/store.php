@@ -43,11 +43,13 @@ if ($stmt->fetch(PDO::FETCH_ASSOC)) {
     exit('Esta competicao ja possui classificacao.');
 }
 
+if(classificationIsTraining($competition))$fields=array_values(array_unique(array_map('classificationTrainingKey',array_filter($fields,'is_string'))));
 $available = array_keys(classificationFieldsForCompetition($competition));
 $fields = array_values(array_intersect($available, $fields));
-if(classificationIsChampionship($competition)&&!in_array('name',$fields,true))array_unshift($fields,'name');
+if((classificationIsChampionship($competition)||classificationIsTraining($competition))&&!in_array('name',$fields,true))array_unshift($fields,'name');
 if(!$fields){http_response_code(422);exit('Escolha pelo menos um campo valido.');}
-$sortField = in_array($_POST['sort_field'] ?? '', array_merge(['name'], $available), true) ? $_POST['sort_field'] : 'position';
+if(classificationIsTraining($competition)&&is_string($_POST['sort_field']??null))$_POST['sort_field']=classificationTrainingKey($_POST['sort_field']);
+$sortField = in_array($_POST['sort_field'] ?? '', array_merge(['name'], $available), true) ? $_POST['sort_field'] : (classificationIsChampionship($competition)?'points':'position');
 $sortDirection = ($_POST['sort_direction'] ?? '') === 'desc' ? 'desc' : 'asc';
 $status = ($_POST['status'] ?? '') === 'inactive' ? 'inactive' : 'active';
 

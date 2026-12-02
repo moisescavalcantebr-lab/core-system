@@ -34,8 +34,14 @@ if (!is_file($path)) {
     }
 }
 
-$mime = mime_content_type($path) ?: 'application/octet-stream';
+$mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
+if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true) || !@getimagesize($path)) {
+    http_response_code(404);
+    exit;
+}
 
+header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'none'; sandbox");
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . filesize($path));
 header('Cache-Control: public, max-age=31536000');

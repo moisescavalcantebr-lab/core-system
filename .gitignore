@@ -10,6 +10,7 @@
 !/storage/.gitkeep
 /web/assets/uploads/*
 !/web/assets/uploads/.gitkeep
+!/web/assets/uploads/.htaccess
 
 # =========================
 # PROJECTS (instâncias dinâmicas)

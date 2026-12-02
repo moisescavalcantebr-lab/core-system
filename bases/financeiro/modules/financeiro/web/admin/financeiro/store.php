@@ -149,6 +149,7 @@ try {
 if(financeTeamEnabled())financeTeamTransaction($pdo);
 $teamCreatedIds=[];
 try{
+if(financeTeamEnabled() && ($teamParty['party_module']??'')==='jogadores')financeTeamParty($pdo,['team_party_kind'=>'player','team_player_id'=>$teamParty['party_id']]);
 $stmt = $pdo->prepare("
     INSERT INTO finance_entries (category_id, type, title, description, amount, party_type, party_module, party_id, party_name, due_date, paid_at, status, source, payment_method, receipt_path, created_by_user_id, updated_by_user_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

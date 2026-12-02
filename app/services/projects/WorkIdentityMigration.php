@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once dirname(__DIR__,2).'/helpers/base_identity.php';
+require_once __DIR__.'/../system/ProjectDatabaseConfig.php';
 
 final class WorkIdentityMigration
 {
@@ -98,7 +99,7 @@ final class WorkIdentityMigration
                 $resume = json_decode((string)file_get_contents($source.'/.identity-migration.json'),true,512,JSON_THROW_ON_ERROR);
                 if ((int)($resume['project_id'] ?? 0) !== (int)$project['id']) throw new RuntimeException('Marcador de migracao pertence a outro projeto.');
             }
-            $config = require $source.'/app/config/database.php';
+            $config = ProjectDatabaseConfig::load($source.'/app/config/database.php',$this->root.'/projects');
             $projectDb = new PDO('mysql:host='.$config['host'].';dbname='.$config['name'].';charset='.($config['charset'] ?? 'utf8mb4'),$config['user'],$config['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
             require_once $this->path('modules/leituras/web/admin/leituras/helpers.php');
             eqLegacyTablePlan($projectDb);

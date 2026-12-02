@@ -5,13 +5,14 @@ ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../app/bootstrap/project_bootstrap.php';
+$presenceHelper=__DIR__.'/partidas/presence_links.php';if(is_file($presenceHelper))require_once $presenceHelper;
 
 /* =========================
 REDIRECT SE LOGADO
 ========================= */
 
 if (!empty($_SESSION['project_user_id'])) {
-    header('Location: ' . projectDashboardUrl());
+    header('Location: ' . ((function_exists('matchPresenceReturnUrl')?matchPresenceReturnUrl():null)??projectDashboardUrl()));
     exit;
 }
 
@@ -49,6 +50,8 @@ $siteName = function_exists('getSetting') ? getSetting('site_name', $project['na
     </p>
 
     <?php flash_show(); ?>
+    <p class="c-auth-subtitle">Ainda não tem acesso ativo? Solicite acesso ao administrador do time.</p>
+    <?php if(function_exists('matchPresenceReturnUrl')&&matchPresenceReturnUrl()): ?><p class="c-auth-subtitle">Entre com sua conta para continuar a confirmação da partida.</p><?php endif; ?>
 
     <form method="post"
           action="<?= PROJECT_URL ?>/admin/login_action.php"

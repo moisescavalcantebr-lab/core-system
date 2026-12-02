@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -45,7 +45,7 @@ $moduleConfigs = [];
 
 $modulePriceColumns = $pdo->query("SHOW COLUMNS FROM base_module_prices")->fetchAll(PDO::FETCH_COLUMN);
 if (!in_array('settings_json', $modulePriceColumns, true)) {
-    $pdo->exec("ALTER TABLE base_module_prices ADD COLUMN settings_json LONGTEXT NULL AFTER annual_price");
+    throw new RuntimeException('Estrutura pendente. Execute as migrações do Core pela manutenção CLI.');
 }
 
 $configStmt = $pdo->prepare("
@@ -76,7 +76,7 @@ if (is_dir($rootModulesPath)) {
             continue;
         }
 
-        if ($moduleSlug === 'planos' || ($manifest['status'] ?? '') === 'legacy') {
+        if ($moduleSlug === 'planos') {
             continue;
         }
 
@@ -122,40 +122,6 @@ if (is_dir($rootModulesPath)) {
     }
 }
 
-$modules = array_values(array_filter($modules, function(array $module) use ($search, $categoryFilter, $segmentFilter, $stateFilter, $showAvailableModules) {
-    if (!$showAvailableModules && !$module['installed']) {
-        return false;
-    }
-
-    $haystack = strtolower($module['label'] . ' ' . $module['slug'] . ' ' . $module['description'] . ' ' . implode(' ', $module['tags']));
-
-    if ($search !== '' && !str_contains($haystack, strtolower($search))) {
-        return false;
-    }
-
-    if ($categoryFilter !== '' && $module['category'] !== $categoryFilter) {
-        return false;
-    }
-
-    if ($segmentFilter !== '' && !in_array($segmentFilter, $module['segments'], true)) {
-        return false;
-    }
-
-    if ($stateFilter === 'installed' && !$module['installed']) {
-        return false;
-    }
-
-    if ($stateFilter === 'available' && $module['installed']) {
-        return false;
-    }
-
-    return true;
-}));
-
-ksort($categories);
-ksort($segments);
-usort($modules, fn($a, $b) => [$a['display_order'], $a['label']] <=> [$b['display_order'], $b['label']]);
-
 function moduleRecommendedForBase(array $module, string $baseSlug): bool
 {
     $recommendedBases = array_values(array_filter(array_map('strval', $module['recommended_bases'] ?? [])));
@@ -165,27 +131,6 @@ function moduleRecommendedForBase(array $module, string $baseSlug): bool
             in_array('geral', $recommendedBases, true)
             || in_array($baseSlug, $recommendedBases, true)
         );
-}
-
-function moduleVisibleForBase(array $module, string $baseSlug, array $installedModuleSlugs): bool
-{
-    if (moduleRecommendedForBase($module, $baseSlug)) {
-        return true;
-    }
-
-    if (($module['kind'] ?? 'main') !== 'addon') {
-        return false;
-    }
-
-    $attachedModules = array_values(array_filter(array_map('strval', $module['attach_to'] ?? [])));
-
-    foreach ($attachedModules as $attachedModule) {
-        if (in_array($attachedModule, $installedModuleSlugs, true)) {
-            return true;
-        }
-    }
-
-    return false;
 }
 
 function moduleParentSlug(array $module, array $moduleSlugs): string
@@ -203,36 +148,11 @@ function moduleParentSlug(array $module, array $moduleSlugs): string
     return '';
 }
 
-$installedModuleSlugs = array_values(array_map(
-    static fn(array $module): string => (string)$module['slug'],
-    array_filter($modules, static fn(array $module): bool => !empty($module['installed']))
-));
-$moduleSlugs = array_values(array_map(static fn(array $module): string => (string)$module['slug'], $modules));
-$moduleLabels = [];
-foreach ($modules as $moduleForLabel) {
-    $moduleLabels[(string)$moduleForLabel['slug']] = (string)$moduleForLabel['label'];
-}
-
-$modules = array_values(array_filter($modules, fn(array $module) => moduleVisibleForBase($module, (string)$base['slug'], $installedModuleSlugs)));
-usort($modules, function(array $a, array $b) use ($moduleSlugs): int {
-    $groupRank = static function(array $module): int {
-        $kind = ($module['kind'] ?? 'main') === 'addon' ? 'addon' : 'main';
-
-        if (!empty($module['installed'])) {
-            return $kind === 'addon' ? 1 : 0;
-        }
-
-        return $kind === 'addon' ? 3 : 2;
-    };
-
-    $aKind = ($a['kind'] ?? 'main') === 'addon' ? 1 : 0;
-    $bKind = ($b['kind'] ?? 'main') === 'addon' ? 1 : 0;
-    $aParent = moduleParentSlug($a, $moduleSlugs);
-    $bParent = moduleParentSlug($b, $moduleSlugs);
-
-    return [$groupRank($a), $aParent, $aKind, $a['display_order'], $a['label']]
-        <=> [$groupRank($b), $bParent, $bKind, $b['display_order'], $b['label']];
-});
+$moduleSlugs = array_column($modules, 'slug');
+$moduleLabels = array_column($modules, 'label', 'slug');
+require_once APP_PATH . '/helpers/module_catalog.php';
+$catalogView = baseModuleCatalog($modules, $showAvailableModules, ['search'=>$search,'category'=>$categoryFilter,'segment'=>$segmentFilter,'state'=>$stateFilter]);
+$modules = $catalogView['modules'];
 
 function moduleSectionKey(array $module): string
 {
@@ -245,28 +165,6 @@ function moduleSectionKey(array $module): string
     return $kind === 'addon' ? 'available_addon' : 'available_main';
 }
 
-function moduleSectionMeta(string $group): array
-{
-    return match ($group) {
-        'installed_addon' => [
-            'title' => 'Complementos instalados',
-            'description' => 'Addons vinculados aos modulos principais ja ativos.',
-        ],
-        'available_main' => [
-            'title' => 'Principais disponiveis',
-            'description' => 'Recursos centrais que ainda podem ser adicionados.',
-        ],
-        'available_addon' => [
-            'title' => 'Complementos disponiveis',
-            'description' => 'Addons liberados pelos modulos instalados nesta base.',
-        ],
-        default => [
-            'title' => 'Modulos instalados',
-            'description' => 'Arvore principal desta base.',
-        ],
-    };
-}
-
 function moduleItemGroupClass(string $sectionKey): string
 {
     return match ($sectionKey) {
@@ -275,12 +173,6 @@ function moduleItemGroupClass(string $sectionKey): string
         'available_addon' => 'available-addon',
         default => 'main',
     };
-}
-
-$moduleSectionCounts = [];
-foreach ($modules as $moduleForSectionCount) {
-    $moduleSectionKey = moduleSectionKey($moduleForSectionCount);
-    $moduleSectionCounts[$moduleSectionKey] = ($moduleSectionCounts[$moduleSectionKey] ?? 0) + 1;
 }
 
 function moduleCommercialCategoryLabel(string $category): string
@@ -408,7 +300,7 @@ $title = 'Módulos da Base';
 ob_start();
 ?>
 
-<div class="c-page">
+<div class="c-page<?= $laboratoryEnabled ? ' c-module-laboratory' : '' ?>">
 
     <div class="c-page-header">
         <div>
@@ -458,7 +350,7 @@ ob_start();
                 <input type="hidden" name="id" value="<?= (int)$base['id'] ?>">
                 <input type="hidden" name="show" value="available">
 
-                <div style="display:grid; grid-template-columns:minmax(220px, 1fr) 160px 160px 160px; gap:12px;">
+                <div class="c-module-filter-grid">
                     <div class="c-form-group">
                         <label>Buscar</label>
                         <input class="c-input" type="text" name="search" placeholder="Buscar módulo..." value="<?= htmlspecialchars($search) ?>">
@@ -507,24 +399,24 @@ ob_start();
 
             <?php if (empty($modules)): ?>
 
-                <p><?= $showAvailableModules ? 'Nenhum módulo disponível na pasta raiz ' : 'Nenhum módulo instalado nesta base.' ?><?= $showAvailableModules ? '<strong>modules/</strong>.' : '' ?></p>
+                <p><?= $showAvailableModules ? 'Nenhum módulo corresponde aos filtros. Catálogo em ' : 'Nenhum módulo instalado nesta base.' ?><?= $showAvailableModules ? '<strong>modules/</strong>.' : '' ?></p>
 
             <?php else: ?>
 
                 <div class="c-module-list">
-                    <?php $currentModuleGroup = null; ?>
+                    <?php $moduleRows = []; ?>
                     <?php foreach ($modules as $module): ?>
                         <?php
+                            ob_start();
+                            $moduleRetired = in_array($module['status'], ['legacy','deprecated'], true);
                             $moduleSectionKey = moduleSectionKey($module);
                             $moduleGroup = moduleItemGroupClass($moduleSectionKey);
-                            $sectionClass = str_replace('_', '-', $moduleSectionKey);
                             $moduleItemClass = match ($moduleGroup) {
                                 'addon' => 'c-module-item--addon',
                                 'available-addon' => 'c-module-item--available-addon',
                                 'available' => 'c-module-item--available',
                                 default => 'c-module-item--main',
                             };
-                            $sectionMeta = moduleSectionMeta($moduleSectionKey);
                             $formId = 'module-commerce-' . preg_replace('/[^a-z0-9\-_]/', '-', (string)$module['slug']);
                             $panelId = $formId . '-panel';
                             $settings = $module['settings'] ?? [];
@@ -564,17 +456,6 @@ ob_start();
                             $parentModuleLabel = $parentModuleSlug !== '' ? ($moduleLabels[$parentModuleSlug] ?? $parentModuleSlug) : '';
                         ?>
 
-                        <?php if ($currentModuleGroup !== $moduleSectionKey): ?>
-                            <?php $currentModuleGroup = $moduleSectionKey; ?>
-                            <div class="c-module-section c-module-section--<?= htmlspecialchars($sectionClass) ?>">
-                                <div>
-                                    <strong><?= htmlspecialchars($sectionMeta['title']) ?></strong>
-                                    <span><?= htmlspecialchars($sectionMeta['description']) ?></span>
-                                </div>
-                                <span class="c-module-section__count"><?= (int)($moduleSectionCounts[$moduleSectionKey] ?? 0) ?></span>
-                            </div>
-                        <?php endif; ?>
-
                         <div class="c-module-item <?= htmlspecialchars($moduleItemClass) ?>">
                             <div class="c-module-main">
                                 <div>
@@ -583,10 +464,18 @@ ob_start();
                                 </div>
 
                                 <p><?= htmlspecialchars($module['description']) ?></p>
+                                <?php if ($requiredModules): ?>
+                                    <p class="c-module-dependencies">Requer todos: <?= htmlspecialchars(implode(' + ', array_map(static fn(string $slug): string => $moduleLabels[$slug] ?? $slug, $requiredModules))) ?>.
+                                    <?php if ($missingRequiredModules): ?><strong>Falta instalar: <?= htmlspecialchars(implode(', ', array_map(static fn(string $slug): string => $moduleLabels[$slug] ?? $slug, $missingRequiredModules))) ?>.</strong><?php endif; ?></p>
+                                <?php endif; ?>
 
                                 <div class="c-module-badges">
                                     <span class="c-badge c-badge--neutral"><?= htmlspecialchars($module['category']) ?></span>
                                     <span class="c-badge c-badge--neutral">v<?= htmlspecialchars($module['version']) ?></span>
+                                    <?php if ($moduleRetired): ?><span class="c-badge c-badge--warning">Descontinuado</span>
+                                    <?php elseif (moduleRecommendedForBase($module, (string)$base['slug'])): ?><span class="c-badge c-badge--info">Recomendado</span>
+                                    <?php else: ?><span class="c-badge c-badge--neutral">Validar nesta base</span><?php endif; ?>
+                                    <?php if (isset($catalogView['context'][$module['slug']])): ?><span class="c-badge c-badge--neutral">Contexto da relação</span><?php endif; ?>
                                     <?php if (($module['kind'] ?? 'main') === 'addon'): ?>
                                         <span class="c-badge c-badge--info">Acoplável</span>
                                         <?php if ($parentModuleLabel !== ''): ?>
@@ -607,7 +496,7 @@ ob_start();
                                     <?php if ($module['installed']): ?>
                                         <span class="c-badge c-badge--success">Instalado</span>
                                     <?php else: ?>
-                                        <span class="c-badge c-badge--warning">Disponível</span>
+                                        <span class="c-badge c-badge--warning"><?= $moduleRetired ? 'Histórico' : ($missingRequiredModules ? 'Dependências pendentes' : 'Disponível') ?></span>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -628,8 +517,9 @@ ob_start();
                             </div>
 
                             <div class="c-module-actions">
+                                <?php if (!$module['installed'] && $missingRequiredModules): ?><span class="c-module-dependency-status">Instalação bloqueada até atender às dependências.</span><?php endif; ?>
                                 <?php if ($laboratoryEnabled): ?>
-                                    <?php if (!$module['installed'] && !$baseLocked && empty($missingRequiredModules)): ?>
+                                    <?php if (!$module['installed'] && !$moduleRetired && $showAvailableModules && !$baseLocked && empty($missingRequiredModules)): ?>
                                         <form method="post" action="/app/actions/bases/module_install.php" onsubmit="return confirm('Instalar este módulo nesta base?');">
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="base_id" value="<?= (int)$base['id'] ?>">
@@ -666,6 +556,8 @@ ob_start();
                                     <?php if (!$module['installed']): ?>
                                         <?php if ($baseLocked): ?>
                                             <span class="c-module-locked-badge">Base publicada</span>
+                                        <?php elseif ($moduleRetired || !$showAvailableModules): ?>
+                                            <span class="c-module-locked-badge"><?= $moduleRetired ? 'Módulo descontinuado' : 'Use Ver disponíveis para instalar' ?></span>
                                         <?php elseif (!empty($missingRequiredModules)): ?>
                                             <span class="c-module-locked-badge">Requer: <?= htmlspecialchars(implode(', ', $missingRequiredModules)) ?></span>
                                         <?php else: ?>
@@ -792,7 +684,27 @@ ob_start();
                             </div>
                             <?php endif; ?>
                         </div>
+                    <?php $moduleRows[$module['slug']] = ob_get_clean(); endforeach; ?>
+                    <?php
+                    $renderModule = static function(string $slug) use (&$renderModule, $moduleRows, $catalogView, $search, $categoryFilter, $segmentFilter, $stateFilter): void {
+                        echo $moduleRows[$slug];
+                        $children = $catalogView['children'][$slug] ?? [];
+                        if (!$children) return;
+                        $open = $search !== '' || $categoryFilter !== '' || $segmentFilter !== '' || $stateFilter !== '';
+                        echo '<details class="c-module-related"'.($open?' open':'').'><summary>Complementos relacionados <span>'.count($children).'</span></summary><div class="c-module-related-list">';
+                        foreach ($children as $child) $renderModule($child);
+                        echo '</div></details>';
+                    };
+                    ?>
+                    <div class="c-module-section"><div><strong>Módulos principais e complementos</strong><span><?= $showAvailableModules ? 'Catálogo completo para testes. Recomendação não comprova compatibilidade; confira as dependências antes de instalar.' : 'Composição instalada nesta base. Complementos agrupados pelo vínculo principal.' ?></span></div><span class="c-module-section__count"><?= count($modules) ?></span></div>
+                    <?php foreach ($catalogView['roots'] as $slug): ?>
+                        <div class="c-module-family"><?php $renderModule($slug); ?></div>
                     <?php endforeach; ?>
+                    <?php if ($catalogView['legacy']): ?>
+                        <details class="c-module-retired"><summary>Descontinuados e legados · <?= count($catalogView['legacy']) ?></summary><p>Referência histórica. Novas instalações não são oferecidas nesta lista.</p>
+                        <?php foreach ($catalogView['legacy'] as $slug) $renderModule($slug); ?>
+                        </details>
+                    <?php endif; ?>
                 </div>
 
             <?php endif; ?>
@@ -804,6 +716,22 @@ ob_start();
 </div>
 
 <style>
+.c-module-filter-grid{display:grid;grid-template-columns:minmax(220px,1fr) repeat(3,minmax(130px,160px));gap:12px}
+.c-module-family{min-width:0;border:1px solid var(--border-color);border-radius:9px;overflow:hidden}
+.c-module-related{border-top:1px solid var(--border-color);padding:0 12px 12px;min-width:0}
+.c-module-related>summary,.c-module-retired>summary{cursor:pointer;padding:12px 0;font-size:13px;font-weight:600}
+.c-module-related>summary span{font-size:11px;margin-left:6px;opacity:.7}
+.c-module-related-list{display:grid;gap:8px;min-width:0}
+.c-module-related-list .c-module-item{margin-left:0;border-radius:6px}
+.c-module-related-list .c-module-item::before{display:none}
+.c-module-retired{border:1px dashed var(--border-color);padding:0 12px 12px;border-radius:9px}
+.c-module-retired>p,.c-module-dependency-status{font-size:12px;color:var(--text-secondary);line-height:1.5}
+.c-module-dependencies strong{display:block;color:var(--text-primary);margin-top:4px}
+.c-module-laboratory .c-module-item{grid-template-columns:minmax(0,1fr) 160px}
+.c-module-laboratory .c-module-item>.c-module-summary{display:none}
+.c-module-laboratory .c-module-main{overflow-wrap:anywhere}
+@media(max-width:980px){.c-module-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.c-module-filter-grid,.c-module-laboratory .c-module-item{grid-template-columns:1fr}.c-module-related{padding-left:8px;padding-right:8px}}
 .c-module-list {
     display: grid;
     gap: 10px;
@@ -1091,6 +1019,7 @@ ob_start();
 
 <script>
 document.querySelectorAll('[data-module-config]').forEach((button) => {
+    button.dataset.moduleConfigLabel = button.textContent.trim();
     button.addEventListener('click', () => {
         const target = document.getElementById(button.dataset.moduleConfig);
         if (!target) return;
@@ -1102,11 +1031,11 @@ document.querySelectorAll('[data-module-config]').forEach((button) => {
         });
 
         document.querySelectorAll('[data-module-config]').forEach((item) => {
-            item.textContent = 'Editar módulo';
+            item.textContent = item.dataset.moduleConfigLabel;
         });
 
         target.hidden = !willOpen;
-        button.textContent = willOpen ? 'Fechar' : 'Editar módulo';
+        button.textContent = willOpen ? 'Fechar' : button.dataset.moduleConfigLabel;
     });
 });
 

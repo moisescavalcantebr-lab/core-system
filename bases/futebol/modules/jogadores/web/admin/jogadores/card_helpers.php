@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function playerCardFormationLabels(PDO $pdo): ?array
+function playerCardFormationState(PDO $pdo): ?array
 {
     $helper = __DIR__ . '/../meu_time/lineup_helpers.php';
     if (!is_file($helper)) return null;
@@ -15,16 +15,25 @@ function playerCardFormationLabels(PDO $pdo): ?array
         $team = $pdo->query('SELECT * FROM team_profile WHERE id=1')->fetch(PDO::FETCH_ASSOC);
         if (!$team) return null;
         $resolved = teamResolveFormationRoster(teamLoadFormationRoster($pdo), $team);
-        $labels = [];
+        $labels = []; $roles = [];
         foreach ($resolved['teams'] as $key => $formation) {
             $name = trim((string)($team[$key.'_name'] ?? '')) ?: ($key === 'time_1' ? 'Time 1' : 'Time 2');
-            foreach ($formation['players'] as $player) $labels[(int)$player['player_id']] = $name;
+            foreach (['players'=>'Titular','reserves'=>'Reserva'] as $group=>$role) {
+                foreach ($formation[$group] as $player) {
+                    $id=(int)$player['player_id']; $labels[$id]=$name; $roles[$id]=$role;
+                }
+            }
         }
-        return $labels;
+        return ['labels'=>$labels,'roles'=>$roles];
     } catch (PDOException $e) {
         error_log('Player formation labels unavailable: '.$e->getMessage());
         return null;
     }
+}
+
+function playerCardFormationLabels(PDO $pdo): ?array
+{
+    return playerCardFormationState($pdo)['labels'] ?? null;
 }
 
 function playerCardPosition(array $player): string

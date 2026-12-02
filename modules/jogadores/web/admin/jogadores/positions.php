@@ -12,9 +12,7 @@ playerEnsureDefaultPositions($pdo);
 $title = 'Posições';
 $positions = $pdo->query("
     SELECT pp.*,
-        COUNT(p.id) AS active_players,
-        COALESCE(SUM(p.roster_status = 'reserva'), 0) AS reserve_players,
-        COALESCE(SUM(p.roster_status = 'titular' OR p.roster_status IS NULL), 0) AS starter_players
+        COUNT(p.id) AS active_players
     FROM player_positions pp
     LEFT JOIN players p ON p.position_id = pp.id AND p.status = 'active'
     WHERE pp.status = 'active'
@@ -79,9 +77,8 @@ ob_start();
                                     </div>
                                     <?php
                                         $activePlayers = (int)$position['active_players'];
-                                        $reservePlayers = (int)$position['reserve_players'];
-                                        $badgeClass = $activePlayers <= 0 ? 'c-badge--neutral' : ($reservePlayers > 0 ? 'c-badge--warning' : 'c-badge--success');
-                                        $badgeText = $activePlayers <= 0 ? 'Livre' : ($reservePlayers > 0 ? 'Reserva' : 'Titular');
+                                        $badgeClass = $activePlayers <= 0 ? 'c-badge--neutral' : 'c-badge--success';
+                                        $badgeText = $activePlayers <= 0 ? 'Sem jogadores' : $activePlayers . ' cadastrado(s)';
                                     ?>
                                     <span class="c-badge <?= $badgeClass ?>">
                                         <?= $badgeText ?>

@@ -1,0 +1,15 @@
+/* =========================
+CORE ADMIN
+========================= */
+
+/* BASE GLOBAL */
+@import url('./core_base.css');
+
+/* LAYOUT ADMIN */
+@import url('./admin/layout.css');
+
+/* COMPONENTES */
+@import url('./admin/components.css');
+
+/* Shared admin design */
+@import url('./admin/system.css?v=343a6a2647d9');

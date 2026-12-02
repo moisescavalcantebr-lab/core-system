@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') exit(1);
 $root = dirname(__DIR__, 2);
 function cardCheck(bool $ok, string $message): void { if (!$ok) throw new RuntimeException($message); }
@@ -13,7 +14,7 @@ function cardRoute(string $path, array $post = [], int $actor = 1, array $get = 
     cardCheck(!str_contains($out,'Warning:')&&!str_contains($out,'Fatal error:'),'Aviso na rota: '.$out);
     return $out;
 }
-$db = (require $root.'/env/env.production.php')['db'];
+$db = (coreTestConfig($root))['db'];
 $pdo = new PDO('mysql:host='.$db['host'].';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $database = 'test_player_cards_'.bin2hex(random_bytes(5));
 $fixture = sys_get_temp_dir().'/'.$database;
@@ -67,6 +68,11 @@ try {
     require $root.'/modules/jogadores/web/admin/jogadores/positions_helper.php';
     require $root.'/modules/jogadores/web/admin/jogadores/profile_helpers.php';
     $profile=$fixture.'/web/admin/jogadores/show.php';
+    cardCheck(str_contains(cardRoute($profile,[],1,['id'=>1]),'<dt>Situação no elenco</dt><dd>Titular</dd>'),'Perfil nao acompanha titular de Meu Time');
+    cardCheck(str_contains(cardRoute($profile,[],1,['id'=>3]),'<dt>Situação no elenco</dt><dd>Disponível</dd>'),'Sem escalacao valida deve ficar disponivel');
+    $pdo->exec("UPDATE team_roster SET selection_role='reserve' WHERE player_id=1");
+    cardCheck(str_contains(cardRoute($profile,[],1,['id'=>1]),'<dt>Situação no elenco</dt><dd>Reserva</dd>'),'Perfil nao acompanha banco de Meu Time');
+    $pdo->exec("UPDATE team_roster SET selection_role='starter' WHERE player_id=1");
     cardCheck(str_contains(cardRoute($profile,[],2,['id'=>1]),'Acesso negado'),'Cliente acessou perfil administrativo');
     cardCheck(str_contains(cardRoute($profile,[],1,['id'=>99999]),'nao encontrado'),'Perfil inexistente nao recusado');
     $secret=password_hash('synthetic-profile-password',PASSWORD_DEFAULT);
@@ -88,10 +94,13 @@ try {
     cardCheck($participant['nickname']==='Teste'&&$participant['notes']==='Observacao <teste>','Participante nao sincronizado');
     cardCheck(str_contains(cardRoute($profile,$personal,1,['id'=>1]),'outra janela'),'Edicao antiga sobrescreveu cadastro');
     cardCheck($readPlayer()===$updated,'Conflito alterou jogador');
+    $rosterBeforeProfile=$pdo->query('SELECT * FROM team_roster ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
     $roster=['_csrf'=>'test','section'=>'roster','version'=>playerProfileVersion($original,'roster'),'position_id'=>(string)$positions['ZC1'],'shirt_number'=>'40','dominant_foot'=>'left','roster_status'=>'reserva'];
     cardCheck(str_contains(cardRoute($profile,[...$roster,'shirt_number'=>'2'],1,['id'=>1]),'ja esta em uso'),'Camisa duplicada aceita');
     cardCheck(str_contains(cardRoute($profile,[...$roster,'position_id'=>'99999'],1,['id'=>1]),'indisponivel'),'Posicao inexistente aceita');
     cardRoute($profile,$roster,1,['id'=>1]);$changed=$readPlayer();
+    cardCheck($changed['roster_status']===$original['roster_status'],'Perfil alterou situacao legada por campo forjado');
+    cardCheck($pdo->query('SELECT * FROM team_roster ORDER BY id')->fetchAll(PDO::FETCH_ASSOC)===$rosterBeforeProfile,'Perfil alterou escalacao');
     cardCheck((int)$changed['shirt_number']===40&&(int)$changed['position_id']===(int)$positions['ZC1']&&$changed['dominant_foot']==='left','Elenco nao salvo');
     foreach(['name','nickname','birth_date','notes','participant_id','user_id','status'] as $key)cardCheck($changed[$key]===$updated[$key],'Elenco alterou dados pessoais: '.$key);
     cardCheck($readUser()===$user,'Elenco alterou acesso');

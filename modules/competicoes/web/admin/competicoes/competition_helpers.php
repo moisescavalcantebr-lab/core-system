@@ -46,7 +46,7 @@ if (!function_exists('competitionIsDefaultFriendly')) {
     }
 }
 
-/** Friendly/training are permanent team workspaces, not open championship slots. */
+/** Friendly and training keep their existing plan allowance, independent of lifecycle. */
 function competitionOpenCount(PDO $pdo): int
 {
     return (int)$pdo->query("SELECT COUNT(*) FROM competitions WHERE status IN ('draft','active') AND NOT (context='external' AND type='friendly') AND NOT (context='internal' AND type='training')")->fetchColumn();
@@ -56,20 +56,18 @@ function competitionStartingState(array $input): array
 {
     $mode=$input['tracking_start']??'beginning';
     if(!is_string($mode)||!in_array($mode,['beginning','in_progress'],true))throw new InvalidArgumentException('Escolha como deseja iniciar o acompanhamento.');
-    if($mode==='beginning')return ['tracking_start'=>$mode,'initial_points'=>0,'official_position'=>1];
+    if($mode==='beginning')return ['tracking_start'=>$mode,'initial_points'=>0,'official_position'=>null];
     $points=$input['initial_points']??null;
     if(!is_scalar($points)||!preg_match('/^(0|[1-9][0-9]{0,4})$/D',(string)$points))throw new InvalidArgumentException('Informe os pontos atuais entre 0 e 99999.');
-    $position=competitionOfficialPosition($input['official_position']??null);
-    if($position===null)throw new InvalidArgumentException('Informe a posicao atual do time.');
-    return ['tracking_start'=>$mode,'initial_points'=>(int)$points,'official_position'=>$position];
+    return ['tracking_start'=>$mode,'initial_points'=>(int)$points,'official_position'=>null];
 }
 
 function competitionRequireMutable(PDO $pdo,int $id): void
 {
     $q=$pdo->prepare('SELECT type,status FROM competitions WHERE id=?');$q->execute([$id]);$competition=$q->fetch(PDO::FETCH_ASSOC);
     if(!$competition){http_response_code(404);exit('Competicao nao encontrada.');}
-    if($competition['type']==='championship'&&$competition['status']==='finished'){
-        flash('error','Campeonato finalizado fica preservado para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);
+    if(in_array($competition['type'],['championship','training','friendly'],true)&&$competition['status']==='finished'){
+        flash('error','Competicao finalizada fica preservada para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);
     }
 }
 

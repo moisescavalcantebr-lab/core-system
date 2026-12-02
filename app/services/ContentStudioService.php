@@ -5,6 +5,12 @@ final class ContentStudioService
 {
     public static function ensureSchema(PDO $pdo): void
     {
+        require_once __DIR__ . '/system/CoreSchema.php';
+        CoreSchema::requireTables($pdo, ['content_studio_channels', 'content_studio_niches', 'content_studio_personas', 'content_studio_campaigns', 'content_studio_ideas', 'content_studio_scripts', 'content_studio_prompts', 'content_studio_publications', 'content_studio_assets', 'content_studio_metrics']);
+    }
+
+    public static function installSchema(PDO $pdo): void
+    {
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS content_studio_channels (
                 id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

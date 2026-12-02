@@ -11,107 +11,45 @@ $title = 'Meu Perfil';
 
 ob_start();
 ?>
-
-<div class="c-page">
-
-    <div class="c-page-header">
-        <div>
-            <h1 class="c-page-title">Meu Perfil</h1>
-            <p class="c-page-subtitle">Gerencie seus dados e segurança</p>
-        </div>
-    </div>
-
+<div class="c-page c-system-page">
+    <div class="c-page-header"><div><h1 class="c-page-title">Meu Perfil</h1><p class="c-page-subtitle">Gerencie seus dados e a segurança do seu acesso.</p></div></div>
     <div class="c-page-content">
-
         <?php flash_show(); ?>
-
-        <form method="post"
-              action="<?= PROJECT_URL ?>/admin/profile/save.php"
-              enctype="multipart/form-data">
-
+        <form method="post" action="<?= PROJECT_URL ?>/admin/profile/save.php" enctype="multipart/form-data" class="c-form c-system-form">
             <?= csrf_field(); ?>
-
-            <div class="c-profile-grid">
-
-                <!-- DADOS -->
-                <div class="c-card">
-
-                    <h3>Dados Pessoais</h3>
-
-                    <div class="c-form-group">
-                        <label>Nome</label>
-                        <input class="c-input" name="name"
-                               value="<?= htmlspecialchars($user['name']) ?>">
-                    </div>
-
-                    <div class="c-form-group">
-                        <label>Email</label>
-                        <input class="c-input"
-                               value="<?= htmlspecialchars($user['email']) ?>"
-                               disabled>
-                    </div>
-
-                </div>
-
-                <!-- SENHA -->
-                <div class="c-card">
-
-                    <h3>Alterar Senha</h3>
-
-                    <div class="c-form-group">
-                        <label>Nova Senha</label>
-                        <input class="c-input" type="password" name="password">
-                    </div>
-
-                    <div class="c-form-group">
-                        <label>Confirmar Senha</label>
-                        <input class="c-input" type="password" name="confirm_password">
-                    </div>
-
-                </div>
-
-                <!-- AVATAR -->
-                <div class="c-card">
-
-                    <h3>Avatar</h3>
-
-                    <?php if (!empty($user['avatar'])): ?>
-
-                        <div class="c-avatar-preview">
-                            <img src="<?= PROJECT_URL ?>/<?= htmlspecialchars($user['avatar']) ?>"
-                                 style="width:100%;height:100%;border-radius:50%;">
+            <div class="c-system-grid">
+                <div class="c-system-stack">
+                    <section class="c-form-section">
+                        <div class="c-form-section-title"><h2>Dados pessoais</h2><p>Confira como você aparece no projeto.</p></div>
+                        <div class="c-form-grid">
+                            <div class="c-form-group"><label for="profile-name">Nome</label><input class="c-input" id="profile-name" name="name" autocomplete="name" value="<?= htmlspecialchars($user['name'], ENT_QUOTES, 'UTF-8') ?>"></div>
+                            <div class="c-form-group"><label for="profile-email">E-mail</label><input class="c-input" id="profile-email" type="email" autocomplete="email" value="<?= htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8') ?>" disabled><small>O e-mail identifica sua conta de acesso.</small></div>
                         </div>
-
-                    <?php else: ?>
-
-                        <div class="c-avatar-preview">
-                            <?= strtoupper(substr($user['name'], 0, 1)) ?>
+                    </section>
+                    <section class="c-form-section">
+                        <div class="c-form-section-title"><h2>Segurança</h2><p>Deixe os campos em branco para manter a senha atual.</p></div>
+                        <div class="c-form-grid">
+                            <div class="c-form-group"><label for="profile-password">Nova senha</label><input class="c-input" id="profile-password" type="password" name="password" autocomplete="new-password"></div>
+                            <div class="c-form-group"><label for="profile-confirm-password">Confirmar nova senha</label><input class="c-input" id="profile-confirm-password" type="password" name="confirm_password" autocomplete="new-password"></div>
                         </div>
-
-                    <?php endif; ?>
-
-                    <div class="c-form-group">
-                        <input type="file" name="avatar" class="c-input">
-                    </div>
-<?php if (!empty($user['avatar'])): ?>
-    <label style="font-size:12px;">
-        <input type="checkbox" name="remove_avatar"> Remover avatar
-    </label>
-<?php endif; ?>
+                    </section>
                 </div>
-
+                <section class="c-form-section c-system-photo">
+                    <div class="c-form-section-title"><h2>Foto do perfil</h2><p>Uma imagem para identificar sua conta.</p></div>
+                    <div class="c-system-avatar">
+                        <?php if (!empty($user['avatar'])): ?>
+                            <img src="<?= PROJECT_URL ?>/<?= htmlspecialchars($user['avatar'], ENT_QUOTES, 'UTF-8') ?>" alt="Foto do perfil">
+                        <?php else: ?>
+                            <span aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($user['name'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="c-form-group"><label for="profile-avatar">Escolher imagem</label><input type="file" id="profile-avatar" name="avatar" class="c-input" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG ou WebP.</small></div>
+                    <?php if (!empty($user['avatar'])): ?><label class="c-check-label"><input type="checkbox" name="remove_avatar">Remover foto atual</label><?php endif; ?>
+                </section>
             </div>
-
-            <div style="margin-top:20px;">
-                <button class="c-btn-secondary">
-                    Salvar Alterações
-                </button>
-            </div>
-
+            <div class="c-form-actions"><button type="submit" class="c-btn-secondary c-form-save">Salvar alterações</button></div>
         </form>
-
     </div>
-
 </div>
 
 <?php

@@ -1,5 +1,6 @@
 <?php if(!defined('PROJECT_PATH')){http_response_code(404);exit;} ?>
 <style>
+.match-hide-x{position:absolute;top:13px;right:13px;z-index:8;display:flex;align-items:center;gap:4px;font-size:10px;color:#e2fbea;background:#073329df;padding:4px 6px;border-radius:10px;cursor:pointer}.match-hide-x input{margin:0;width:12px;height:12px}.c-lineup-field:has([data-match-hide-x]:checked) .c-lineup-token form{display:none!important}
 :is(.match-preparation-page,.start-lineup-page) .c-lineup-field { height: var(--team-pitch-height, 400px); width: calc(var(--team-pitch-height, 400px) * .75); max-width: 100%; min-height: 0; margin: 0 auto; align-self: center; container-type: inline-size; border: 1px solid #8bc49d99; border-radius: 9px; background-color: #18643d; background-image: radial-gradient(ellipse at 50% 25%, #75c77528, transparent 72%), repeating-linear-gradient(0deg, #ffffff09 0 12.5%, #00000008 12.5% 25%); background-size: auto; box-shadow: inset 0 0 26px #062b3044, 0 5px 18px #0002; }
 :is(.match-preparation-page,.start-lineup-page) .c-lineup-field::after { content: ''; position: absolute; inset: 9px; border: 1px solid #e8ffedb8; border-radius: 2px; pointer-events: none; }
 :is(.match-preparation-page,.start-lineup-page) .c-lineup-field--futsal { background-color: #315f78; }
@@ -93,6 +94,30 @@
 @media(min-width:1101px){.match-preparation-page .c-match-lineup-grid{grid-template-columns:minmax(240px,.46fr) minmax(0,1fr)}.match-preparation-page .c-lineup-presence-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.match-preparation-page .c-lineup-player-card{padding:8px;gap:7px}}
 @media(min-width:801px) and (max-width:1100px){.match-preparation-page .c-lineup-presence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.match-preparation-page .c-lineup-player-card{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.match-preparation-page .agenda-lineup-controls{padding:10px}.match-preparation-page .match-preparation-details{gap:7px}.match-preparation-page .match-preparation-details>div{padding:9px}.match-preparation-page .agenda-actions>form{flex:1 1 140px}.match-preparation-page .agenda-actions button,.match-preparation-page .agenda-actions>a{width:100%;min-height:40px}}
+/* Compact player rows; actions expand inline so the roster never clips a menu. */
+:is(.match-preparation-page,.start-lineup-page) .c-lineup-presence-grid:has(>.lineup-player-row){display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.lineup-player-row{min-width:0;border-bottom:1px solid var(--border-color,#334155)}
+.lineup-player-row:last-child{border-bottom:0}
+.lineup-row-summary{display:flex;align-items:center;gap:10px;padding:10px 4px;min-height:52px;box-sizing:border-box;list-style:none}
+summary.lineup-row-summary{cursor:pointer}
+.lineup-row-summary::-webkit-details-marker,.lineup-field-choice>summary::-webkit-details-marker{display:none}
+.lineup-row-summary>.c-lineup-avatar{flex:0 0 28px}
+.lineup-row-identity{flex:1;min-width:0;display:flex;align-items:center;gap:12px}
+.lineup-row-identity strong{font-size:12px;overflow-wrap:anywhere}
+.lineup-row-identity small{font-size:11px;color:var(--text-secondary,#94a3b8);flex-shrink:0}
+.lineup-row-trigger{flex-shrink:0;display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:34px;padding:0 10px;border:1px solid var(--border-color,#334155);border-radius:7px;font-size:12px;color:var(--text-secondary,#94a3b8)}
+.lineup-player-row[open]>.lineup-row-summary .lineup-row-trigger{border-color:#34d39977;color:var(--text-primary,#e2e8f0);background:#34d3990d}
+.lineup-row-options{display:grid;gap:8px;padding:0 4px 12px 42px;max-width:460px;box-sizing:border-box}
+.lineup-row-options form{margin:0;min-width:0}
+.lineup-row-options .c-btn-secondary,.lineup-field-choice>summary{display:flex;align-items:center;min-height:38px;width:100%;padding:9px 12px;box-sizing:border-box;border:1px solid var(--border-color,#334155);border-radius:7px;background:transparent;color:var(--text-primary,#e2e8f0);font-size:12px;line-height:1.4;white-space:normal;text-align:left;cursor:pointer}
+.lineup-row-options button:disabled{opacity:.5;cursor:not-allowed}
+.lineup-field-choice>summary{list-style:none}
+.lineup-field-choice>summary:after{content:'›';margin-left:auto;font-size:16px}
+.lineup-field-choice[open]>summary:after{content:'⌄'}
+.lineup-row-options .lineup-selection-field{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);padding:10px 0 2px}
+.lineup-selection-field select{min-width:0;max-width:100%;min-height:38px;box-sizing:border-box}
+.lineup-row-summary:focus-visible,.lineup-field-choice>summary:focus-visible{outline:2px solid #34d399;outline-offset:2px;border-radius:7px}
+@media(max-width:800px){.lineup-row-trigger,.lineup-row-options .c-btn-secondary,.lineup-field-choice>summary,.lineup-selection-field select{min-height:42px}.lineup-row-identity{display:grid;gap:3px}.lineup-row-options{padding-left:4px}.lineup-row-summary{padding:10px 4px}}
 </style>
 <script>
 (function(){
@@ -102,11 +127,17 @@
  const groups=[...root.querySelectorAll('[data-lineup-group]')];
  const key='football-lineup-group-'+nav.dataset.lineupTabs;
  function select(value,focus=false){
+  root.querySelectorAll('.lineup-player-row[open]').forEach(row=>row.open=false);
   if(!tabs.some(t=>t.dataset.lineupTab===value))value=tabs[0].dataset.lineupTab;
   tabs.forEach(t=>{const active=t.dataset.lineupTab===value;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;if(active&&focus)t.focus();});
   groups.forEach(g=>{g.hidden=g.dataset.lineupGroup!==value;g.setAttribute('role','tabpanel');g.setAttribute('aria-labelledby','lineup-tab-'+g.dataset.lineupGroup);g.tabIndex=0;});
   try{sessionStorage.setItem(key,value)}catch{}
  }
+ root.querySelectorAll('details.lineup-player-row').forEach(row=>row.addEventListener('toggle',()=>{
+  if(row.open)root.querySelectorAll('.lineup-player-row[open]').forEach(other=>{if(other!==row)other.open=false});
+  else row.querySelectorAll('details[open]').forEach(choice=>choice.open=false);
+ }));
+ root.addEventListener('keydown',event=>{if(event.key==='Escape'){const row=event.target.closest('.lineup-player-row[open]');if(row){row.open=false;row.querySelector('.lineup-row-summary').focus();event.preventDefault();}}});
  let saved;try{saved=sessionStorage.getItem(key)}catch{}
  select(saved);root.classList.add('has-lineup-tabs');nav.hidden=false;
  const fieldToggle=root.querySelector('[data-lineup-field-toggle]');

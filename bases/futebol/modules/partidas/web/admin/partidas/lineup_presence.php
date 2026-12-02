@@ -42,6 +42,10 @@ if (!$stmt->fetchColumn()) {
 redirect(PROJECT_URL . '/admin/partidas/lineup.php?id=' . $matchId);
 }
 
+if($presence==='confirmed'){
+    try{matchLineupAssertEligibleAddition($pdo,$matchId,$playerId);}catch(DomainException $error){if($pdo->inTransaction())$pdo->rollBack();flash('error',$error->getMessage());redirect(PROJECT_URL.'/admin/partidas/lineup.php?id='.$matchId);}
+}
+
 $stmt = $pdo->prepare("
     INSERT INTO match_confirmations (match_id, player_id, status, payment_status, confirmed_at)
     VALUES (?, ?, ?, 'not_required', NOW())
@@ -58,7 +62,9 @@ if ($presence === 'declined') {
     $stmt->execute([$matchId, $playerId]);
     flash('success', 'Jogador marcado fora desta partida.');
 } else {
-    matchLineupAssignConfirmedPlayer($pdo, $matchId, $playerId, null, false);
+    if (!matchAgendaTraining(matchAgendaGet($pdo, $matchId))) {
+        matchLineupAssignConfirmedPlayer($pdo, $matchId, $playerId, null, false);
+    }
     flash('success', 'Jogador confirmado nesta partida.');
 }
 

@@ -37,7 +37,7 @@ function matchAgendaUpcoming(PDO $pdo,int $limit=4):array {
 function matchAgendaNext(PDO $pdo):?array{return matchAgendaUpcoming($pdo,1)[0]??null;}
 function matchAgendaNextReady(PDO $pdo):?array {
     $filter=matchAgendaFree()?" AND c.context='external' AND c.type='friendly'":'';
-    $q=$pdo->prepare("SELECT m.*,c.name AS competition_name,c.context AS competition_context,c.type AS competition_type FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.status='scheduled' AND (m.match_date IS NULL OR m.match_date>?) AND (m.preparation_state='confirmed' OR COALESCE(c.context,'')<>'external' OR COALESCE(c.type,'') NOT IN ('friendly','championship')) {$filter} ORDER BY m.match_date IS NULL,m.match_date,m.id LIMIT 1");$q->execute([matchAgendaCutoff()]);return $q->fetch(PDO::FETCH_ASSOC)?:null;
+    $q=$pdo->prepare("SELECT m.*,c.name AS competition_name,c.context AS competition_context,c.type AS competition_type FROM matches m LEFT JOIN competitions c ON c.id=m.competition_id WHERE m.status='scheduled' AND (m.match_date IS NULL OR m.match_date>?) AND (m.preparation_state='confirmed' OR NOT ((COALESCE(c.context,'')='external' AND COALESCE(c.type,'') IN ('friendly','championship')) OR (COALESCE(c.context,'')='internal' AND COALESCE(c.type,'')='training'))) {$filter} ORDER BY m.match_date IS NULL,m.match_date,m.id LIMIT 1");$q->execute([matchAgendaCutoff()]);return $q->fetch(PDO::FETCH_ASSOC)?:null;
 }
 function matchAgendaRequireNext(PDO $pdo,int $id): void {
     $next=matchAgendaNextReady($pdo);if(!$next||(int)$next['id']!==$id)throw new DomainException('Inicie a primeira partida pronta por ordem de data. Consulte Partidas.');
@@ -61,3 +61,21 @@ function matchAgendaAssertScheduleCapacity(PDO $pdo,int $competitionId,int $exce
 }
 function matchAgendaHasAddon():bool{return defined('PROJECT_PATH')&&is_file(PROJECT_PATH.'/modules/agenda_futebol/module.json')&&is_file(PROJECT_PATH.'/web/admin/agenda/index.php');}
 function matchAgendaManagementHome(int $competitionId=0):string{return matchAgendaHasAddon()?PROJECT_URL.'/admin/agenda/index.php'.($competitionId?'?competition_id='.$competitionId:''):PROJECT_URL.'/admin/competicoes/'.($competitionId?'view.php?id='.$competitionId:'index.php');}
+
+/** Sporting state ends now; money is reviewed separately in Financeiro. */
+function matchAgendaCancel(PDO $pdo,int $id,int $actor,string $reason,int $revision):void{
+ $reason=trim($reason);if($actor<=0||mb_strlen($reason)<3||mb_strlen($reason)>2000)throw new DomainException('Informe a justificativa do cancelamento (3 a 2000 caracteres).');
+ matchAgendaLock($pdo);
+ try{
+  if($pdo->query("SHOW TABLES LIKE 'finance_team_mutex'")->fetchColumn())$pdo->query('SELECT id FROM finance_team_mutex WHERE id=1 FOR UPDATE')->fetchColumn();
+  $q=$pdo->prepare("SELECT id FROM project_users WHERE id=? AND role='ADMIN' AND status='active'");$q->execute([$actor]);if(!$q->fetchColumn())throw new DomainException('Acesso negado.');
+  $match=matchAgendaGet($pdo,$id,true);if(!$match)throw new DomainException('Partida não encontrada.');
+  if($match['status']==='canceled'){$pdo->commit();return;}
+  if(!in_array($match['status'],['scheduled','live','review'],true))throw new DomainException('Partida finalizada exige revisão do resultado antes de cancelar.');
+  matchAgendaAssertPlan($match);
+  if((int)$match['live_revision']!==$revision)throw new DomainException('A partida mudou. Reabra o cancelamento.');
+  $pdo->prepare("UPDATE matches SET status='canceled',preparation_state='none',cancellation_reason=?,canceled_by_user_id=?,canceled_at=?,closed_at=?,live_revision=live_revision+1 WHERE id=?")->execute([$reason,$actor,matchAgendaNow()->format('Y-m-d H:i:s'),matchAgendaNow()->format('Y-m-d H:i:s'),$id]);
+  matchAgendaLog($pdo,$id,'canceled',$actor,['reason'=>$reason,'previous_status'=>$match['status'],'financial_review'=>'separate']);
+  $pdo->commit();
+ }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}

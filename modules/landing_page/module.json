@@ -7,9 +7,22 @@
   "status": "draft",
   "kind": "main",
   "category": "Marketing",
-  "segments": ["geral", "servicos", "infoprodutos", "eventos", "produtos"],
-  "recommended_bases": ["marketing"],
-  "tags": ["landing", "leads", "captura", "campanhas"],
+  "segments": [
+    "geral",
+    "servicos",
+    "infoprodutos",
+    "eventos",
+    "produtos"
+  ],
+  "recommended_bases": [
+    "marketing"
+  ],
+  "tags": [
+    "landing",
+    "leads",
+    "captura",
+    "campanhas"
+  ],
   "menu": {
     "section": "Gestao",
     "label": "Landing Pages",
@@ -37,5 +50,10 @@
       "from": "web/landing_page-lead.php",
       "to": "web/landing_page-lead.php"
     }
-  ]
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true
+  }
 }

@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
 require APP_PATH . '/helpers/auth.php';
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 requireAdmin();
@@ -134,7 +134,7 @@ $checks[]=[
 |--------------------------------------------------------------------------
 */
 
-$coreTables=[ /* mantido igual */ ];
+$coreTables = CoreSchema::TABLES;
 
 $stmt=$pdo->query("SHOW TABLES");
 $dbTables=$stmt->fetchAll(PDO::FETCH_COLUMN);
@@ -143,6 +143,15 @@ $tableStatus=[];
 
 foreach($coreTables as $table){
 $tableStatus[$table]=in_array($table,$dbTables);
+}
+
+$schemaHealthy = false;
+try {
+    $migrationStatus = (new CoreSchemaMigration($pdo, ROOT_PATH))->status();
+    $schemaHealthy = !in_array('pending', $migrationStatus, true);
+    $checks[] = ['label'=>'Migrações do Core','status'=>$schemaHealthy?'OK':'Pendente'];
+} catch (Throwable $e) {
+    $checks[] = ['label'=>'Migrações do Core','status'=>'ERRO'];
 }
 
 /*
@@ -160,6 +169,9 @@ if($exists) $installedTables++;
 
 $systemHealthy = (
 $databaseHealthy &&
+$schemaHealthy &&
+version_compare(PHP_VERSION, '8.3.0', '>=') &&
+$installedTables === $expectedTables &&
 $totalTables > 0 &&
 $badEngine == 0 &&
 $badCharset == 0 &&
@@ -172,7 +184,7 @@ $tablesHealthy = (
     $badCharset == 0
 );
 
-$environmentHealthy = $foldersHealthy && version_compare(PHP_VERSION, '8.0.0', '>=');
+$environmentHealthy = $foldersHealthy && version_compare(PHP_VERSION, '8.3.0', '>=');
 
 $title = 'Sistema';
 

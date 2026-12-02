@@ -69,20 +69,24 @@ if(competitionFreeFriendlyOnly()&&(($competition['context']??'')!=='external'||(
     flash('error','O Plano Gratis permite apenas Amistoso.');redirect(PROJECT_URL.'/admin/competicoes/index.php');
 }
 
-if(($competition['type']??'')==='championship'&&$competition['status']==='finished'){flash('error','Campeonato finalizado fica preservado para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);}
-if(($competition['type']??'')==='championship'&&$status==='finished'){redirect(PROJECT_URL.'/admin/competicoes/finish.php?id='.$id);}
-if (competitionIsDefaultFriendly($competition)) {
-    flash('error', 'O Amistoso padrão não pode ser editado.');
-    redirect(PROJECT_URL . '/admin/competicoes/view.php?id=' . $id);
-}
+if(in_array($competition['type']??'',['championship','training','friendly'],true)&&$competition['status']==='finished'){flash('error','Competicao finalizada fica preservada para consulta.');redirect(PROJECT_URL.'/admin/competicoes/view.php?id='.$id);}
+if(in_array($competition['type']??'',['championship','training','friendly'],true)&&$status==='finished'){redirect(PROJECT_URL.'/admin/competicoes/finish.php?id='.$id);}
 
+if($type==='friendly'&&($competition['type']??'')!=='friendly'){flash('error','Crie um amistoso separado para manter os registros de cada modalidade.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
 $hasRelatedData = competitionRelatedCount($pdo, $id) > 0;
+if(in_array($competition['type']??'', ['friendly','training','championship'], true)||in_array($type, ['friendly','training','championship'], true))$endsAt=$competition['ends_at']??null;
+// A friendly workspace keeps its category and lifecycle when renamed.
+if(($competition['type']??'')==='friendly')$hasRelatedData=true;
+if(!$hasRelatedData&&$type==='training'&&in_array($status,['draft','active'],true)){
+    $q=$pdo->prepare("SELECT COUNT(*) FROM competitions WHERE context='internal' AND type='training' AND status IN ('draft','active') AND id<>?");$q->execute([$id]);
+    if((int)$q->fetchColumn()){flash('error','Ja existe um treino aberto. Finalize ou cancele o treino atual antes de abrir outro.');redirect(PROJECT_URL.'/admin/competicoes/index.php');}
+}
 if (!$hasRelatedData && $context === 'internal' && ($competition['context'] ?? '') !== 'internal' && !competitionTrainingAvailable($pdo)) {
     flash('error', 'Ative os dois times em Meu Time para criar um treino.');
     redirect(PROJECT_URL . '/admin/competicoes/index.php');
 }
 try {
-    $officialPosition = competitionOfficialPosition($_POST['official_position'] ?? ($competition['official_position'] ?? null));
+    $officialPosition = $competition['official_position'] ?? null; // Preserve legacy data; manual position is no longer accepted.
 } catch (InvalidArgumentException $e) {
     flash('error', $e->getMessage());
     redirect(PROJECT_URL . '/admin/competicoes/edit.php?id=' . $id);
@@ -92,7 +96,7 @@ if ($hasRelatedData) {
     $stmt = $pdo->prepare("
         UPDATE competitions
         SET name = ?, season = ?, official_position = ?
-        WHERE id = ?
+        WHERE id = ? AND (type <> 'friendly' OR status NOT IN ('finished','canceled'))
     ");
     $stmt->execute([
         $name,
@@ -104,7 +108,7 @@ if ($hasRelatedData) {
     $stmt = $pdo->prepare("
         UPDATE competitions
         SET name = ?, context = ?, type = ?, season = ?, status = ?, starts_at = ?, ends_at = ?, notes = ?, official_position = ?
-        WHERE id = ?
+        WHERE id = ? AND (type <> 'friendly' OR status NOT IN ('finished','canceled'))
     ");
     $stmt->execute([
         $name,

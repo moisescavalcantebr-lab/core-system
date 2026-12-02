@@ -3,6 +3,8 @@ $competition = $competition ?? [];
 $formAction = $formAction ?? PROJECT_URL . '/admin/competicoes/store.php';
 $submitLabel = $submitLabel ?? 'Salvar Competicao';
 $championshipMode = !empty($championshipMode);
+$trainingMode = !empty($trainingMode);
+$friendlyMode = !empty($friendlyMode) || ($competition['type'] ?? '') === 'friendly';
 
 $context = (string)($competition['context'] ?? 'external');
 $type = (string)($competition['type'] ?? 'tournament');
@@ -10,7 +12,7 @@ $status = (string)($competition['status'] ?? 'active');
 $isChampionship=$championshipMode||$type==='championship';
 $isCreating=empty($competition['id']);
 $trackingStart=(string)($competition['tracking_start']??'beginning');
-$limitedEdit = !empty($hasRelatedData);
+$limitedEdit = !empty($hasRelatedData) || ($friendlyMode && !$isCreating);
 
 $externalTypes = [
     'championship' => 'Campeonato',
@@ -48,7 +50,7 @@ if ($context === 'external' && !array_key_exists($type, $externalTypes)) {
 $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ranking', 'other'];
 ?>
 
-<form action="<?= htmlspecialchars($formAction) ?>" method="POST" class="c-card football-form <?= !competitionFreeFriendlyOnly()?'football-start-competition-form':'' ?>">
+<form action="<?= htmlspecialchars($formAction) ?>" method="POST" class="c-card football-form football-start-competition-form">
     <?= csrf_field(); ?>
 
     <header class="football-form-section-title"><h2>Dados da competição</h2><p>Identificação e período dos jogos.</p></header>
@@ -60,9 +62,9 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
         </div>
 
         <input type="hidden" name="context" id="competitionContext" value="<?= $type==='training'?'internal':'external' ?>">
-        <?php if ($championshipMode): ?><input type="hidden" name="type" value="championship"><?php if($isCreating): ?><input type="hidden" name="status" value="<?= htmlspecialchars($status) ?>"><?php endif; ?><?php endif; ?>
+        <?php if ($championshipMode||$trainingMode||$friendlyMode): ?><input type="hidden" name="type" value="<?= $trainingMode?'training':($friendlyMode?'friendly':'championship') ?>"><?php if($isCreating): ?><input type="hidden" name="status" value="<?= htmlspecialchars($status) ?>"><?php endif; ?><?php endif; ?>
 
-        <?php if (!$championshipMode): ?>
+        <?php if (!$championshipMode&&!$trainingMode&&!$friendlyMode): ?>
             <div class="c-form-group">
                 <label>Tipo</label>
                 <select name="type" class="c-input" id="competitionType" <?= $limitedEdit ? 'disabled' : '' ?>>
@@ -98,7 +100,6 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
         <input type="hidden" name="season" value="<?= htmlspecialchars((string)($competition['season']??'')) ?>">
         <?php if($isChampionship): ?>
         <?php if($isCreating): ?><div class="c-form-group"><label for="tracking-start">Como iniciar o campeonato?</label><select id="tracking-start" name="tracking_start" class="c-input"><option value="beginning">Desde o início</option><option value="in_progress">Campeonato em andamento</option></select></div><?php else: ?><div class="c-form-group"><label>Ponto de partida</label><p><?= $trackingStart==='in_progress'?'Campeonato em andamento':'Desde o início' ?> · <?= (int)($competition['initial_points']??0) ?> ponto(s) iniciais</p></div><?php endif; ?>
-        <div class="c-form-group"><label for="official-position"><?= $isCreating?'Posição inicial do time':'Posição oficial do meu time' ?></label><input id="official-position" type="number" name="official_position" class="c-input" min="1" max="9999" step="1" value="<?= $isCreating?'1':htmlspecialchars((string)($competition['official_position']??'')) ?>" <?= $isCreating?'readonly required':'' ?>></div>
         <?php if($isCreating): ?><div class="c-form-group"><label for="initial-points">Pontuação inicial</label><input id="initial-points" name="initial_points" class="c-input" type="number" min="0" max="99999" step="1" value="0" readonly required><small>Os pontos das partidas conferidas serão somados a esse valor.</small></div><?php endif; ?>
         <?php endif; ?>
 
@@ -110,6 +111,7 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
             <?php endif; ?>
         </div>
 
+        <?php if (!in_array($type, ['friendly','training','championship'], true)): ?>
         <div class="c-form-group">
             <label>Fim</label>
             <input type="date" name="ends_at" class="c-input" value="<?= htmlspecialchars((string)($competition['ends_at'] ?? '')) ?>" <?= $limitedEdit ? 'disabled' : '' ?>>
@@ -117,8 +119,9 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
                 <input type="hidden" name="ends_at" value="<?= htmlspecialchars((string)($competition['ends_at'] ?? '')) ?>">
             <?php endif; ?>
         </div>
+        <?php endif; ?>
 
-        <?php if (!$championshipMode || !$isCreating): ?>
+        <?php if (!$friendlyMode && ((!$championshipMode&&!$trainingMode) || !$isCreating)): ?>
             <div class="c-form-group">
                 <label>Status</label>
                 <select name="status" class="c-input" <?= $limitedEdit ? 'disabled' : '' ?>>
@@ -157,12 +160,12 @@ $seasonTypes = ['championship', 'cup', 'league', 'tournament', 'challenge', 'ran
         <?php endif; ?>
     </div>
 
-    <?php if($isCreating&&!competitionFreeFriendlyOnly()&&is_file(PROJECT_PATH.'/modules/classificacao/module.json')&&is_file(__DIR__.'/../classificacao/fields.php')): require_once __DIR__.'/../classificacao/fields.php'; ?>
+    <?php if($isCreating&&!$trainingMode&&!$friendlyMode&&!competitionFreeFriendlyOnly()&&is_file(PROJECT_PATH.'/modules/classificacao/module.json')&&is_file(__DIR__.'/../classificacao/fields.php')): require_once __DIR__.'/../classificacao/fields.php'; ?>
     <section class="championship-table-setup" id="championshipTableSetup" <?= !$isChampionship?'hidden':'' ?>>
-      <header class="football-form-section-title"><h2>Classificação do Meu Time</h2><p>A tabela acompanha somente o seu time neste campeonato. Os resultados vêm das partidas conferidas.</p></header>
-      <label class="classification-choice"><input type="checkbox" name="create_classification" value="1" id="createClassification"> Adicionar tabela de classificação</label>
+      <header class="football-form-section-title"><h2>Desempenho do Meu Time</h2><p>A tabela acompanha somente o seu time neste campeonato. Os resultados vêm das partidas conferidas.</p></header>
+      <label class="classification-choice"><input type="checkbox" name="create_classification" value="1" id="createClassification"> Adicionar tabela de desempenho</label>
       <fieldset id="classificationInitialFields" hidden disabled><legend>Colunas da tabela</legend><div class="classification-column-options">
-      <?php foreach(classificationFieldsForCompetition(['context'=>'external','type'=>'championship','cards_enabled'=>1])as$key=>$field):if(in_array($key,['group_name','notes'],true))continue; ?><label <?= in_array($key,['yellow_cards','red_cards'],true)?'data-classification-card-column':'' ?>><input type="checkbox" name="classification_fields[]" value="<?= $key ?>" <?= in_array($key,['name','position','points','played','wins','draws','losses','goals_for','goals_against','balance'],true)?'checked':'' ?> <?= $key==='name'?'disabled':'' ?>> <?= htmlspecialchars($field['label']) ?></label><?php endforeach; ?>
+      <?php foreach(classificationFieldsForCompetition(['context'=>'external','type'=>'championship','cards_enabled'=>1])as$key=>$field):if(in_array($key,['group_name','notes'],true))continue; ?><label <?= in_array($key,['yellow_cards','red_cards'],true)?'data-classification-card-column':'' ?>><input type="checkbox" name="classification_fields[]" value="<?= $key ?>" <?= in_array($key,['name','points','played','wins','draws','losses','goals_for','goals_against','balance'],true)?'checked':'' ?> <?= $key==='name'?'disabled':'' ?>> <?= htmlspecialchars($field['label']) ?></label><?php endforeach; ?>
       </div><p>Sem resultados, os indicadores aparecem como “—”. Depois da primeira partida conferida, zero indica que não houve ocorrências.</p></fieldset>
     </section>
     <style>.championship-table-setup{border:1px solid var(--border-color,#334155);border-radius:10px;padding:16px}.championship-table-setup[hidden]{display:none}.classification-column-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.classification-choice,.classification-column-options label{display:flex;gap:8px;align-items:center}.championship-table-setup fieldset{border:0;margin:16px 0 0;padding:0}.championship-table-setup legend{margin-bottom:12px}.championship-table-setup p{font-size:12px;color:var(--text-secondary,#94a3b8)}</style>
@@ -188,8 +191,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const externalNote=document.getElementById('externalNote'),internalNote=document.getElementById('internalNote');
     const syncContext=()=>{const internal=type?type.value==='training':context?.value==='internal';if(context)context.value=internal?'internal':'external';if(externalNote)externalNote.style.display=internal?'none':'';if(internalNote)internalNote.style.display=internal?'':'none';};
     type?.addEventListener('change',syncContext);syncContext();
-    const mode=document.getElementById('tracking-start'),position=document.getElementById('official-position'),points=document.getElementById('initial-points');
-    if(mode&&position&&points){const drafts={position:'',points:''};const syncStart=()=>{const ongoing=mode.value==='in_progress';position.readOnly=!ongoing;points.readOnly=!ongoing;if(ongoing){position.value=drafts.position;points.value=drafts.points;}else{position.value='1';points.value='0';}};mode.addEventListener('change',syncStart);position.addEventListener('input',()=>{if(mode.value==='in_progress')drafts.position=position.value;});points.addEventListener('input',()=>{if(mode.value==='in_progress')drafts.points=points.value;});syncStart();}
+    const mode=document.getElementById('tracking-start'),points=document.getElementById('initial-points');
+    if(mode&&points){let draftPoints='';const syncStart=()=>{const ongoing=mode.value==='in_progress';points.readOnly=!ongoing;points.value=ongoing?draftPoints:'0';};mode.addEventListener('change',syncStart);points.addEventListener('input',()=>{if(mode.value==='in_progress')draftPoints=points.value;});syncStart();}
 });
 </script>
 

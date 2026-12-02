@@ -113,3 +113,47 @@ Cobranças individuais, rateios, créditos, comprovantes e pagamentos continuam 
 O Campeonato registra gols/cartões por jogador e mostra apenas o último evento ativo com opção de desfazer. Durante o jogo, o servidor aceita desfazer somente o último evento ativo; na conferência, os registros continuam disponíveis para correção. Eventos revogados permanecem armazenados. A resposta JSON ao vivo traz somente o último evento, evitando crescimento da tela.
 
 Reservas usam duas colunas. Quando o campeonato permite cartões, dois indicadores do Meu Time aparecem abaixo das reservas. Não há formulário de cartões do adversário nem ajuste agregado manual no Campeonato: cada evento do jogador incrementa o contador da equipe uma vez. O modo Só placar permanece simples. Não há substituições nesta etapa.
+
+## Escolha de reservas na partida
+
+Meu Time configura a quantidade de reservas (0 a 8) e organiza a formação. Os bancos padrão são definidos em Meu Time, separados por formação, e copiados ao preparar a partida.
+
+Na escalação externa, Titulares, Reservas selecionados e Disponíveis ficam separados, inclusive quando um grupo está vazio. Colocar no campo exige uma vaga compatível e respeita a posição escolhida; sem vaga, preserva a seleção anterior. Colocar no banco respeita o limite configurado, libera a vaga de titular e não altera Meu Time. Retirar da convocação devolve o jogador aos disponíveis. Somente os reservas escolhidos são carregados ao preparar ou atualizar a partir de Meu Time, sem completar vagas automaticamente.
+
+As escolhas usam a trava e a transação da preparação, voltam a escalação confirmada para rascunho e ficam bloqueadas após iniciar o jogo. Confirmações existentes preservam dados e vínculos financeiros. Treinos carregam os dois times com seus respectivos bancos.
+
+## Lista compacta da escalação
+
+O elenco externo usa linhas com avatar, nome, posição e o botão Escalar/Ações. Os controles ficam recolhidos por jogador; Colocar no campo abre a escolha de posição, enquanto banco, retirada e ausência seguem os mesmos endpoints e validações. Apenas um jogador fica aberto por vez, Escape fecha as ações e trocar de aba recolhe a seleção. As abas usam Titulares, Banco, Disponíveis e Fora; não há selo Pendente repetido. O limite continua em Configurar Time, sem atalho ou configuração duplicada no elenco da partida.
+
+## Treino no fluxo de preparação
+
+A tela de acompanhamento é única, sem alternância entre Só placar e Placar e campo. Amistoso exibe somente placar e encerramento; Treino e Campeonato exibem automaticamente seus campos, bancos e controles por jogador junto ao placar. A disposição e as configurações atuais dos campos são preservadas nesta unificação. Nenhum resultado ou registro anterior é alterado.
+
+O acompanhamento do Treino usa placar compacto e dois campos maiores em colunas iguais. Em telas largas, os dois bancos ficam entre os campos, separados pelos próprios cards de cada time, sem linha central adicional. Os reservas usam avatares de 36px e ficam sem borda individual; a seleção mantém seu destaque. Em telas menores, ficam abaixo de cada campo; no celular, os times ficam empilhados. A coluna lateral de registros é substituída por uma faixa permanente entre o placar e os campos, no fluxo da página. Sem seleção, mostra orientação e ações desativadas; ao selecionar titular ou reserva, mostra nome/time, Gol e cartões habilitados. O × ou Escape limpa a seleção e desativa as ações sem esconder a faixa. O último registro e Desfazer ficam em uma faixa abaixo dos times. Estilos restritos ao Treino preservam o Campeonato e o Amistoso; regras de registro, revisão e encerramento permanecem iguais.
+
+No acompanhamento do Treino, Placar e campo compartilha o padrão do Campeonato: dois campos, bancos separados em duas colunas, indicadores de cartões por lado, seleção de titular/reserva, registrar gol/cartão e último registro com opção de desfazer. O servidor obtém o lado pela escalação salva, ignora o lado enviado pelo cliente e atualiza o contador correspondente. Cartões seguem a preferência existente de Meu Time. O placar de cada lado não pode ficar abaixo de seus gols por jogador e a conferência exige todos os participantes com eventos ativos, inclusive reservas. Durante o jogo, somente o último evento ativo dos dois lados pode ser desfeito; na conferência, registros anteriores podem ser corrigidos. A revisão otimista e a trava global permanecem. O Amistoso continua com seu placar simples. Não há conversão ou exclusão dos registros anteriores.
+
+Ocultar x fica em cada campo editável e esconde somente os botões de retirada. O menu Autoescalar da preparação permite completar ou remover titulares e banco desta partida, com Time 1, Time 2 ou ambos no Treino e Meu Time em Amistoso/Campeonato. A autoescalação preserva escolhas existentes e usa posições primárias exatas nas vagas do snapshot; jogadores sem posição compatível e os marcados Fora são ignorados. Excedentes de uma posição preenchida podem ir para o banco até o limite de cada lado. Nos dois times, a distribuição prioriza quantidades iguais. A remoção devolve os jogadores aos disponíveis e preserva confirmações, pagamentos e vínculos financeiros. As duas ações usam a trava da preparação, exigem confirmação novamente e ficam bloqueadas após iniciar. Meu Time e o snapshot do campo não são alterados.
+
+A preparação acompanha a apresentação do Campeonato: dois campos iguais à esquerda e elenco compacto à direita no desktop. Os bancos ficam na aba Banco, com dois botões para escolher Time 1 ou Time 2 e sem repetir avatares ao lado dos campos nesta tela. Titulares, Banco, Disponíveis e Fora mostram contagens; o filtro de time afeta os convocados, enquanto disponíveis e fora continuam globais. Os disponíveis excluem todos os jogadores que já estejam no campo ou banco de qualquer time. As ações de um disponível usam o time selecionado como destino inicial. Os dois campos seguem o mesmo tamanho do Campeonato. No celular, Ver campos abre a formação dos dois lados. A prévia confirmada e o acompanhamento ao vivo mantêm seus bancos separados. A alteração é de apresentação, sem modificar a escalação ou Meu Time.
+
+Agendar → preparar → ajustar os dois times e bancos → confirmar → iniciar em Partidas → encerrar → conferir participantes e placar → histórico. O treino passa a usar o mesmo controle de agenda do Campeonato/Amistoso: criar não copia jogadores nem aceita resultado; preparar copia as duas formações e os respectivos bancos de Meu Time. Atualizar a partir de Meu Time substitui somente a escalação desta partida e continua bloqueado por pagamentos vinculados.
+
+Dois campos iguais e bancos separados aparecem na preparação, na prévia confirmada e no modo Placar e campo. O elenco compacto é agrupado por time, disponíveis e fora. Cada jogador pode mudar de time, posição ou banco; campo exige vaga compatível e banco respeita o limite de cada lado. Falhas preservam a seleção anterior. Alterar invalida a confirmação, não modifica Meu Time e fica bloqueado após iniciar. Confirmar exige ao menos um titular ativo em cada time.
+
+Somente treinos confirmados entram na fila de início. Ao encerrar, o placar permanece em conferência; titulares vêm marcados e reservas precisam ser marcados se jogaram. A classificação individual é recalculada somente na finalização. Escalações, nomes e resultados antigos permanecem preservados; não há migração de dados ou de tabelas nesta adaptação. Testes isolados: football_tracking_test.php com football_training_cases.php, football_championship_test.php e football_training_ui.cjs.
+
+
+## Área do jogador — primeira etapa
+
+Acesso de consulta a partir do Start: Início, partidas/convocações publicadas, competições/histórico, financeiro próprio e perfil limitado a foto e senha. A política e o visual ficam em Meu Time (`player_access.php` e `player_appearance.php`), reutilizados pelas rotas dos addons. As consultas não preparam escalação nem reconstroem classificação. Endereços antigos de confirmação, resultados e escalação são compatíveis sem reativar ações antigas. Ver `docs/futebol-acesso-jogador-etapa1.md` para escopo, testes e sincronização. Não há mudança na autenticação central nem ampliação do papel FINANCE.
+
+
+## Contribuição por partida e crédito do jogador
+
+A partida permite configurar Sem contribuição ou Valor fixo por jogador, usando o Pix do time salvo como referência daquela partida. Ao responder Vou, o jogador recebe uma cobrança vinculada à partida; reconfirmações reaproveitam o vínculo. Configurar uma contribuição para jogadores já confirmados gera somente os recebíveis faltantes, sem alterar caixa ou escalação.
+
+O jogador pode usar explicitamente crédito confirmado, complementar o restante por Pix e enviar comprovante privado pela própria partida. A conferência administrativa registra o depósito uma única vez como crédito recebido e aplica até o restante da cobrança; o excedente permanece disponível. Comprovantes não liberam crédito antes da conferência. Valores reservados para saque não podem ser usados. Consultas mostram depósito aplicado, crédito usado, restante e histórico, inclusive depois de uma desistência.
+
+Consulte `docs/futebol-contribuicao-credito-jogador.md` para os controles, migração e testes.

@@ -22,7 +22,7 @@ function projectUser(): ?array
         'id' => $_SESSION['project_user_id']
     ]);
 
-    return $stmt->fetch(PDO::FETCH_ASSOC);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 function requireProjectAuth(): void
 {
@@ -32,6 +32,11 @@ function requireProjectAuth(): void
     }
 
     $user = projectUser();
+    if(!$user || ($user['status'] ?? '') !== 'active') {
+        unset($_SESSION['project_user_id']);
+        header('Location: ' . PROJECT_URL . '/admin/login.php');
+        exit('Acesso indisponível. Entre novamente.');
+    }
     $currentFile = basename($_SERVER['PHP_SELF']);
 
     if ($user && (int)($user['must_change_password'] ?? 0) === 1 && !in_array($currentFile, ['change-password.php', 'change-password-save.php', 'logout.php'], true)) {

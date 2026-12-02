@@ -27,7 +27,7 @@ $agendaEditing=matchAgendaEditGuard($pdo,$matchId);
 if ($id > 0) {
     $stmt = $pdo->prepare("DELETE FROM match_lineup WHERE id = ?");
     $stmt->execute([$id]);
-    flash('success', 'Jogador removido da escalação.');
+    flash('success', 'Jogador retirado da convocação e devolvido aos disponíveis.');
 }
 
 if($agendaEditing&&$pdo->inTransaction())$pdo->commit();

@@ -2,15 +2,27 @@
   "name": "participantes",
   "label": "Participantes",
   "description": "Cadastro universal de participantes para projetos com usuarios vinculados.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "participant_access": "required",
   "type": "project",
   "kind": "main",
   "status": "draft",
   "category": "Gestao",
-  "segments": ["geral", "esporte", "igreja", "loja", "financeiro"],
-  "recommended_bases": ["geral"],
-  "tags": ["participantes", "usuarios", "cadastro"],
+  "segments": [
+    "geral",
+    "esporte",
+    "igreja",
+    "loja",
+    "financeiro"
+  ],
+  "recommended_bases": [
+    "geral"
+  ],
+  "tags": [
+    "participantes",
+    "usuarios",
+    "cadastro"
+  ],
   "menu": {
     "section": "Gestao",
     "label": "Participantes",
@@ -20,7 +32,8 @@
   "database": {
     "schema": "database/schema.sql",
     "tables": [
-      "participants"
+      "participants",
+      "participant_identifiers"
     ]
   },
   "copy": [
@@ -36,5 +49,20 @@
       "from": "web/cadastro-participante-store.php",
       "to": "web/cadastro-participante-store.php"
     }
-  ]
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true,
+    "settings_prefixes": [
+      "participant_"
+    ],
+    "settings_defaults": [
+      {
+        "key": "participant_public_registration_enabled",
+        "value": "0",
+        "group": "participants"
+      }
+    ]
+  }
 }

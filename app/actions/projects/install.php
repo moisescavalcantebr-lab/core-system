@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -15,7 +15,7 @@ csrf_verify();
 ========================= */
 
 $id     = (int)($_POST['id'] ?? 0);
-$dbName = trim($_POST['db_name'] ?? '');
+$dbName = is_string($_POST['db_name']??null)?trim($_POST['db_name']):'';
 
 if (!$id || !$dbName) {
     die('Dados inválidos.');
@@ -47,13 +47,10 @@ if (empty($project['base_slug'])) {
    CONFIG DO CORE (ENV)
 ========================= */
 
-$coreConfig      = require ROOT_PATH . '/env/env.production.php';
-$projectDbConfig = $coreConfig['project_db'];
-
-$host    = $projectDbConfig['host'];
-$user    = $projectDbConfig['user'];
-$pass    = $projectDbConfig['pass'];
-$charset = $projectDbConfig['charset'];
+$projectRoot=PROJECTS_PATH.'/'.$project['slug'];
+if(!preg_match('/^[a-z0-9-]{3,60}$/D',(string)$project['slug'])||$dbName!==ProjectProvisioner::projectDatabaseName($project['slug'])||!preg_match('/^[a-z0-9-]+$/D',(string)$project['base_slug']))die('Projeto ou banco fora do padrão gerenciado.');
+$createdAccount=false;$projectCredentials=null;
+$databases=ProjectDatabaseService::fromConfig($config);
 
 /* =========================
    TESTAR CONEXÃO
@@ -61,12 +58,16 @@ $charset = $projectDbConfig['charset'];
 
 try {
 
-    $dsn = "mysql:host={$host};dbname={$dbName};charset={$charset}";
-    $projectPdo = new PDO($dsn, $user, $pass, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-    ]);
+    if(is_file($projectRoot.'/app/config/database.php')){
+        $databases->migrate($projectRoot,PROJECTS_PATH,$dbName);
+        $projectCredentials=ProjectDatabaseConfig::load($projectRoot.'/app/config/database.php',PROJECTS_PATH);
+    }else{
+        $projectCredentials=$databases->createAccount($dbName);$createdAccount=true;
+    }
+    $projectPdo=ProjectDatabaseService::connect($projectCredentials);
 
 } catch (Throwable $e) {
+    if($createdAccount&&is_array($projectCredentials))$databases->discard($projectCredentials['user']);
     die('Erro ao conectar no banco. Verifique se o banco foi criado.');
 }
 
@@ -77,6 +78,7 @@ try {
 $schemaPath = BASES_PATH . '/' . $project['base_slug'] . '/app/database/schema.sql';
 
 if (!file_exists($schemaPath)) {
+    if($createdAccount)$databases->discard($projectCredentials['user']);
     die('Schema da base não encontrado.');
 }
 
@@ -85,21 +87,13 @@ $schemaSql = file_get_contents($schemaPath);
 try {
     $projectPdo->exec($schemaSql);
 } catch (Throwable $e) {
-    die('Erro ao executar schema: ' . $e->getMessage());
+    if($createdAccount)$databases->discard($projectCredentials['user']);
+    die('Erro ao executar schema. Confira o provisionamento.');
 }
 
 /* =========================
    CRIAR database.php
 ========================= */
-
-$configContent = "<?php
-return [
-    'host' => '{$host}',
-    'name' => '{$dbName}',
-    'user' => '{$user}',
-    'pass' => '{$pass}',
-    'charset' => '{$charset}'
-];";
 
 $configPath = PROJECTS_PATH . '/' . $project['slug'] . '/app/config/database.php';
 
@@ -107,7 +101,8 @@ if (!is_dir(dirname($configPath))) {
     mkdir(dirname($configPath), 0755, true);
 }
 
-file_put_contents($configPath, $configContent);
+ProjectDatabaseService::writeConfig($projectRoot,$projectCredentials);
+if(!empty($config['database_roles']['enabled']))$databases->installBridge($projectRoot,$config['db']['name'],$dbName);
 
 /* =========================
    GARANTIR ESTRUTURA DE PASTAS

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require dirname(__DIR__, 3) . '/app/bootstrap/bootstrap.php';
@@ -66,7 +66,7 @@ function baseSyncCleanOldFiles(string $baseDir, string $projectDir): void
         $projectFile = $projectDir . '/' . $file;
         $baseFile = $baseDir . '/' . $file;
 
-        if (str_contains($projectFile, 'database.php') || str_contains($projectFile, 'project.json')) {
+        if (str_contains($projectFile, 'database.php') || str_contains($projectFile, 'project.json') || str_ends_with(str_replace('\\', '/', $projectFile), '/app/config/core_bridge.php')) {
             continue;
         }
 
@@ -165,7 +165,7 @@ function baseSyncFolder(string $source, string $dest, array &$stats): void
         $sourceFile = $source . '/' . $file;
         $destFile = $dest . '/' . $file;
 
-        if (str_contains($destFile, 'database.php') || str_contains($destFile, 'project.json')) {
+        if (str_contains($destFile, 'database.php') || str_contains($destFile, 'project.json') || str_ends_with(str_replace('\\', '/', $destFile), '/app/config/core_bridge.php')) {
             continue;
         }
 
@@ -374,9 +374,8 @@ function baseSyncProjectDatabaseConnection(array $project): ?PDO
         return null;
     }
 
-    $dbConfig = require $configPath;
-
     try {
+        $dbConfig = ProjectDatabaseConfig::load($configPath,PROJECTS_PATH);
         return new PDO(
             "mysql:host={$dbConfig['host']};dbname={$dbConfig['name']};charset={$dbConfig['charset']}",
             $dbConfig['user'],

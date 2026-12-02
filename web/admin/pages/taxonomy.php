@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -58,6 +58,7 @@ ob_start();
             <div class="c-card">
                 <h3>Nova categoria</h3>
                 <form method="post" action="/app/actions/pages/taxonomy_save.php" class="c-taxonomy-form">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="kind" value="category">
                     <div class="c-form-group">
                         <label>Nome</label>
@@ -70,6 +71,7 @@ ob_start();
             <div class="c-card">
                 <h3>Nova subcategoria</h3>
                 <form method="post" action="/app/actions/pages/taxonomy_save.php" class="c-taxonomy-form">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="kind" value="subcategory">
                     <div class="c-form-group">
                         <label>Categoria</label>
@@ -109,6 +111,7 @@ ob_start();
                         <tr>
                             <td>
                                 <form method="post" action="/app/actions/pages/taxonomy_save.php" class="c-taxonomy-inline-form">
+                    <?= csrf_field() ?>
                                     <input type="hidden" name="kind" value="category">
                                     <input type="hidden" name="id" value="<?= (int)$category['id'] ?>">
                                     <input class="c-input" name="name" value="<?= htmlspecialchars((string)$category['name']) ?>" required maxlength="100">
@@ -119,7 +122,7 @@ ob_start();
                             <td><span class="c-badge c-badge--neutral"><?= (int)$category['total_posts'] ?></span></td>
                             <td style="text-align:right;">
                                 <?php if ((int)$category['total_posts'] === 0): ?>
-                                    <a class="c-btn-danger btn-sm" href="/app/actions/pages/taxonomy_delete.php?kind=category&id=<?= (int)$category['id'] ?>" onclick="return confirm('Excluir esta categoria?');">Excluir</a>
+                                    <form method="post" action="/app/actions/pages/taxonomy_delete.php" class="c-inline-form" style="display:inline; margin:0" onsubmit="return confirm('Excluir esta categoria?');"><?= csrf_field() ?><input type="hidden" name="kind" value="category"><input type="hidden" name="id" value="<?= (int)$category['id'] ?>"><button type="submit" class="c-btn-danger btn-sm">Excluir</button></form>
                                 <?php else: ?>
                                     <span class="c-badge c-badge--warning">Em uso</span>
                                 <?php endif; ?>
@@ -151,7 +154,8 @@ ob_start();
                         <?php $subFormId = 'subcategory-form-' . (int)$subcategory['id']; ?>
                         <tr>
                             <td>
-                                <form id="<?= htmlspecialchars($subFormId) ?>" method="post" action="/app/actions/pages/taxonomy_save.php"></form>
+                                <form id="<?= htmlspecialchars($subFormId) ?>" method="post" action="/app/actions/pages/taxonomy_save.php">
+                    <?= csrf_field() ?></form>
                                 <input form="<?= htmlspecialchars($subFormId) ?>" type="hidden" name="kind" value="subcategory">
                                 <input form="<?= htmlspecialchars($subFormId) ?>" type="hidden" name="id" value="<?= (int)$subcategory['id'] ?>">
                                 <select form="<?= htmlspecialchars($subFormId) ?>" class="c-input" name="category_id" required>
@@ -171,7 +175,7 @@ ob_start();
                             <td><span class="c-badge c-badge--neutral"><?= (int)$subcategory['total_posts'] ?></span></td>
                             <td style="text-align:right;">
                                 <?php if ((int)$subcategory['total_posts'] === 0): ?>
-                                    <a class="c-btn-danger btn-sm" href="/app/actions/pages/taxonomy_delete.php?kind=subcategory&id=<?= (int)$subcategory['id'] ?>" onclick="return confirm('Excluir esta subcategoria?');">Excluir</a>
+                                    <form method="post" action="/app/actions/pages/taxonomy_delete.php" class="c-inline-form" style="display:inline; margin:0" onsubmit="return confirm('Excluir esta subcategoria?');"><?= csrf_field() ?><input type="hidden" name="kind" value="subcategory"><input type="hidden" name="id" value="<?= (int)$subcategory['id'] ?>"><button type="submit" class="c-btn-danger btn-sm">Excluir</button></form>
                                 <?php else: ?>
                                     <span class="c-badge c-badge--warning">Em uso</span>
                                 <?php endif; ?>

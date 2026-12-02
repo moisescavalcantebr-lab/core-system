@@ -2,7 +2,6 @@
 
 require __DIR__ . '/../app/bootstrap/bootstrap.php';
 
-ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
 /* =========================
@@ -24,6 +23,9 @@ PREVIEW
 $preview = isset($_GET['preview']);
 
 if($preview){
+    require_once APP_PATH . '/helpers/auth.php';
+    requireAdmin();
+    header('Cache-Control: no-store, private');
 
     $stmt = $pdo->prepare("
         SELECT *

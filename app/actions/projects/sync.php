@@ -1,5 +1,5 @@
 <?php
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -8,7 +8,7 @@ require APP_PATH . '/helpers/auth.php';
 requireAdmin();
 csrf_verify();
 
-$projectId = (int)$_POST['id'];
+$projectId = (int)($_POST['id'] ?? 0);
 
 /* =========================
    BUSCAR PROJETO
@@ -35,164 +35,17 @@ if (!is_dir($basePath)) {
     die('Base do projeto não encontrada.');
 }
 
-/* =========================
-   FUNÇÃO: LIMPAR ARQUIVOS ANTIGOS
-========================= */
-
-function cleanOldFiles($baseDir, $projectDir)
-{
-    if (!is_dir($projectDir)) return;
-
-    $files = scandir($projectDir);
-
-    foreach ($files as $file) {
-
-        if ($file === '.' || $file === '..') continue;
-
-        $projFile = $projectDir . '/' . $file;
-        $baseFile = $baseDir . '/' . $file;
-
-        // ignorar arquivos sensíveis
-        if (str_contains($projFile, 'database.php')) continue;
-        if (str_contains($projFile, 'project.json')) continue;
-
-        if (!file_exists($baseFile)) {
-
-            if (is_file($projFile)) {
-                @chmod($projFile, 0644);
-                @unlink($projFile);
-            }
-
-            if (is_dir($projFile)) {
-                // remove pasta vazia
-                @rmdir($projFile);
-            }
-        }
-
-        // recursivo
-        if (is_dir($projFile) && is_dir($baseFile)) {
-            cleanOldFiles($baseDir . '/' . $file, $projectDir . '/' . $file);
-        }
-    }
+$baseRoot = realpath(BASES_PATH);
+$projectRoot = realpath(PROJECTS_PATH);
+$realBase = realpath($basePath);
+$realProject = realpath($projectPath);
+if (!$baseRoot || !$projectRoot || !$realBase || !$realProject
+    || !str_starts_with($realBase, $baseRoot . DIRECTORY_SEPARATOR)
+    || !str_starts_with($realProject, $projectRoot . DIRECTORY_SEPARATOR)) {
+    http_response_code(400); exit('Caminho de sincronização inválido.');
 }
-
-function syncEnsureWritableTarget(string $destFile, array &$stats): bool
-{
-    $destDir = dirname($destFile);
-
-    if (!is_dir($destDir)) {
-        if (!@mkdir($destDir, 0755, true) && !is_dir($destDir)) {
-            $stats['failed'][] = $destDir . ' (sem permissao para criar pasta)';
-            return false;
-        }
-    }
-
-    @chmod($destDir, 0755);
-
-    if (file_exists($destFile)) {
-        @chmod($destFile, 0644);
-
-        if (!is_writable($destFile)) {
-            $stats['failed'][] = $destFile . ' (sem permissao de escrita)';
-            return false;
-        }
-    } elseif (!is_writable($destDir)) {
-        $stats['failed'][] = $destDir . ' (sem permissao de escrita)';
-        return false;
-    }
-
-    return true;
-}
-
-function syncCopyFile(string $sourceFile, string $destFile, array &$stats): void
-{
-    if (!syncEnsureWritableTarget($destFile, $stats)) {
-        return;
-    }
-
-    $tmpFile = $destFile . '.sync_tmp';
-
-    @unlink($tmpFile);
-
-    if (!@copy($sourceFile, $tmpFile)) {
-        $stats['failed'][] = $destFile . ' (falha ao preparar copia)';
-        @unlink($tmpFile);
-        return;
-    }
-
-    @chmod($tmpFile, 0644);
-
-    if (!@rename($tmpFile, $destFile)) {
-        if (!@copy($tmpFile, $destFile)) {
-            $stats['failed'][] = $destFile . ' (falha ao substituir arquivo)';
-            @unlink($tmpFile);
-            return;
-        }
-
-        @unlink($tmpFile);
-    }
-
-    $stats['copied']++;
-}
-
-/* =========================
-   FUNÇÃO: SINCRONIZAR
-========================= */
-
-function syncFolder($source, $dest, array &$stats)
-{
-    if (!is_dir($source)) return;
-
-    if (!is_dir($dest)) {
-        if (!mkdir($dest, 0755, true) && !is_dir($dest)) {
-            $stats['failed'][] = $dest;
-            return;
-        }
-    }
-
-    $files = scandir($source);
-
-    foreach ($files as $file) {
-
-        if ($file === '.' || $file === '..') continue;
-
-        $sourceFile = $source . '/' . $file;
-        $destFile   = $dest . '/' . $file;
-
-        // ignorar arquivos sensíveis
-        if (str_contains($destFile, 'database.php')) continue;
-        if (str_contains($destFile, 'project.json')) continue;
-
-        if (is_dir($sourceFile)) {
-
-            syncFolder($sourceFile, $destFile, $stats);
-
-        } else {
-
-            // copia apenas se não existe ou foi alterado
-            if (!file_exists($destFile) || md5_file($sourceFile) !== md5_file($destFile)) {
-                syncCopyFile($sourceFile, $destFile, $stats);
-            }
-        }
-    }
-}
-
-/* =========================
-   EXECUTAR SYNC
-========================= */
-
-// 1. limpar arquivos antigos
-cleanOldFiles($basePath . '/app', $projectPath . '/app');
-cleanOldFiles($basePath . '/web', $projectPath . '/web');
-
-// 2. copiar novos/alterados
-$syncStats = [
-    'copied' => 0,
-    'failed' => [],
-];
-
-syncFolder($basePath . '/app', $projectPath . '/app', $syncStats);
-syncFolder($basePath . '/web', $projectPath . '/web', $syncStats);
+try { $syncStats = ProjectFileSync::synchronize($basePath, $projectPath); }
+catch (Throwable $e) { flash('error', 'Sincronização recusada. Confira os caminhos e permissões.'); redirect('/web/admin/projects/view.php?id=' . $projectId); }
 
 /* =========================
    ATUALIZAR VERSÃO
@@ -201,17 +54,16 @@ syncFolder($basePath . '/web', $projectPath . '/web', $syncStats);
 $baseConfigPath = $basePath . '/project.json';
 $projectConfigPath = $projectPath . '/project.json';
 
-if (file_exists($baseConfigPath) && file_exists($projectConfigPath)) {
+if (!$syncStats['failed'] && file_exists($baseConfigPath) && file_exists($projectConfigPath)) {
 
     $baseConfig = json_decode(file_get_contents($baseConfigPath), true);
     $projectConfig = json_decode(file_get_contents($projectConfigPath), true);
 
-    $projectConfig['version'] = $baseConfig['version'] ?? '1.0';
-
-    file_put_contents(
-        $projectConfigPath,
-        json_encode($projectConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
-    );
+    try {
+        if (!is_array($baseConfig) || !is_array($projectConfig)) throw new RuntimeException('Metadados inválidos.');
+        $projectConfig['version'] = $baseConfig['version'] ?? '1.0';
+        writeModuleFile($projectConfigPath, json_encode($projectConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    } catch (Throwable $e) { $syncStats['failed'][] = 'project.json'; }
 }
 
 /* =========================
@@ -236,5 +88,8 @@ $pdo->prepare("
    REDIRECT
 ========================= */
 
-header("Location: /web/admin/projects/view.php?id={$projectId}&synced=1");
+flash($syncStats['failed'] ? 'warning' : 'success', $syncStats['failed']
+    ? 'A sincronização teve falhas. Consulte o histórico antes de continuar.'
+    : 'Código sincronizado. Arquivos próprios e dados do projeto foram preservados.');
+header("Location: /web/admin/projects/view.php?id={$projectId}");
 exit;

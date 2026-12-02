@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') { exit(1); }
-$config = require dirname(__DIR__, 2) . '/env/env.production.php';
+$config = coreTestConfig(dirname(__DIR__, 2));
 $db = $config['db'];
 if (!in_array($db['host'], ['db', 'localhost', '127.0.0.1'], true)) { throw new RuntimeException('Local database only.'); }
 $pdo = new PDO('mysql:host=' . $db['host'] . ';charset=utf8mb4', $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);

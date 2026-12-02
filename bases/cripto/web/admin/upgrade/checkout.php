@@ -57,7 +57,7 @@ $title = 'Confirmar Upgrade';
 ob_start();
 ?>
 
-<div class="c-page">
+<div class="c-page c-system-page">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Confirmar Upgrade</h1>
@@ -73,7 +73,7 @@ ob_start();
             <div class="c-card"><p><?= htmlspecialchars($error) ?></p></div>
         <?php elseif ($plan && !empty($selectedPrice)): ?>
             <?php $hasEnoughBalance = $walletBalance + 0.0001 >= $checkoutTotal; ?>
-            <form method="post" action="<?= PROJECT_URL ?>/admin/upgrade/request.php" class="c-card upgrade-checkout">
+            <form method="post" action="<?= PROJECT_URL ?>/admin/upgrade/request.php" class="c-form c-card upgrade-checkout">
                 <?= csrf_field() ?>
                 <input type="hidden" name="base_plan_price_id" value="<?= (int)$selectedPrice['base_plan_price_id'] ?>">
 
@@ -123,85 +123,6 @@ ob_start();
         <?php endif; ?>
     </div>
 </div>
-
-<style>
-.upgrade-checkout {
-    max-width: 760px;
-}
-
-.upgrade-checkout-head,
-.upgrade-line,
-.upgrade-balance {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    align-items: center;
-}
-
-.upgrade-checkout-head span,
-.upgrade-line span,
-.upgrade-balance span,
-.upgrade-balance small,
-.upgrade-muted {
-    color: var(--text-secondary);
-}
-
-.upgrade-checkout-head h2 {
-    margin: 3px 0 0;
-}
-
-.upgrade-checkout-head > strong {
-    font-size: 28px;
-}
-
-.upgrade-breakdown,
-.upgrade-balance {
-    margin: 12px 0;
-}
-
-.upgrade-line {
-    border-top: 1px solid var(--border-color);
-    padding: 10px 0;
-}
-
-.upgrade-line-total strong {
-    font-size: 20px;
-}
-
-.upgrade-balance {
-    border: 1px solid var(--border-color);
-    padding: 12px;
-}
-
-.upgrade-balance strong,
-.upgrade-balance small {
-    display: block;
-}
-
-.upgrade-balance.is-ok {
-    border-color: rgba(34, 197, 94, .4);
-    background: rgba(34, 197, 94, .08);
-}
-
-.upgrade-balance.is-low {
-    border-color: rgba(245, 158, 11, .45);
-    background: rgba(245, 158, 11, .08);
-}
-
-.upgrade-add-balance {
-    display: inline-block;
-    text-align: center;
-}
-
-@media (max-width: 760px) {
-    .upgrade-checkout-head,
-    .upgrade-line,
-    .upgrade-balance {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-}
-</style>
 
 <?php
 $content = ob_get_clean();

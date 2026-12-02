@@ -87,7 +87,7 @@ ob_start();
 
                 <div class="c-form-group">
                     <label><?= $competitionContext === 'internal' ? 'Time 2' : 'Adversário' ?></label>
-                    <input type="text" name="participant_b" class="c-input" value="<?= htmlspecialchars($participantBValue) ?>" required>
+                    <input type="text" name="participant_b" class="c-input" value="<?= htmlspecialchars($participantBValue) ?>" <?= $competitionContext==='internal'?'readonly':'' ?> required>
                 </div>
 
                 <?php if (!$isFriendlyMatch): ?>
@@ -100,7 +100,7 @@ ob_start();
                 <?php endif; ?>
             </div>
 
-            <?php if($managedSchedule): ?><p class="football-match-note">Depois de agendar, abra Partidas para preparar a escalação a partir do Time 1 de Meu Time.</p><?php endif; ?>
+            <?php if($managedSchedule): ?><p class="football-match-note"><?= matchAgendaTraining($competition)?'Depois de agendar, prepare os dois times e seus bancos a partir de Meu Time.':'Depois de agendar, prepare a escalação a partir do Time 1 de Meu Time.' ?></p><?php endif; ?>
             </section>
 
             <section class="c-card football-form-section">
@@ -129,7 +129,7 @@ ob_start();
                 </div>
             </div>
 
-            <?php if($managedSchedule): ?><input type="hidden" name="lineup_mode" value="team_roster"><?php else: ?>
+            <?php if($managedSchedule): ?><input type="hidden" name="lineup_mode" value="<?= matchAgendaTraining($competition)?'automatic':'team_roster' ?>"><?php else: ?>
             <div class="c-form-group">
                 <label>Modo de escalação</label>
                 <?php if ($isFriendlyMatch): ?>
@@ -152,6 +152,7 @@ ob_start();
             <?php endif; ?>
             </section>
 
+            <?php require __DIR__.'/contribution_form.php'; ?>
             <section class="c-card football-form-section football-match-notes">
             <header class="football-form-section-title"><h2>Observações</h2><p>Detalhes adicionais para organizar a partida.</p></header>
             <div class="c-form-group">

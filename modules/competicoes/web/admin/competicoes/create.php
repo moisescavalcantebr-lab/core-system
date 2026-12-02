@@ -16,6 +16,10 @@ $createType = (string)($_GET['type'] ?? '');
 if(competitionFreeFriendlyOnly())$createType='friendly';
 $competition = [];
 $championshipMode = $createType === 'championship';
+$trainingMode = $createType === 'training';
+$friendlyMode = $createType === 'friendly';
+if($friendlyMode){$title='Criar Amistoso';$submitLabel='Criar Amistoso';$competition=['context'=>'external','type'=>'friendly','status'=>'active'];}
+if($trainingMode){$title='Criar Treino';$submitLabel='Criar Treino';$competition=['context'=>'internal','type'=>'training','status'=>'active'];}
 
 if ($championshipMode) {
     $title = 'Criar Campeonato';
@@ -33,8 +37,8 @@ ob_start();
 <div class="c-page">
     <div class="c-page-header">
         <div>
-            <h1 class="c-page-title"><?= $championshipMode ? 'Criar Campeonato' : 'Criar Competicao' ?></h1>
-            <p class="c-page-subtitle"><?= $championshipMode ? 'Defina o campeonato ativo do projeto' : 'Defina contexto, tipo e período' ?></p>
+            <h1 class="c-page-title"><?= htmlspecialchars($title) ?></h1>
+            <p class="c-page-subtitle"><?= $friendlyMode?'Dê um nome ao amistoso e organize seus jogos':($trainingMode?'Defina o treino para organizar as partidas dos dois times':($championshipMode ? 'Defina o campeonato ativo do projeto' : 'Defina contexto, tipo e período')) ?></p>
         </div>
 
         <a href="<?= PROJECT_URL ?>/admin/competicoes/index.php" class="c-btn-secondary">

@@ -5,6 +5,7 @@ require __DIR__ . '/../../bootstrap/bootstrap.php';
 require APP_PATH . '/helpers/auth.php';
 
 requireAdmin();
+csrf_verify();
 
 /*
 |--------------------------------------------------------------------------
@@ -23,7 +24,7 @@ if (($_SESSION['core_user']['role'] ?? '') !== 'SUPER_ADMIN') {
 |--------------------------------------------------------------------------
 */
 
-$id = (int)($_GET['id'] ?? 0);
+$id = (int)($_POST['id'] ?? 0);
 
 if (!$id) {
     redirect('/public/admin/users/index.php');

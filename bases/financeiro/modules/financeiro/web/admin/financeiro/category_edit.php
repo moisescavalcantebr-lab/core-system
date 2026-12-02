@@ -57,8 +57,9 @@ ob_start();
 
     <div class="c-page-content">
 
-        <form method="POST" action="<?= PROJECT_URL ?>/admin/financeiro/category_update.php?id=<?= (int)$category['id'] ?>" class="c-card">
+        <form method="POST" action="<?= PROJECT_URL ?>/admin/financeiro/category_update.php?id=<?= (int)$category['id'] ?>" class="c-card football-form">
             <?= csrf_field(); ?>
+            <header class="football-form-section-title"><h2>Dados da categoria</h2><p>Organize a classificação dos lançamentos.</p></header>
 
             <div class="finance-category-edit-grid <?= $advancedCategories ? 'has-parent' : '' ?>">
                 <div class="c-form-group">

@@ -10,3 +10,6 @@ CORE ADMIN
 
 /* COMPONENTES */
 @import url('./admin/components.css');
+
+/* Shared admin design */
+@import url('./admin/system.css?v=343a6a2647d9');

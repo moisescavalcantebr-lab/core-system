@@ -23,6 +23,24 @@ function mailCenterPrivateHeaders(): void
     header('X-Frame-Options: DENY');
 }
 
+/** Count only locally synced messages; never connect to a provider from the sidebar. */
+function mailCenterUnreadCount(PDO $pdo, int $owner): ?int
+{
+    try {
+        $folders=$pdo->prepare('SELECT f.id,f.remote_id,f.name,p.code FROM core_mail_folders f JOIN core_mail_accounts a ON a.id=f.account_id AND a.owner_user_id=f.owner_user_id JOIN core_mail_providers p ON p.id=a.provider_id WHERE f.owner_user_id=?');
+        $folders->execute([$owner]);$excluded=[];
+        foreach($folders->fetchAll(PDO::FETCH_ASSOC)as$folder){
+            if(in_array(mailCenterFolderKind($folder['code'],$folder['remote_id'],$folder['name']),['spam','trash','sent','drafts'],true))$excluded[]=(int)$folder['id'];
+        }
+        $sql="SELECT COUNT(*) FROM core_mail_messages m JOIN core_mail_accounts a ON a.id=m.account_id AND a.owner_user_id=m.owner_user_id JOIN core_mail_providers p ON p.id=a.provider_id JOIN core_mail_connections c ON c.account_id=a.id AND c.owner_user_id=a.owner_user_id WHERE m.owner_user_id=? AND m.is_unread=1 AND m.remote_missing=0 AND a.is_active=1 AND a.connection_status='connected' AND c.status='connected' AND c.token_envelope IS NOT NULL AND p.code IN ('gmail','zoho','outlook')";
+        if($excluded)$sql.=' AND NOT EXISTS (SELECT 1 FROM core_mail_message_folders mf WHERE mf.message_id=m.id AND mf.account_id=m.account_id AND mf.owner_user_id=m.owner_user_id AND mf.folder_id IN ('.implode(',',$excluded).'))';
+        $query=$pdo->prepare($sql);$query->execute([$owner]);return (int)$query->fetchColumn();
+    } catch (PDOException $e) {
+        // An optional/unprepared mail schema must not break the Core navigation.
+        return null;
+    }
+}
+
 function mailCenterRequireOwner(PDO $pdo, array $config): int
 {
     $GLOBALS['mailPrivatePage'] = true;

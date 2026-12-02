@@ -5,12 +5,21 @@
   "version": "0.2.0",
   "type": "project",
   "kind": "addon",
-  "attach_to": ["meu_time"],
+  "attach_to": [
+    "meu_time"
+  ],
   "status": "deprecated",
   "category": "Esporte",
-  "segments": ["esporte"],
+  "segments": [
+    "esporte"
+  ],
   "recommended_bases": [],
-  "tags": ["treino", "time 1", "time 2", "elenco"],
+  "tags": [
+    "treino",
+    "time 1",
+    "time 2",
+    "elenco"
+  ],
   "plan": "start",
   "menu": null,
   "database": {
@@ -21,5 +30,13 @@
       "from": "web/admin/treino",
       "to": "web/admin/treino"
     }
-  ]
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true,
+    "settings_prefixes": [
+      "training_"
+    ]
+  }
 }

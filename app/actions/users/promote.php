@@ -6,6 +6,7 @@ require __DIR__ . '/../../bootstrap/bootstrap.php';
 require APP_PATH . '/helpers/auth.php';
 
 requireAdmin();
+csrf_verify();
 
 /*
 |--------------------------------------------------------------------------
@@ -13,7 +14,7 @@ requireAdmin();
 |--------------------------------------------------------------------------
 */
 
-$id = (int)($_GET['id'] ?? 0);
+$id = (int)($_POST['id'] ?? 0);
 
 if (!$id) {
     redirect('/public/admin/users/index.php');

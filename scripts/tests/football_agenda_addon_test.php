@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') exit(1);
 set_error_handler(static function($severity,$message,$file,$line){throw new ErrorException($message,0,$severity,$file,$line);});
 $root = dirname(__DIR__, 2);
@@ -25,7 +26,7 @@ function trackingRoute(string $path, array $post = [], array $get = [], int $act
     trackingCheck(!str_contains($out,'Warning:')&&!str_contains($out,'Fatal error:'),'Aviso na rota: '.$out);
     return $out;
 }
-$db = (require $root.'/env/env.production.php')['db'];
+$db = (coreTestConfig($root))['db'];
 $pdo = new PDO('mysql:host='.$db['host'].';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $database = 'test_agenda_addon_'.bin2hex(random_bytes(5));
 $fixture = sys_get_temp_dir().'/'.$database;

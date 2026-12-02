@@ -16,11 +16,21 @@ final class TrafficOperationsService
 
     public static function ensureSchema(PDO $pdo): void
     {
+        require_once __DIR__ . '/system/CoreSchema.php';
+        CoreSchema::requireTables($pdo, ['content_studio_traffic_plans', 'content_studio_traffic_reports']);
+        require_once __DIR__ . '/TrafficApprovalService.php';
+        require_once __DIR__ . '/TrafficDeliveryService.php';
+        TrafficApprovalService::ensureSchema($pdo);
+        TrafficDeliveryService::ensureSchema($pdo);
+    }
+
+    public static function installSchema(PDO $pdo): void
+    {
         $pdo->exec((string)file_get_contents(dirname(__DIR__).'/database/traffic_operations.sql'));
         require_once __DIR__.'/TrafficApprovalService.php';
-        TrafficApprovalService::ensureSchema($pdo);
+        TrafficApprovalService::installSchema($pdo);
         require_once __DIR__.'/TrafficDeliveryService.php';
-        TrafficDeliveryService::ensureSchema($pdo);
+        TrafficDeliveryService::installSchema($pdo);
     }
 
     public static function plan(PDO $pdo, int $id, ?int $projectId = null): ?array

@@ -10,9 +10,10 @@ participantRequireAdmin();
 
 $id = (int)($_GET['id'] ?? 0);
 $stmt = $pdo->prepare("
-    SELECT p.*, u.email, u.username, u.status AS user_status
+    SELECT p.*, i.registration_number, u.email, u.username, u.status AS user_status
     FROM participants p
     LEFT JOIN project_users u ON u.id = p.user_id
+    LEFT JOIN participant_identifiers i ON i.participant_id=p.id
     WHERE p.id = ?
     LIMIT 1
 ");

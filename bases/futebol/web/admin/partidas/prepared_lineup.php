@@ -21,6 +21,10 @@ foreach ($preparedQuery->fetchAll(PDO::FETCH_ASSOC) as $member) {
     } else $preparedReserves[]=$member;
 }
 ?>
+<?php if(matchAgendaTraining($nextMatch)): ?>
+<?php $trainingMatch=$nextMatch;$trainingEditable=false;require __DIR__.'/training_fields.php'; ?>
+<?php if(empty($liveLineup)): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/lineup.php?id=<?= (int)$nextMatch['id'] ?>">Revisar escalação</a><?php endif; ?>
+<?php else: ?>
 <section class="prepared-lineup" aria-labelledby="prepared-lineup-title">
     <header class="prepared-lineup-heading">
         <div><h2 id="prepared-lineup-title"><?= !empty($liveLineup)?'Escalação da partida':'Escalação confirmada' ?></h2><p><?= !empty($liveLineup)?'Selecione um jogador no campo ou entre os reservas.':'Confira os titulares e reservas antes de iniciar.' ?></p></div>
@@ -50,6 +54,7 @@ foreach ($preparedQuery->fetchAll(PDO::FETCH_ASSOC) as $member) {
         </section>
     </div>
 </section>
+<?php endif; ?>
 <style>
 .prepared-lineup .c-lineup-field { position: relative; width: min(100%, 286px); aspect-ratio: 3 / 4; margin: 0; overflow: hidden; border: 1px solid rgba(255,255,255,.34); background: #116132; background-image: radial-gradient(circle at 50% 50%, rgba(255,255,255,.08) 0 1px, transparent 2px), linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px); background-size: 34px 34px; }
 .prepared-lineup .c-field-line { position:absolute; left:0; right:0; height:1px; background:rgba(255,255,255,.45); }

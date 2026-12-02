@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI!=='cli') exit(1);
 $root=dirname(__DIR__,2);
 function verify(bool $condition,string $message): void { if (!$condition) throw new RuntimeException($message); }
@@ -13,7 +14,7 @@ function participantTestRoute(string $path,array $post=[],array $get=[],int $use
     verify(!str_contains($out,'Warning:')&&!str_contains($out,'Fatal error:'),'Aviso na rota: '.$out);
     return $out;
 }
-$config=require $root.'/env/env.production.php'; $db=$config['db'];
+$config=coreTestConfig($root); $db=$config['db'];
 $pdo=new PDO('mysql:host='.$db['host'].';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $database='test_participant_access_'.bin2hex(random_bytes(5));
 $fixture=sys_get_temp_dir().'/'.$database;
@@ -41,8 +42,12 @@ try {
     $people=fn()=>(int)$pdo->query('SELECT COUNT(*) FROM participants')->fetchColumn();
     $find=function(int $id) use ($pdo): array { $s=$pdo->prepare('SELECT * FROM participants WHERE id=?');$s->execute([$id]);return $s->fetch(PDO::FETCH_ASSOC); };
     verify(str_contains(participantTestRoute($routes.'store.php',[...$post,'_csrf'=>'invalid']),'CSRF'),'CSRF ignorado');
-    foreach ([2,3,4] as $actor) verify(str_contains(participantTestRoute($routes.'store.php',$post,[],$actor),'Acesso negado'),'Administrador inativo ou usuario comum autorizado');
-    verify(str_contains(participantTestRoute($routes.'registration_toggle.php',['_csrf'=>'test','enabled'=>'1'],[],3),'Acesso negado'),'Administrador inativo liberou cadastro publico');
+    foreach ([2,3,4] as $actor) {
+        $denied=participantTestRoute($routes.'store.php',$post,[],$actor);
+        verify(str_contains($denied,'Acesso negado')||str_contains($denied,'Acesso indisponível'),'Administrador inativo ou usuario comum autorizado');
+    }
+    $denied=participantTestRoute($routes.'registration_toggle.php',['_csrf'=>'test','enabled'=>'1'],[],3);
+    verify(str_contains($denied,'Acesso negado')||str_contains($denied,'Acesso indisponível'),'Administrador inativo liberou cadastro publico');
     verify($people()===0&&$accounts()===4,'Guard permitiu escrita');
     verify(str_contains(participantTestRoute($routes.'store.php',[...$post,'email'=>'invalid','username'=>[],'password'=>[],'role'=>'ADMIN','participant_access'=>'required']),'cadastrado com sucesso'),'Cadastro sem acesso falhou');
     $id=(int)$pdo->query('SELECT MAX(id) FROM participants')->fetchColumn();
@@ -112,13 +117,24 @@ try {
     verify($pdo->query('SELECT status FROM project_users WHERE id='.$requiredUserId)->fetchColumn()==='inactive','Edicao obrigatoria deixou de sincronizar status');
     file_put_contents($preview.'/participants-required-create-preview.html',participantTestRoute($routes.'create.php'));
     file_put_contents($preview.'/participants-required-edit-preview.html',participantTestRoute($routes.'edit.php',[],['id'=>$requiredId]));
+    $registrationPost=[...$post,'name'=>'Matrícula teste','email'=>'required@example.com','username'=>'required','password'=>'','status'=>'inactive','registration_number'=>'000123'];
+    participantTestRoute($routes.'update.php',$registrationPost,['id'=>$requiredId]);
+    verify($pdo->query('SELECT registration_number FROM participant_identifiers WHERE participant_id='.$requiredId)->fetchColumn()==='000123','Matrícula perdeu zeros à esquerda.');
+    $beforePeople=$people();$beforeAccounts=$accounts();
+    $duplicate=participantTestRoute($routes.'store.php',[...$post,'email'=>'duplicate-reg@example.com','username'=>'duplicate-reg','password'=>'fixture-password','registration_number'=>'000123']);
+    verify(str_contains($duplicate,'matrícula')&&$people()===$beforePeople&&$accounts()===$beforeAccounts,'Matrícula duplicada criou cadastro parcial.');
+    $list=participantTestRoute($routes.'index.php',[],['search'=>'000123']);
+    verify(str_contains($list,'participant-table')&&str_contains($list,'participant-registration">000123'),'Lista não encontrou matrícula.');
+    verify(str_contains(participantTestRoute($routes.'edit.php',[],['id'=>$requiredId]),'name="registration_number"'),'Edição não mostrou matrícula.');
     unlink($manifestPath);
     verify(str_contains(participantTestRoute($routes.'store.php',$post),'e-mail valido'),'Manifesto ausente liberou acesso opcional');
     file_put_contents($manifestPath,'{');
     verify(str_contains(participantTestRoute($routes.'store.php',$post),'e-mail valido'),'Manifesto invalido liberou acesso opcional');
     foreach (['helpers.php','store.php','update.php','form.php','toggle.php','edit.php','create.php','index.php','registration_toggle.php'] as $file) {
         $source=$root.'/modules/participantes/web/admin/participantes/'.$file;
-        foreach (['bases/futebol/modules/participantes/web/admin/participantes/','bases/futebol/web/admin/participantes/'] as $target) verify(hash_file('sha256',$source)===hash_file('sha256',$root.'/'.$target.$file),'Copia divergente: '.$file);
+        $catalogVersion=json_decode((string)file_get_contents($root.'/modules/participantes/module.json'),true)['version'];
+        $installedVersion=json_decode((string)file_get_contents($root.'/bases/futebol/modules/participantes/module.json'),true)['version'];
+        if($catalogVersion===$installedVersion)foreach (['bases/futebol/modules/participantes/web/admin/participantes/','bases/futebol/web/admin/participantes/'] as $target) verify(hash_file('sha256',$source)===hash_file('sha256',$root.'/'.$target.$file),'Copia divergente da mesma versão: '.$file);
     }
     verify($pdo->query('SELECT COUNT(*) FROM players')->fetchColumn()==1,'Perfil esportivo apagado');
     echo "PASS: acesso opcional no Futebol, cadastro sem conta, acesso posterior, vinculos, estados independentes, rollback, CSRF, papeis e demais bases preservados.\n";

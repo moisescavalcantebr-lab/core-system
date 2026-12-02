@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ProjectInstaller.php';
 require_once __DIR__ . '/MailService.php';
+require_once __DIR__ . '/ProjectDatabaseService.php';
 
 class ProjectProvisioner
 {
@@ -79,70 +80,32 @@ class ProjectProvisioner
         }
 
         $coreConfig = require ROOT_PATH . '/env/env.production.php';
-        $projectDbConfig = $coreConfig['project_db'];
-        $coreDbConfig = $coreConfig['db'] ?? [];
-
-        $dbHost = $projectDbConfig['host'];
-        $dbUser = $projectDbConfig['user'];
-        $dbPass = $projectDbConfig['pass'];
-        $dbCharset = $projectDbConfig['charset'] ?? 'utf8mb4';
-        $legacyRootAdminUser = ($projectDbConfig['admin_user'] ?? '') === 'root' && $dbUser !== 'root';
-        $serverDbHost = $legacyRootAdminUser ? $dbHost : ($projectDbConfig['admin_host'] ?? $dbHost);
-        $serverDbUser = $legacyRootAdminUser ? $dbUser : ($projectDbConfig['admin_user'] ?? $dbUser);
-        $serverDbPass = $legacyRootAdminUser ? $dbPass : ($projectDbConfig['admin_pass'] ?? $dbPass);
-        $serverDbCharset = $legacyRootAdminUser ? $dbCharset : ($projectDbConfig['admin_charset'] ?? $dbCharset);
+        $databases = ProjectDatabaseService::fromConfig($coreConfig);
         $dbName = self::projectDatabaseName($slug);
 
-        $serverPdo = null;
+        $projectCredentials = null;
+        $bridgeCredentials = null;
         $databaseCreated = false;
         $installStep = 'conectando ao servidor MySQL';
 
         try {
-            $serverPdo = new PDO(
-                "mysql:host={$serverDbHost};charset={$serverDbCharset}",
-                $serverDbUser,
-                $serverDbPass,
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
-
             $installStep = 'verificando se o banco do projeto ja existe';
-            $stmt = $serverPdo->prepare("
-                SELECT SCHEMA_NAME
-                FROM INFORMATION_SCHEMA.SCHEMATA
-                WHERE SCHEMA_NAME = :name
-                LIMIT 1
-            ");
-            $stmt->execute(['name' => $dbName]);
-
-            if ($stmt->fetchColumn()) {
+            if ($databases->exists($dbName)) {
                 throw new RuntimeException("Banco do projeto já existe: {$dbName}");
             }
 
             self::recursiveCopy($sourcePath, $physicalPath);
+            require_once __DIR__.'/ProjectSystemInstaller.php';
+            ProjectSystemInstaller::sync($physicalPath);
 
             $installStep = "criando o banco {$dbName}";
-            $serverPdo->exec("CREATE DATABASE `{$dbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            $databases->createDatabase($dbName);
             $databaseCreated = true;
-
-            if ($dbUser !== $serverDbUser) {
-                $installStep = "liberando acesso ao banco {$dbName}";
-                $quotedDbUser = $serverPdo->quote((string)$dbUser);
-                $serverPdo->exec("CREATE USER IF NOT EXISTS {$quotedDbUser}@'%' IDENTIFIED BY " . $serverPdo->quote((string)$dbPass));
-                $serverPdo->exec("ALTER USER {$quotedDbUser}@'%' IDENTIFIED BY " . $serverPdo->quote((string)$dbPass));
-                $serverPdo->exec("GRANT ALL PRIVILEGES ON `{$dbName}`.* TO {$quotedDbUser}@'%'");
-                $serverPdo->exec('FLUSH PRIVILEGES');
-            }
+            $installStep = 'criando credencial exclusiva do projeto';
+            $projectCredentials = $databases->createAccount($dbName);
 
             $installStep = "conectando ao banco {$dbName}";
-            $projectPdo = new PDO(
-                "mysql:host={$dbHost};dbname={$dbName};charset={$dbCharset}",
-                $dbUser,
-                $dbPass,
-                [
-                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                    PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4",
-                ]
-            );
+            $projectPdo = ProjectDatabaseService::connect($projectCredentials);
 
             $schemaPath = $sourcePath . '/app/database/schema.sql';
 
@@ -158,13 +121,8 @@ class ProjectProvisioner
             ProjectInstaller::installModuleSchemas($projectPdo, $physicalPath);
 
             $installStep = 'criando arquivo de configuracao do projeto';
-            self::writeDatabaseConfig($physicalPath, [
-                'host' => $dbHost,
-                'name' => $dbName,
-                'user' => $dbUser,
-                'pass' => $dbPass,
-                'charset' => $dbCharset,
-            ]);
+            ProjectDatabaseService::writeConfig($physicalPath,$projectCredentials);
+            if(!empty($coreConfig['database_roles']['enabled']))$bridgeCredentials=$databases->installBridge($physicalPath,$coreConfig['db']['name'],$dbName);
 
             self::ensureStorageDirs($physicalPath);
 
@@ -208,7 +166,8 @@ class ProjectProvisioner
                     'plan_price_id' => $planPriceId,
                     'plan_name' => $plan['name'] ?? null,
                     'billing_cycle' => $plan['billing_cycle'] ?? null,
-                ]
+                ],
+                $pdo
             );
 
             $logMessage = "Projeto criado e instalado com banco '{$dbName}'";
@@ -250,12 +209,19 @@ class ProjectProvisioner
 
             self::deleteRecursive($physicalPath);
 
-            if ($databaseCreated && $serverPdo instanceof PDO) {
+            if ($databaseCreated) {
                 try {
-                    $serverPdo->exec("DROP DATABASE IF EXISTS `{$dbName}`");
+                    $databases->dropDatabase($dbName);
                 } catch (Throwable $cleanupError) {
-                    error_log('Erro ao limpar banco apos falha: ' . $cleanupError->getMessage());
+                    error_log('Falha na limpeza do banco de provisionamento.');
                 }
+            }
+            if (is_array($projectCredentials)) {
+                try { $databases->discard($projectCredentials['user']); }
+                catch (Throwable $cleanupError) { error_log('Falha na limpeza de conta de provisionamento.'); }
+            }
+            if(is_array($bridgeCredentials)){
+                try{$databases->discard($bridgeCredentials['user']);}catch(Throwable $cleanupError){error_log('Falha na limpeza de integração de provisionamento.');}
             }
 
             if ($leadId > 0) {
@@ -266,12 +232,8 @@ class ProjectProvisioner
                 ")->execute(['id' => $leadId]);
             }
 
-            $message = $e->getMessage();
-            if (str_contains($message, '1044') || str_contains($message, 'Access denied')) {
-                $message .= ' | Verifique se o usuario project_db do env.production.php tem permissao para criar bancos project_*.';
-            }
-
-            throw new RuntimeException('Erro ao criar projeto na etapa "' . $installStep . '": ' . $message, 0, $e);
+            // SQL error text can contain CREATE USER statements and credentials.
+            throw new RuntimeException('Não foi possível criar o projeto na etapa "'.$installStep.'". Confira o provisionador e o registro da operação.');
         }
     }
 
@@ -483,25 +445,6 @@ Criar senha
         }
 
         @rmdir($dir);
-    }
-
-    private static function writeDatabaseConfig(string $physicalPath, array $db): void
-    {
-        $configPath = $physicalPath . '/app/config/database.php';
-
-        if (!is_dir(dirname($configPath)) && !mkdir(dirname($configPath), 0755, true) && !is_dir(dirname($configPath))) {
-            throw new RuntimeException('Nao foi possivel criar pasta de configuracao.');
-        }
-
-        $configContent = "<?php\nreturn [\n" .
-            "    'host' => '" . addslashes((string)$db['host']) . "',\n" .
-            "    'name' => '" . addslashes((string)$db['name']) . "',\n" .
-            "    'user' => '" . addslashes((string)$db['user']) . "',\n" .
-            "    'pass' => '" . addslashes((string)$db['pass']) . "',\n" .
-            "    'charset' => '" . addslashes((string)$db['charset']) . "'\n" .
-            "];\n";
-
-        file_put_contents($configPath, $configContent);
     }
 
     private static function ensureStorageDirs(string $physicalPath): void

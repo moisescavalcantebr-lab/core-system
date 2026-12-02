@@ -5,11 +5,11 @@
     "allows_users": 1,
     "max_admins": 1,
     "status": 1,
-    "base_stage": "published",
-    "is_protected": 1,
+    "base_stage": "laboratory",
+    "is_protected": 0,
     "schema": {
         "path": "app/database/schema.sql",
         "hash": "58aa5b356f53dd9b1fecf97944822a2b",
-        "updated_at": "2026-07-31 17:55:47"
+        "updated_at": "2026-10-14 22:37:50"
     }
 }

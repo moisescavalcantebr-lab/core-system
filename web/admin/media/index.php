@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -107,7 +107,7 @@ function deleteImage(id){
 
     if(!confirm('Excluir esta imagem?')) return;
 
-    fetch('/app/actions/media/delete.php?id=' + id)
+    corePost('/app/actions/media/delete.php', {id})
     .then(res => res.text())
     .then(() => location.reload())
     .catch(() => alert('Erro ao excluir'));

@@ -19,4 +19,23 @@ try{$calls=[];$result=$runAll->run();pilotExpect($calls===[]&&$result['total']==
 $lockPdo=new PDO('mysql:host='.$d['host'].';dbname='.$database.';charset=utf8mb4',$d['user'],$d['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$lockPdo->query("SELECT GET_LOCK('mail_sync_all:1',0)");
 try{$calls=[];pilotReject(fn()=>$runAll->run(),'Sincronização duplicada ignorou bloqueio do proprietário');pilotExpect($calls===[],'Sincronização concorrente iniciou acesso às contas');}finally{$lockPdo->query("SELECT RELEASE_LOCK('mail_sync_all:1')");}
 pilotReject(fn()=>(new MailSyncAllService($pdo,999,static fn()=>[]))->run(),'Proprietário indisponível pôde sincronizar');
+// Automatic refresh uses the same owner mutex and skips leases/cooldowns without calling a provider.
+$previous=[];$saved=$pdo->prepare('SELECT account_id,last_attempt_at,retry_after,lease_until FROM core_mail_sync_states WHERE owner_user_id=1 AND account_id IN (?,?)');$saved->execute([$account,$zohoAccount]);$previous=$saved->fetchAll(PDO::FETCH_ASSOC);
+try{
+    $pdo->prepare('INSERT IGNORE INTO core_mail_sync_states(owner_user_id,account_id) VALUES(1,?),(1,?)')->execute([$account,$zohoAccount]);
+    $pdo->prepare('UPDATE core_mail_sync_states SET last_attempt_at=NULL,retry_after=NULL,lease_until=NULL WHERE owner_user_id=1 AND account_id IN (?,?)')->execute([$account,$zohoAccount]);
+    $calls=[];$result=$runAll->run($account,true);pilotExpect($calls===[$account]&&$result['updated']===1&&$result['deferred']===0,'Automática individual sincronizou outra conta');
+    foreach(['last_attempt_at'=>'UTC_TIMESTAMP()','retry_after'=>'UTC_TIMESTAMP()+INTERVAL 1 MINUTE','lease_until'=>'UTC_TIMESTAMP()+INTERVAL 1 MINUTE']as$column=>$value){
+        $pdo->prepare("UPDATE core_mail_sync_states SET $column=$value WHERE account_id=? AND owner_user_id=1")->execute([$account]);
+        $calls=[];$result=$runAll->run(null,true);pilotExpect($calls===[$zohoAccount]&&$result['deferred']===1&&$result['failed']===0,'Automática ignorou limite: '.$column);
+        $pdo->prepare("UPDATE core_mail_sync_states SET $column=NULL WHERE account_id=? AND owner_user_id=1")->execute([$account]);
+    }
+    $calls=[];pilotReject(fn()=>$runAll->run($other,true),'Automática individual atravessou proprietário');pilotExpect($calls===[],'Conta indevida iniciou acesso remoto');
+    $calls=[];pilotReject(fn()=>$runAll->run(999999,true),'Automática aceitou conta inexistente');pilotExpect($calls===[],'Conta inexistente iniciou acesso remoto');
+}finally{
+    $restore=$pdo->prepare('UPDATE core_mail_sync_states SET last_attempt_at=?,retry_after=?,lease_until=? WHERE account_id=? AND owner_user_id=1');
+    foreach($previous as$row)$restore->execute([$row['last_attempt_at'],$row['retry_after'],$row['lease_until'],$row['account_id']]);
+    $ids=array_column($previous,'account_id');foreach([$account,$zohoAccount]as$id)if(!in_array($id,$ids))$pdo->prepare('DELETE FROM core_mail_sync_states WHERE account_id=? AND owner_user_id=1')->execute([$id]);
+}
+
 echo 'Sincronizar todos: '.($checks-$allSyncStart).' verificações sintéticas adicionais aprovadas.'.PHP_EOL;

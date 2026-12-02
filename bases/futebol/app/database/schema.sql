@@ -279,7 +279,7 @@ CREATE TABLE IF NOT EXISTS players (
     shirt_number INT NULL,
     birth_date DATE NULL,
     dominant_foot ENUM('right','left','both') NULL,
-    status ENUM('active','inactive') DEFAULT 'inactive',
+    status ENUM('active','inactive','archived') DEFAULT 'inactive',
     notes TEXT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NULL ON UPDATE CURRENT_TIMESTAMP,

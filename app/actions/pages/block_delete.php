@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -9,11 +8,12 @@ require APP_PATH . '/helpers/auth.php';
 require APP_PATH . '/helpers/flash.php';
 
 requireAdmin();
+csrf_verify();
 
 global $pdo;
 
-$pageId = (int)($_GET['page_id'] ?? 0);
-$index = (int)($_GET['index'] ?? 0);
+$pageId = (int)($_POST['page_id'] ?? 0);
+$index = (int)($_POST['index'] ?? 0);
 
 if (!$pageId) {
     exit('Pagina invalida');

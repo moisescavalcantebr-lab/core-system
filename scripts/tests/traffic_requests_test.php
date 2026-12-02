@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__,2).'/app/tests/database_config.php';
 if (PHP_SAPI !== 'cli') exit(1);
 $root=dirname(__DIR__,2);
 require $root.'/app/services/TrafficRequestService.php';
@@ -26,7 +27,7 @@ function route(string $file,array $post=[],array $get=[],int $user=1,string $rol
     expect(!str_contains($out,'Warning:')&&!str_contains($out,'Fatal error:'),'Aviso na rota: '.$out);
     return $out;
 }
-$config=require $root.'/env/env.production.php'; $db=$config['db'];
+$config=coreTestConfig($root); $db=$config['db'];
 $pdo=new PDO('mysql:host='.$db['host'].';charset=utf8mb4',$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $database='test_traffic_'.bin2hex(random_bytes(6)); $fixture=sys_get_temp_dir().'/'.$database;
 $pdo->exec('CREATE DATABASE `'.$database.'`');
@@ -36,8 +37,10 @@ try {
     $pdo->exec("INSERT INTO projects(id,name,slug) VALUES (1,'Projeto A','project-a'),(2,'Projeto B','project-b')");
     $pdo->exec("CREATE TABLE project_users (id INT PRIMARY KEY,name VARCHAR(140),email VARCHAR(180),username VARCHAR(120),role VARCHAR(20),status ENUM('active','inactive','blocked') DEFAULT 'active',avatar VARCHAR(100),must_change_password INT)");
     $pdo->exec("INSERT INTO project_users VALUES (1,'Cliente','cliente@example.com','cliente','ADMIN','active','',0),(2,'Usuario','user@example.com','user','USER','active','',0),(3,'Inativo','inactive@example.com','inactive','ADMIN','inactive','',0),(4,'Bloqueado','blocked@example.com','blocked','ADMIN','blocked','',0)");
-    TrafficRequestService::ensureSchema($pdo); TrafficRequestService::ensureSchema($pdo);
-    ContentStudioService::ensureSchema($pdo);
+    $pdo->exec("CREATE TABLE core_users (id INT UNSIGNED PRIMARY KEY,name VARCHAR(100),email VARCHAR(150),role VARCHAR(20),status TINYINT,avatar VARCHAR(255))");
+    $pdo->exec("INSERT INTO core_users VALUES(9,'Admin','admin@example.invalid','ADMIN',1,NULL)");
+    TrafficRequestService::installSchema($pdo); TrafficRequestService::installSchema($pdo);
+    ContentStudioService::installSchema($pdo);
     $pdo->exec((string)file_get_contents($root.'/modules/landing_page/database/schema.sql'));
     $pdo->exec("INSERT INTO landing_page_pages(title,slug,headline,status) VALUES ('Pagina publicada','publicada','Headline','published'),('Rascunho','rascunho','Headline','draft')");
     expect(TrafficRequestService::projectId($pdo,['id'=>1],'project-a')===1,'Identidade nao resolvida');
@@ -53,7 +56,7 @@ try {
     $id=TrafficRequestService::save($pdo,1,1,0,0,$data,false,false);
     $pdo->exec('ALTER TABLE content_studio_traffic_requests DROP COLUMN guidance_question');
     $pdo->exec('ALTER TABLE content_studio_traffic_requests DROP COLUMN conversation_open');
-    TrafficRequestService::ensureSchema($pdo); TrafficRequestService::ensureSchema($pdo);
+    TrafficRequestService::installSchema($pdo); TrafficRequestService::installSchema($pdo);
     expect(TrafficRequestService::find($pdo,$id,1)['title']===$post['title'],'Migracao perdeu briefing existente');
     expect((int)TrafficRequestService::find($pdo,$id,1)['conversation_open']===0,'Migracao abriu conversa antiga');
     $guidance=TrafficRequestService::payload([...$post,'platform'=>'recommend','guidance_question'=>'Qual plataforma atende melhor meu comercio?'],$user);
@@ -114,6 +117,7 @@ try {
     copyTree($root.'/app/services',$fixture.'/app/services');
     copyTree($root.'/app/database',$fixture.'/app/database');
     mkdir($fixture.'/env',0700,true); $testConfig=$config; $testConfig['db']['name']=$database; $testConfig['app_url']='https://example.com';
+    $testConfig['database_roles']['enabled']=false; // Disposable fixture; production role boundaries have their own integration suite.
     file_put_contents($fixture.'/env/env.production.php','<?php return '.var_export($testConfig,true).';');
     $projectPath=$fixture.'/projects/project-a';
     copyTree($root.'/modules/trafego',$projectPath.'/modules/trafego');
@@ -155,7 +159,7 @@ try {
     copyTree($root.'/app/actions/content_studio',$fixture.'/app/actions/content_studio');
     mkdir($fixture.'/app/bootstrap',0700,true); mkdir($fixture.'/app/helpers',0700,true); mkdir($fixture.'/app/views',0700,true);
     copy($root.'/app/helpers/auth.php',$fixture.'/app/helpers/auth.php');
-    $coreBootstrap='<?php define("APP_PATH",'.var_export($fixture.'/app',true).');$_SESSION=["core_user"=>["id"=>9,"role"=>$testRole],"_csrf"=>"test"];'.$connection.'require APP_PATH."/services/TrafficRequestService.php";require APP_PATH."/services/ContentStudioService.php";require '.var_export($projectPath.'/app/helpers/csrf.php',true).';function flash($type,$msg){echo $msg;}function flash_show(){}function redirect($url){exit;}';
+    $coreBootstrap='<?php define("APP_PATH",'.var_export($fixture.'/app',true).');$_SESSION=["core_user"=>["id"=>9,"role"=>$testRole],"_csrf"=>"test"];'.$connection.'$pdo->prepare("UPDATE core_users SET role=? WHERE id=9")->execute([$testRole]);require APP_PATH."/services/TrafficRequestService.php";require APP_PATH."/services/ContentStudioService.php";require '.var_export($projectPath.'/app/helpers/csrf.php',true).';function flash($type,$msg){echo $msg;}function flash_show(){}function redirect($url){exit;}';
     file_put_contents($fixture.'/app/bootstrap/bootstrap.php',$coreBootstrap);
     file_put_contents($fixture.'/app/views/layout_admin.php',$layout);
     $review=$fixture.'/app/actions/content_studio/traffic_review.php';

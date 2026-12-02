@@ -44,7 +44,7 @@ $walletText = upgradeMoney($walletBalance);
 ob_start();
 ?>
 
-<div class="c-page c-upgrade-page">
+<div class="c-page c-upgrade-page c-system-page">
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title">Upgrade</h1>
@@ -183,124 +183,6 @@ ob_start();
         <?php endif; ?>
     </div>
 </div>
-
-<style>
-.upgrade-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-}
-
-.upgrade-header-actions {
-    align-items: center;
-}
-
-.upgrade-credit-pill {
-    min-height: 34px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 12px;
-    border: 1px solid rgba(139, 92, 246, .45);
-    background: rgba(139, 92, 246, .08);
-    color: var(--text-primary);
-}
-
-.upgrade-credit-pill span {
-    color: var(--text-secondary);
-    font-size: 11px;
-}
-
-.upgrade-credit-pill strong {
-    font-size: 13px;
-}
-
-.upgrade-card {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-
-.upgrade-card.is-current {
-    border-color: var(--accent-color, #3b82f6);
-}
-
-.upgrade-card-head {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.upgrade-card-head span,
-.upgrade-price span {
-    color: var(--text-secondary);
-    font-size: 12px;
-}
-
-.upgrade-card h2,
-.upgrade-price strong {
-    margin: 3px 0 0;
-    font-size: 24px;
-}
-
-.upgrade-price {
-    border: 1px solid var(--border-color);
-    background: var(--bg-card);
-    padding: 12px;
-}
-
-.upgrade-discount {
-    border: 1px solid rgba(34, 197, 94, .35);
-    background: rgba(34, 197, 94, .1);
-    color: #86efac;
-    padding: 10px 12px;
-    font-weight: 800;
-}
-
-.upgrade-list {
-    display: grid;
-    gap: 8px;
-    margin: 0 0 auto;
-    padding: 0;
-    list-style: none;
-}
-
-.upgrade-list li::before {
-    content: "";
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-right: 8px;
-    border-radius: 50%;
-    background: #22c55e;
-}
-
-.upgrade-action {
-    display: block;
-    text-align: center;
-    margin-right: 0;
-    font-weight: 800;
-}
-
-@media (max-width: 1000px) {
-    .upgrade-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 760px) {
-    .upgrade-header-actions {
-        width: 100%;
-        justify-content: space-between;
-    }
-
-    .upgrade-credit-pill {
-        flex: 1;
-        justify-content: space-between;
-        min-width: 0;
-    }
-}
-</style>
 
 <?php
 $content = ob_get_clean();

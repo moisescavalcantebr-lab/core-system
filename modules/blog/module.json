@@ -1,0 +1,55 @@
+{
+  "name": "blog",
+  "label": "Blog",
+  "version": "0.1.0",
+  "status": "draft",
+  "type": "project",
+  "kind": "main",
+  "category": "Marketing",
+  "description": "Artigos e categorias do projeto. Piloto pessoal, ainda sem liberacao comercial.",
+  "menu": {
+    "section": "Gestao",
+    "label": "Blog",
+    "url": "/admin/blog/index.php",
+    "key": "blog",
+    "order": 15
+  },
+  "database": {
+    "schema": "database/schema.sql",
+    "tables": [
+      "project_blog_categories",
+      "project_blog_posts"
+    ]
+  },
+  "copy": [
+    {
+      "from": "web/admin/login_action.php",
+      "to": "web/admin/login_action.php"
+    },
+    {
+      "from": "web/admin/blog",
+      "to": "web/admin/blog"
+    },
+    {
+      "from": "web/assets/blog",
+      "to": "web/assets/blog"
+    },
+    {
+      "from": "web/blog.php",
+      "to": "web/blog.php"
+    },
+    {
+      "from": "web/blog-post.php",
+      "to": "web/blog-post.php"
+    },
+    {
+      "from": "web/blog-image.php",
+      "to": "web/blog-image.php"
+    }
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true
+  }
+}

@@ -1,0 +1,47 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {chromium}=require('playwright');const root=path.resolve(__dirname,'../..');
+const script=fs.readFileSync(path.join(root,'web/assets/js/central_contas.js'),'utf8');
+function cssFile(relative){relative=relative.split(/[?#]/)[0];const file=path.join(root,relative);return fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'').replace(/@import\s+(?:url\()?['"]([^'"]+)['"]\)?\s*;/g,(_,url)=>/^https?:/.test(url)?'':cssFile(url.startsWith('/web/')?url.slice(1):path.relative(root,path.resolve(path.dirname(file),url))));}
+const url='https://mail-center.test/web/admin/central_contas/unified.php?folder=inbox&mark=all&page=2';
+const row=(id,unread=false,flagged=false)=>`<div class="mail-message-entry ${flagged?'is-flagged':''}" data-mail-message-entry data-message-id="${id}" data-pinned="0" data-received="2026-10-31 10:00:00" style="--mail-account-color:#10b981"><a class="mail-message-item mail-message-row ${unread?'is-unread':''}" data-mail-read aria-label="${unread?'Não lida':'Lida'}: Mensagem ${id}" href="/message.php?id=${id}"><span class="mail-row-sender">Remetente ${id}<small>Conta de origem</small></span><strong class="mail-row-subject">Mensagem ${id}</strong><time>31/10 07:00</time></a><form class="mail-mark-actions" data-mail-mark-form action="/app/actions/central_contas/message_mark.php"><input name="_csrf" value="synthetic-csrf" type="hidden"><input name="message_id" value="${id}" type="hidden">${['favorite','flagged','pinned'].map(field=>`<button data-mark-field="${field}" name="mark" value="${field}:1" aria-pressed="false">☆</button>`).join('')}</form></div>`;
+const html=fresh=>`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="c-app"><div class="mail-client"><nav class="mail-folder-tree"><div class="mail-unified-folders"><a href="?folder=inbox">Caixa de entrada</a></div><div class="mail-menu-footer"><form data-mail-sync-all action="/app/actions/central_contas/sync_all.php"><button>↻ Sincronizar todos</button></form></div></nav><main class="c-page mail-center mail-inbox-clean" data-mail-mark-filter="all"><form hidden data-mail-auto-sync action="/app/actions/central_contas/auto_sync.php"><input name="_csrf" value="synthetic-csrf"><input name="account_id" value="0"></form><p data-mail-sync-status class="mail-sync-status" role="status" hidden></p><div class="mail-inbox-navigation"><button data-mail-close-reader hidden>Voltar</button><div class="mail-pagination"><a href="?page=1">Anterior</a></div></div><div class="mail-reader-layout mail-reader-clean"><section class="mail-list-pane"><div class="mail-message-list">${row(42,true)}${row(43)}${row(45,true,true)}${fresh?row(44,true):''}</div></section><aside class="mail-reading-pane" data-mail-reader hidden><div data-mail-reader-content></div></aside></div><p data-mail-mark-status hidden></p></main></div><script>${script}</script></body></html>`;
+const preview=fs.readFileSync(path.join(root,'_deploy/mail-auto-plain.html'),'utf8');
+(async()=>{const browser=await chromium.launch({channel:'msedge',headless:true});let checks=0;try{
+ async function setup({failure=false,result,delay=0,width=1280,theme='dark'}={}){
+  const page=await browser.newPage({viewport:{width,height:950}}),state={sync:0,gets:[],reads:0,marks:0,errors:[]};page.on('pageerror',e=>state.errors.push(e.message));page.setDefaultTimeout(6000);
+  await page.context().route('**/*',async route=>{
+   const request=route.request(),target=new URL(request.url());
+   if(target.pathname==='/web/admin/central_contas/unified.php'){state.gets.push(request.url());return route.fulfill({contentType:'text/html',body:html(state.sync>0)});}
+   if(target.pathname==='/app/actions/central_contas/auto_sync.php'){
+    state.sync++;assert.equal(request.method(),'POST');const body=new URLSearchParams(request.postData());assert.equal(body.get('_csrf'),'synthetic-csrf');assert.equal(body.get('account_id'),'0');
+    if(delay)await new Promise(r=>setTimeout(r,delay));return route.fulfill({status:failure?503:200,contentType:'application/json',body:JSON.stringify(failure?{ok:false}:{ok:true,result:result||{total:2,updated:2,pending:0,failed:0,processed:1,deferred:0}})});
+   }
+   if(target.pathname==='/message.php')return route.fulfill({contentType:'text/html',body:preview.replaceAll('name="message_id" value="42"',`name="message_id" value="${target.searchParams.get('id')}"`)});
+   if(target.pathname==='/app/actions/central_contas/message_update.php'){state.reads++;const body=new URLSearchParams(request.postData());assert.equal(body.get('operation'),'read');return route.fulfill({contentType:'application/json',body:JSON.stringify({id:Number(body.get('message_id')),is_unread:0})});}
+   if(target.pathname==='/app/actions/central_contas/message_mark.php'){state.marks++;const id=Number(request.postData().match(/name="message_id"\r\n\r\n(\d+)/)?.[1]);assert(id>0);return route.fulfill({contentType:'application/json',body:JSON.stringify({marks:{id,is_favorite:1,is_flagged:0,is_pinned:0}})});}
+   throw Error('Unexpected external request: '+request.url());
+  });
+  await page.goto(url);await page.addStyleTag({content:cssFile('web/assets/css/core_admin.css')+'\n'+cssFile(`web/assets/css/themes/${theme}.css`)+'\n'+cssFile('web/assets/css/admin/central_contas.css')});return {page,state};
+ }
+ for(const theme of ['dark','light'])for(const width of [1280,390]){
+  const {page,state}=await setup({theme,width});await page.getByText('E-mails sincronizados.',{exact:true}).waitFor();
+  assert.equal(state.sync,1);assert.equal(state.reads,0);assert.equal(state.marks,0);assert.equal(state.gets.length,2);assert(state.gets.every(value=>value===url));assert.equal(page.url(),url);assert.equal(await page.locator('[data-message-id="44"]').count(),1);
+  const styles=await page.evaluate(()=>{const unread=document.querySelector('[data-message-id="42"]'),read=document.querySelector('[data-message-id="43"]');return {u:getComputedStyle(unread).backgroundColor,r:getComputedStyle(read).backgroundColor,dot:getComputedStyle(unread.querySelector('.mail-row-sender'),'::before').content,readDot:getComputedStyle(read.querySelector('.mail-row-sender'),'::before').content,uw:getComputedStyle(unread.querySelector('.mail-row-subject')).fontWeight,rw:getComputedStyle(read.querySelector('.mail-row-subject')).fontWeight};});
+  assert.notEqual(styles.u,styles.r);assert.notEqual(styles.dot,'none');assert.equal(styles.readDot,'none');assert(Number(styles.uw)>Number(styles.rw));
+  assert.equal(await page.locator('[data-mail-sync-all] button').isEnabled(),true);assert.equal(await page.locator('[data-message-id="45"]').evaluate(e=>e.classList.contains('is-flagged')),true);
+  await page.locator('[data-message-id="44"] [data-mark-field=favorite]').click();await page.waitForFunction(()=>document.querySelector('[data-message-id="44"] [data-mark-field=favorite]').getAttribute('aria-pressed')==='true');assert.equal(state.marks,1);
+  await page.locator('[data-message-id="44"] [data-mail-read]').click();await page.getByText('Marcada como lida.',{exact:true}).waitFor();assert.equal(state.reads,1);assert.equal(await page.locator('[data-message-id="44"] .is-unread').count(),0);assert.equal(state.sync,1);
+  await page.locator('[data-mail-close-reader]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  await page.screenshot({path:path.join(root,`_deploy/mail-visual-auto-sync-${theme}-${width}.png`),fullPage:true});assert.deepEqual(state.errors,[]);await page.close();checks++;
+ }
+ {
+  const {page,state}=await setup({delay:450});await page.locator('[data-message-id="42"] [data-mail-read]').click();await page.locator('[data-mail-message-preview]').waitFor();assert.equal(state.reads,0);await page.getByText('E-mails sincronizados.',{exact:true}).waitFor();await page.getByText('Marcada como lida.',{exact:true}).waitFor();assert.equal(state.reads,1);assert(await page.locator('[data-mail-reader]').isVisible());assert.equal(await page.locator('[data-message-id="42"] .is-selected').count(),1);assert.deepEqual(state.errors,[]);await page.close();checks++;
+ }
+ for(const options of [{failure:true},{result:{total:2,updated:0,pending:0,failed:0,processed:0,deferred:2}},{result:{total:0,updated:0,pending:0,failed:0,processed:0,deferred:0}}]){
+  const {page,state}=await setup(options);await page.waitForFunction(()=>!document.documentElement.dataset.mailSyncBusy);assert.equal(state.sync,1);assert.equal(state.gets.length,1);assert.equal(await page.locator('[data-message-id="42"]').count(),1);assert(await page.locator('[data-mail-sync-all] button').isEnabled());assert.deepEqual(state.errors,[]);await page.close();checks++;
+ }
+ {
+  const {page,state}=await setup();await page.getByText('E-mails sincronizados.',{exact:true}).waitFor();await page.reload();await page.getByText('E-mails sincronizados.',{exact:true}).waitFor();assert.equal(state.sync,2);assert.equal(state.gets.length,4);assert.deepEqual(state.errors,[]);await page.close();checks++;
+ }
+ console.log(`PASS: ${checks} auto-sync/color scenarios; one protected POST per page, reload without loops, list context, reader preserved, deferred read, new-row actions, errors/cooldowns and light/dark desktop/mobile.`);
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

@@ -12,6 +12,12 @@ function projectCorePdo(): ?PDO
 
     try {
         $coreConfig = require $coreEnvPath;
+        $rolesFile=$coreRootPath.'/app/services/system/CoreDatabaseRoles.php';
+        if(is_file($rolesFile))require_once $rolesFile;
+        if(!empty($coreConfig['database_roles']['enabled'])){
+            if(!class_exists('CoreDatabaseRoles',false))throw new RuntimeException('Integração restrita indisponível.');
+            return CoreDatabaseRoles::connect(CoreDatabaseRoles::bridgeConfig($coreConfig,PROJECT_PATH));
+        }
         $coreDb = $coreConfig['db'] ?? [];
         $coreDsn = sprintf(
             'mysql:host=%s;dbname=%s;charset=%s',

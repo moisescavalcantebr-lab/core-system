@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require dirname(__DIR__, 3) . '/app/bootstrap/bootstrap.php';
@@ -8,6 +8,7 @@ require APP_PATH . '/helpers/auth.php';
 require APP_PATH . '/helpers/base_manifest.php';
 
 requireAdmin();
+csrf_verify();
 coreRequireLaboratory('/web/admin/bases/index.php', 'Clonagem de bases fica disponivel apenas no laboratorio.');
 
 $newName = trim($_POST['name'] ?? '');
@@ -62,6 +63,7 @@ $destination = BASES_PATH . '/' . $newSlug;
 function shouldSkipBaseCloneItem(string $relativePath, string $name): bool
 {
     $relativePath = trim(str_replace('\\', '/', $relativePath), '/');
+    if(in_array($relativePath,['app/config/database.php','app/config/core_bridge.php','project.json'],true))return true;
 
     if ($name === '_notes' || $name === 'dwsync.xml') {
         return true;

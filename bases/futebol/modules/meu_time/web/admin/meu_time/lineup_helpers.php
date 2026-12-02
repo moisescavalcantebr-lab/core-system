@@ -35,10 +35,16 @@ function teamResolveFormationRoster(array $roster, array $team): array
     $custom = (string)($team['custom_slots_json'] ?? '');
     $limits = teamFieldLimits($type, $custom);
     $fieldSlots = teamFormationSlots($team);
-    $result = ['teams' => [], 'available' => [], 'assigned' => []];
-    foreach ($keys as $key) $result['teams'][$key] = ['players' => [], 'occupied' => []];
+    $result = ['teams' => [], 'available' => [], 'assigned' => [], 'benched' => []];
+    foreach ($keys as $key) $result['teams'][$key] = ['players' => [], 'reserves' => [], 'occupied' => []];
     foreach ($roster as $member) {
         $key = (string)($member['team_key'] ?? 'time_1');
+        if (($member['selection_role'] ?? 'starter') === 'reserve' && ($member['status'] ?? '') === 'active' && isset($result['teams'][$key])) {
+            $result['teams'][$key]['reserves'][] = $member;
+            $result['assigned'][(int)$member['player_id']] = true;
+            $result['benched'][(int)$member['player_id']] = true;
+            continue;
+        }
         $group = (string)($member['slot_group'] ?? '');
         $index = $member['slot_index'] !== null ? (int)$member['slot_index'] : null;
         $candidates = teamCandidateSlotsWithSecondary($member, $limits, $type, $custom);

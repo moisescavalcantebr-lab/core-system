@@ -26,6 +26,7 @@ if (!$table) {
 }
 
 $classificationCompetition=classificationCompetition($pdo,$table);
+$table=classificationTrainingTable($table,$classificationCompetition);
 $isChampionshipTable=classificationIsChampionship($classificationCompetition);
 $availableFields = classificationFieldsForCompetition($classificationCompetition);
 $activeFields = classificationDecodeFields($table['active_fields'] ?? '[]');
@@ -59,7 +60,7 @@ usort($rows, function ($a, $b) use ($sortField, $sortDirection) {
     return $sortDirection === 'desc' ? -$result : $result;
 });
 
-$title = 'Ver Classificacao';
+$title = $isChampionshipTable ? 'Desempenho do Meu Time' : 'Ver Classificacao';
 
 ob_start();
 ?>
@@ -69,11 +70,11 @@ ob_start();
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars((string)($table['competition_name'] ?: $table['name'])) ?></h1>
-            <p class="c-page-subtitle"><?= $isChampionshipTable?'Acompanhamento do Meu Time · resultados de partidas conferidas':'Tabela de classificacao' ?></p>
+            <p class="c-page-subtitle"><?= $isChampionshipTable ? (($classificationCompetition['status'] ?? '') === 'finished' ? 'Campeonato encerrado · desempenho para consulta' : 'Campeonato vigente · desempenho e evolução do Meu Time') : 'Tabela de classificacao' ?></p>
         </div>
 
         <div>
-            <?php if($isChampionshipTable&&($classificationCompetition['status']??'')!=='finished'): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/classificacao/edit.php?id=<?= $id ?>">Configurar colunas</a><?php endif; ?>
+            <?php if(($isChampionshipTable||classificationIsTraining($classificationCompetition))&&($classificationCompetition['status']??'')!=='finished'): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/classificacao/edit.php?id=<?= $id ?>">Configurar colunas</a><?php endif; ?>
             <?php if (!empty($table['competition_id'])): ?>
                 <a href="<?= PROJECT_URL ?>/admin/competicoes/view.php?id=<?= (int)$table['competition_id'] ?>" class="c-btn-secondary">
                     Voltar
@@ -89,8 +90,12 @@ ob_start();
     <div class="c-page-content">
         <?php flash_show(); ?>
 
+        <?php if ($isChampionshipTable): ?>
+            <?php require __DIR__ . '/championship_evolution.php'; ?>
+        <?php else: ?>
         <div class="c-card">
             <h3>Classificacao</h3>
+            <?php if(classificationIsTraining($classificationCompetition)&&($classificationCompetition['status']??'')!=='finished'): ?><p>Classificação individual conforme a ordenação configurada. Pontos por resultado: vitória 3, empate 1. Gols registrados e cartões são do jogador; os indicadores da equipe nas participações são coletivos. Só entram partidas finalizadas.</p><?php endif; ?>
 
             <?php if (empty($rows)): ?>
                 <p>Nenhum dado cadastrado.</p>
@@ -120,6 +125,7 @@ ob_start();
                 </div>
             <?php endif; ?>
         </div>
+        <?php endif; ?>
     </div>
 </div>
 

@@ -5,11 +5,14 @@ error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/project_bootstrap.php';
 require __DIR__ . '/lineup_helpers.php';
+require_once __DIR__.'/availability_helpers.php';
 
 requireProjectAdmin();
 matchLineupEnsureSchema($pdo);
 
 $id = (int)($_GET['id'] ?? 0);
+$availabilityResponses=[];
+if(matchAvailabilityInstalled($pdo)){$q=$pdo->prepare('SELECT player_id,status FROM match_availability_responses WHERE match_id=?');$q->execute([$id]);$availabilityResponses=$q->fetchAll(PDO::FETCH_KEY_PAIR);}
 
 $stmt = $pdo->prepare("
     SELECT m.*, c.name AS competition_name, c.context AS competition_context, c.type AS competition_type
@@ -31,14 +34,21 @@ $agendaFlow=matchAgendaApplies($match);
 $lineupPresentation=$agendaFlow||!matchAgendaFree();
 $agendaCanEdit=!$agendaFlow||($match['status']==='scheduled'&&!matchAgendaReview($match)&&($match['preparation_state']??'none')!=='none');
 
-$team = $pdo->query("SELECT team_type, custom_slots_json FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
+$team = $pdo->query("SELECT team_type, custom_slots_json, reserves_count FROM team_profile WHERE id = 1 LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: [];
+$reserveLimit = max(0, min(8, (int)($team['reserves_count'] ?? 7)));
 $teamType = (string)($team['team_type'] ?? 'field');
 $fieldSetup = matchLineupFieldSetupForMatch($pdo, $match);
 $limits = $fieldSetup['limits'];
 $slots = $fieldSetup['slots'];
 $isInternalAutomatic = ($match['competition_context'] ?? '') === 'internal';
+$competitionTypeLabel = match ((string)($match['competition_type'] ?? '')) {
+    'training' => 'Treino',
+    'championship' => 'Campeonato',
+    'friendly' => 'Amistoso',
+    default => '',
+};
 
-if ($isInternalAutomatic) {
+if ($isInternalAutomatic && !$agendaFlow) {
     matchLineupAutoAssignInternal($pdo, $id);
 } elseif(!matchAgendaApplies($match)) {
     matchLineupSeedTeamRosterMatch($pdo, $id);
@@ -141,7 +151,8 @@ $matchPlayersStmt = $pdo->prepare("
         COALESCE(p.avatar, u.avatar) AS avatar,
         COALESCE(mc.status, 'pending') AS presence_status,
         ml.id AS lineup_id,
-        ml.status AS lineup_status
+        ml.status AS lineup_status,
+        ml.lineup_team
     FROM players p
     LEFT JOIN player_positions pp ON pp.id = p.position_id
     LEFT JOIN project_users u ON u.id = p.user_id
@@ -157,28 +168,10 @@ $matchPlayersStmt = $pdo->prepare("
 $matchPlayersStmt->execute([$id, $id]);
 $matchPlayers = $matchPlayersStmt->fetchAll(PDO::FETCH_ASSOC);
 
-$matchPlayerGroups = [
-    'starter' => ['title' => 'Titulares', 'players' => []],
-    'reserve' => ['title' => 'Reservas', 'players' => []],
-    'available' => ['title' => 'Disponíveis', 'players' => []],
-    'declined' => ['title' => 'Fora da partida', 'players' => []],
-];
-
-foreach ($matchPlayers as $player) {
-    $presence = (string)($player['presence_status'] ?? 'pending');
-    $lineupStatus = (string)($player['lineup_status'] ?? '');
-
-    if ($presence === 'declined') {
-        $matchPlayerGroups['declined']['players'][] = $player;
-    } elseif ($lineupStatus === 'starter') {
-        $matchPlayerGroups['starter']['players'][] = $player;
-    } elseif ($lineupStatus === 'reserve') {
-        $matchPlayerGroups['reserve']['players'][] = $player;
-    } else {
-        $matchPlayerGroups['available']['players'][] = $player;
-    }
-}
-
+$confirmedOnly=matchLineupConfirmedOnly($pdo,$id);
+$matchPlayerGroups=matchLineupPresenceGroups($matchPlayers,$availabilityResponses,$confirmedOnly);
+if($confirmedOnly||$availabilityResponses){$confirmedTotal=count(array_filter($matchPlayers,static fn($p)=>($availabilityResponses[$p['id']]??'')==='confirmed'));$declinedTotal=count(array_filter($matchPlayers,static fn($p)=>($availabilityResponses[$p['id']]??'')==='declined'));$pendingTotal=max(0,$activePlayersTotal-$confirmedTotal-$declinedTotal);}
+$lineupPresenceWarnings=array_values(array_filter($matchPlayers,static fn($p)=>in_array($p['lineup_status']??'',['starter','reserve'],true)&&(($availabilityResponses[$p['id']]??'')==='declined'||($confirmedOnly&&($availabilityResponses[$p['id']]??'')!=='confirmed'))));
 $positions = $pdo->query("
     SELECT id, code, name, group_label
     FROM player_positions
@@ -202,8 +195,7 @@ ob_start();
 <div class="c-card">
     <h3>Escalação automática</h3>
     <?php if ($isInternalAutomatic): ?>
-        <p>Jogadores confirmados entram nos campos de Time 1 e Time 2 conforme suas posições, com distribuição aleatória e equilibrada.</p>
-        <p>Depois de distribuído, o jogador permanece no mesmo time até ser removido.</p>
+        <p>Prepare os dois times e seus bancos a partir de Meu Time. Ajuste os jogadores para este treino e confirme antes de iniciar.</p>
     <?php else: ?>
         <p>Use esta tela para montar a escalação da partida com os jogadores confirmados.</p>
     <?php endif; ?>
@@ -257,7 +249,7 @@ ob_start();
 <div class="c-page <?= $agendaFlow?'match-preparation-page'.(!$agendaCanEdit?' lineup-readonly':'').(($match['preparation_state']??'none')==='none'?' is-unprepared':''):($lineupPresentation?'start-lineup-page'.($isInternalAutomatic?' is-training-lineup':''):'') ?>">
     <div class="c-page-header">
         <div>
-            <h1 class="c-page-title">Escalação da Partida</h1>
+            <h1 class="c-page-title">Escalação da Partida</h1><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/availability.php?id=<?= $id ?>">Confirmação para o jogo</a>
             <p class="c-page-subtitle"><?= htmlspecialchars($match['participant_a'] . ' x ' . ($match['participant_b'] ?? '-')) ?></p>
         </div>
 
@@ -268,76 +260,34 @@ ob_start();
 
     <div class="c-page-content">
         <?php flash_show(); ?>
+        <?php if($agendaFlow): require __DIR__.'/lineup_filter_controls.php'; endif; ?>
         <?php if($agendaFlow): ?>
-        <section class="c-card agenda-lineup-controls"><div class="match-preparation-details"><div><span>Competição</span><strong><?= htmlspecialchars($match['competition_name']??'-') ?></strong></div><div><span>Data e hora</span><strong><?= !empty($match['match_date'])?htmlspecialchars(date('d/m/Y · H:i',strtotime($match['match_date']))):'A definir' ?></strong></div><div><span>Local</span><strong><?= htmlspecialchars($match['venue']?:'A definir') ?></strong></div><div><span>Situação</span><strong><?= htmlspecialchars(matchAgendaLabel($match)) ?></strong></div></div><div class="agenda-actions">
+        <section class="c-card agenda-lineup-controls"><div class="match-preparation-details"><div><span>Competição<?= $competitionTypeLabel !== '' ? ' · ' . htmlspecialchars($competitionTypeLabel) : '' ?></span><strong><?= htmlspecialchars($match['competition_name']??'-') ?></strong></div><div><span>Data e hora</span><strong><?= !empty($match['match_date'])?htmlspecialchars(date('d/m/Y · H:i',strtotime($match['match_date']))):'A definir' ?></strong></div><div><span>Local</span><strong><?= htmlspecialchars($match['venue']?:'A definir') ?></strong></div><div><span>Situação</span><strong><?= htmlspecialchars(matchAgendaLabel($match)) ?></strong></div></div><div class="agenda-actions">
         <?php if(matchAgendaReview($match)): ?><p>Este jogo aguarda revisao e nao bloqueia outra preparacao.</p><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/edit.php?id=<?= $id ?>">Revisar / finalizar</a>
         <?php elseif($match['status']==='live'): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php">Acompanhar partida em andamento</a>
         <?php elseif($match['status']==='scheduled'&&($match['preparation_state']??'none')==='none'): ?>
           <?php if(matchAgendaPreparationCount($pdo)<4): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="prepare">Escalar time</button></form><p>Carregue a formacao atual de Meu Time quando for preparar este jogo.</p><?php else: ?><p>Ja existem 4 partidas em preparacao. Desfaça uma preparacao para escalar este jogo.</p><?php endif; ?>
         <?php elseif($agendaCanEdit): ?>
-          <?php foreach(['confirm'=>'Confirmar escalacao','refresh'=>'Atualizar a partir de Meu Time','release'=>'Desfazer preparacao'] as $action=>$label): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php" <?php if($action!=='confirm'): ?>onsubmit="return confirm('<?= $action==='refresh'?'Substituir titulares e reservas pela formacao atual de Meu Time?':'Liberar a preparacao mantendo o agendamento?' ?>');"<?php endif; ?>><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="<?= $action ?>"><?= $label ?></button></form><?php endforeach; ?>
+          <?php require __DIR__.'/lineup_tools.php'; ?>
+          <?php foreach(['confirm'=>'Confirmar escalacao','refresh'=>'Atualizar a partir de Meu Time','release'=>'Desfazer preparacao'] as $action=>$label): ?><form method="post" action="<?= PROJECT_URL ?>/admin/partidas/agenda_action.php" <?php if($action!=='confirm'): ?>onsubmit="return confirm('<?= $action==='refresh'?'Substituir titulares e reservas pela formacao atual de Meu Time, respeitando o filtro de confirmados?':'Liberar a preparacao mantendo o agendamento?' ?>');"<?php endif; ?>><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><button class="c-btn-secondary" name="action" value="<?= $action ?>"><?= $label ?></button></form><?php endforeach; ?>
           <?php if($match['preparation_state']==='confirmed'): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/partidas/index.php">Ir para Partidas para iniciar</a><?php endif; ?>
         <?php endif; ?></div></section>
         <?php endif; ?>
 
         <?php if(!$agendaFlow&&$lineupPresentation): ?><p class="c-lineup-card-note"><?= $isInternalAutomatic?'Os jogadores confirmados sao distribuidos nos dois times conforme suas posicoes. A distribuicao salva e mantida ate uma alteracao manual.':'Ajuste a escalacao desta partida sem alterar a formacao de Meu Time.' ?></p><?php endif; ?>
         <?php if ($isInternalAutomatic): ?>
-            <div class="c-match-lineup-internal-grid">
-                <div class="c-card">
-                    <h3><?= htmlspecialchars($match['participant_a']) ?></h3>
-                    <?php renderMatchLineupField($slots, $fieldPlayersByTeam['team_1'], $agendaCanEdit); ?>
-                </div>
-
-                <div class="c-card">
-                    <h3><?= htmlspecialchars($match['participant_b']??'Time 2') ?></h3>
-                    <?php renderMatchLineupField($slots, $fieldPlayersByTeam['team_2'], $agendaCanEdit); ?>
-                </div>
-
-                <div class="c-card c-lineup-inline-info">
-                    <h3>Informações</h3>
-                    <div class="c-lineup-info-list">
-                        <div><span>Competição</span><strong><?= htmlspecialchars($match['competition_name'] ?? '-') ?></strong></div>
-                        <div><span>Partida</span><strong><?= htmlspecialchars($match['participant_a'] . ' x ' . ($match['participant_b'] ?? '-')) ?></strong></div>
-                        <div><span>Modo</span><strong><?= htmlspecialchars(matchLineupModeLabel($match['lineup_mode'] ?? 'team_roster')) ?></strong></div>
-                        <div><span>Data</span><strong><?= htmlspecialchars($match['match_date'] ?? '-') ?></strong></div>
-                        <div><span>Local</span><strong><?= htmlspecialchars($match['venue'] ?? '-') ?></strong></div>
-                        <div><span>Confirmados</span><strong><?= $confirmedTotal ?></strong></div>
-                        <div><span>Pendentes</span><strong><?= $pendingTotal ?></strong></div>
-                        <div><span>Não vão</span><strong><?= $declinedTotal ?></strong></div>
-                        <div><span>Em campo</span><strong><?= count($fieldPlayers) ?></strong></div>
-                        <div><span>Reservas</span><strong><?= count($reservePlayers) ?></strong></div>
-                    </div>
-                    <a href="<?= PROJECT_URL ?>/admin/partidas/confirmations_history.php?id=<?= (int)$match['id'] ?>" class="c-btn-secondary c-lineup-history-button">
-                        Histórico de confirmações
-                    </a>
-                </div>
-            </div>
-
-            <?php if (!empty($reservePlayers)): ?>
-                <div class="c-card c-lineup-reserve-card">
-                    <h3>Reservas</h3>
-                    <div class="c-lineup-reserve-grid">
-                        <?php foreach ($reservePlayers as $player): ?>
-                            <div class="c-lineup-reserve-player">
-                                <?= matchLineupAvatar($player['avatar'] ?? null, $player['player_name'], 'c-lineup-reserve-avatar') ?>
-                                <strong><?= htmlspecialchars($player['player_name']) ?></strong>
-                                <span><?= htmlspecialchars(matchLineupTeamLabel($player['lineup_team'] ?? 'team_1')) ?> · <?= htmlspecialchars(matchLineupPositionDisplay($player['position_code'] ?? null)) ?></span>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-            <?php endif; ?>
+            <?php require __DIR__.'/training_preparation.php'; ?>
         <?php else: ?>
             <div class="c-match-lineup-grid">
                 <div class="c-lineup-roster-panel">
                     <div class="c-lineup-panel-heading">
                         <div>
                             <h3>Elenco da partida</h3>
-                            <p class="c-lineup-card-note">Ajuste apenas esta partida sem alterar o Meu Time.</p>
+                            <p class="c-lineup-card-note">Selecione os titulares e o banco desta partida.</p>
                         </div>
                         <div class="c-lineup-mini-summary">
                             <span><?= count($fieldPlayers) ?> campo</span>
-                            <span><?= count($reservePlayers) ?> reservas</span>
+                            <span><?= count($reservePlayers) ?> / <?= $reserveLimit ?> no banco</span>
                             <span><?= $declinedTotal ?> fora</span>
                         </div>
                     </div>
@@ -348,13 +298,13 @@ ob_start();
                     <?php else: ?>
                         <?php if($lineupPresentation): ?>
                         <div class="lineup-group-tabs" role="tablist" aria-label="Grupos do elenco" data-lineup-tabs="<?= $id ?>" hidden>
-                            <?php foreach($matchPlayerGroups as $key=>$item): if(empty($item['players']))continue; ?>
+                            <?php foreach($matchPlayerGroups as $key=>$item): if(empty($item['players']) && ($isInternalAutomatic || in_array($key,['declined','pending'],true)))continue; ?>
                             <button type="button" role="tab" id="lineup-tab-<?= $key ?>" aria-controls="lineup-group-<?= $key ?>" data-lineup-tab="<?= $key ?>"><?= htmlspecialchars($item['title']) ?> <span><?= count($item['players']) ?></span></button>
                             <?php endforeach; ?>
                         </div>
                         <?php endif; ?>
                         <?php foreach ($matchPlayerGroups as $groupKey => $group): ?>
-                            <?php if (empty($group['players'])): ?>
+                            <?php if (empty($group['players']) && ($isInternalAutomatic || in_array($groupKey,['declined','pending'],true))): ?>
                                 <?php continue; ?>
                             <?php endif; ?>
                             <section <?php if($lineupPresentation): ?>id="lineup-group-<?= $groupKey ?>" data-lineup-group="<?= $groupKey ?>"<?php endif; ?> class="c-lineup-player-section c-lineup-player-section--<?= htmlspecialchars($groupKey) ?>">
@@ -362,8 +312,10 @@ ob_start();
                                     <?= htmlspecialchars($group['title']) ?>
                                     <span><?= count($group['players']) ?></span>
                                 </h4>
+                                <?php if (empty($group['players'])): ?><p class="c-lineup-card-note"><?= $groupKey === 'reserve' ? 'Nenhum reserva selecionado. Use Colocar no banco em um jogador disponível.' : ($groupKey === 'starter' ? 'Nenhum titular selecionado. Use Colocar no campo.' : ($confirmedOnly?'Nenhum jogador que confirmou Vai está disponível fora do campo e do banco.':'Nenhum jogador disponível neste grupo.')) ?></p><?php endif; ?>
                                 <div class="c-lineup-presence-grid">
                                     <?php foreach ($group['players'] as $player): ?>
+                                        <?php if (!$isInternalAutomatic) { require __DIR__.'/lineup_player_row.php'; continue; } ?>
                                         <?php
                                             $presence = (string)($player['presence_status'] ?? 'pending');
                                             $lineupStatus = (string)($player['lineup_status'] ?? '');
@@ -390,10 +342,11 @@ ob_start();
                                                     <strong><?= htmlspecialchars($player['name']) ?></strong>
                                                     <small><?= htmlspecialchars(matchLineupPositionDisplay($player['position_code'] ?? null)) ?></small>
                                                 </div>
-                                                <span class="c-lineup-presence-badge <?= $statusClass ?>"><?= htmlspecialchars($statusLabel) ?></span>
+                                                <span class="c-lineup-presence-badge <?= $statusClass ?>"><?= htmlspecialchars($statusLabel) ?></span><small style="display:block;margin-top:5px">Resposta para o jogo: <?= matchAvailabilityLabel($availabilityResponses[$player['id']]??null) ?></small>
                                             </div>
 
                                             <div class="c-lineup-player-actions">
+                                                <?php if (!$isInternalAutomatic): require __DIR__.'/lineup_selection_actions.php'; else: ?>
                                                 <?php if ($presence === 'declined'): ?>
                                                     <form action="<?= PROJECT_URL ?>/admin/partidas/lineup_presence.php?id=<?= (int)$match['id'] ?>" method="POST">
                                                         <?= csrf_field(); ?>
@@ -432,6 +385,7 @@ ob_start();
                                                         <input type="hidden" name="presence" value="declined">
                                                         <button class="c-btn-secondary">Não vai</button>
                                                     </form>
+                                                <?php endif; ?>
                                                 <?php endif; ?>
                                             </div>
                                         </div>

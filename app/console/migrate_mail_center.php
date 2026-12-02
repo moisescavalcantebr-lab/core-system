@@ -4,7 +4,8 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require dirname(__DIR__) . '/services/mail/MailSchemaMigration.php';
 try {
     $config = require dirname(__DIR__, 2) . '/env/env.production.php';
-    $db = $config['db'];
+    require_once dirname(__DIR__) . '/services/system/CoreDatabaseRoles.php';
+    $db = CoreDatabaseRoles::maintenance($config);
     $pdo = new PDO('mysql:host=' . $db['host'] . ';dbname=' . $db['name'] . ';charset=utf8mb4', $db['user'], $db['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $migration=new MailSchemaMigration($pdo);
     $apply=in_array('--apply',$argv,true);

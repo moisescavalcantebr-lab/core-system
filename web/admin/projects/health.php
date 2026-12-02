@@ -1,6 +1,5 @@
 <?php
 
-ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -38,7 +37,7 @@ foreach($projects as $project){
 
         try{
 
-            $dbConf = require $configPath;
+            $dbConf = ProjectDatabaseConfig::load($configPath,PROJECTS_PATH);
 
             $dsn="mysql:host={$dbConf['host']};dbname={$dbConf['name']};charset={$dbConf['charset']}";
 

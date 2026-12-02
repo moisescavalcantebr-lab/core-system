@@ -7,9 +7,21 @@
   "kind": "main",
   "status": "draft",
   "category": "Cripto",
-  "segments": ["cripto", "investimentos", "pessoal"],
-  "recommended_bases": ["cripto"],
-  "tags": ["cripto", "dca", "spot", "bitcoin", "portfolio"],
+  "segments": [
+    "cripto",
+    "investimentos",
+    "pessoal"
+  ],
+  "recommended_bases": [
+    "cripto"
+  ],
+  "tags": [
+    "cripto",
+    "dca",
+    "spot",
+    "bitcoin",
+    "portfolio"
+  ],
   "menu": {
     "section": "Gestao",
     "label": "DCA Strategy",
@@ -34,5 +46,10 @@
       "from": "web/admin/crypto_dca_manager",
       "to": "web/admin/crypto_dca_manager"
     }
-  ]
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true
+  }
 }

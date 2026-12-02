@@ -4,6 +4,8 @@ declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap/project_bootstrap.php';
 
 requireProjectAuth();
+if(projectUserRole()==='PLAYER'&&is_file(__DIR__.'/player/access.php')){require_once __DIR__.'/player/access.php';playerAreaRequire($pdo,true);}
+
 
 $title = 'Alterar Senha';
 

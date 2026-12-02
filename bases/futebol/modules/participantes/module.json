@@ -8,9 +8,21 @@
   "kind": "main",
   "status": "draft",
   "category": "Gestao",
-  "segments": ["geral", "esporte", "igreja", "loja", "financeiro"],
-  "recommended_bases": ["geral"],
-  "tags": ["participantes", "usuarios", "cadastro"],
+  "segments": [
+    "geral",
+    "esporte",
+    "igreja",
+    "loja",
+    "financeiro"
+  ],
+  "recommended_bases": [
+    "geral"
+  ],
+  "tags": [
+    "participantes",
+    "usuarios",
+    "cadastro"
+  ],
   "menu": {
     "section": "Gestao",
     "label": "Participantes",
@@ -36,5 +48,20 @@
       "from": "web/cadastro-participante-store.php",
       "to": "web/cadastro-participante-store.php"
     }
-  ]
+  ],
+  "data_policy": {
+    "version": 1,
+    "backup": true,
+    "reset": true,
+    "settings_prefixes": [
+      "participant_"
+    ],
+    "settings_defaults": [
+      {
+        "key": "participant_public_registration_enabled",
+        "value": "0",
+        "group": "participants"
+      }
+    ]
+  }
 }

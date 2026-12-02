@@ -4,27 +4,15 @@ declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap/bootstrap.php';
 require APP_PATH . '/services/projects/ProjectProvisioner.php';
 
-$leadId = (int)($_GET['lead_id'] ?? $_POST['lead_id'] ?? 0);
-$continueToken = trim((string)($_GET['token'] ?? $_POST['token'] ?? ''));
-
-if (!$leadId && $continueToken === '') {
+header('Cache-Control: no-store, private');
+header('Referrer-Policy: no-referrer');
+$continueToken = $_GET['token'] ?? $_POST['token'] ?? null;
+if (!is_string($continueToken) || !preg_match('/^[a-f0-9]{64}$/D', $continueToken)) {
     http_response_code(404);
-    die('Lead não encontrado.');
+    exit('Link inválido ou expirado. Confira o e-mail para continuar.');
 }
-
-if ($continueToken !== '') {
-    $stmt = $pdo->prepare("
-        SELECT *
-        FROM leads
-        WHERE continue_token = :token
-        AND continue_expires_at >= NOW()
-        LIMIT 1
-    ");
-    $stmt->execute(['token' => $continueToken]);
-} else {
-    $stmt = $pdo->prepare("SELECT * FROM leads WHERE id = :id LIMIT 1");
-    $stmt->execute(['id' => $leadId]);
-}
+$stmt = $pdo->prepare("SELECT * FROM leads WHERE continue_token = :token AND continue_expires_at >= NOW() AND implementation_status NOT IN ('creating', 'converted') LIMIT 1");
+$stmt->execute(['token' => $continueToken]);
 
 $lead = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -122,6 +110,7 @@ function uniqueProjectSlug(PDO $pdo, string $baseSlug, int $leadId): string
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
     $slug = ProjectProvisioner::normalizeSlug($slug);
 
     if ($ownerName === '' || $phone === '' || $state === '' || $city === '' || $siteName === '' || $slug === '') {
@@ -147,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     continue_expires_at = NULL,
                     implementation_status = 'creating',
                     status = 'qualified'
-                WHERE id = :id
+                WHERE id = :id AND continue_token = :claim_token AND continue_expires_at >= NOW() AND implementation_status NOT IN ('creating', 'converted')
             ");
 
             $stmt->execute([
@@ -159,7 +148,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'slug' => $slug,
                 'base_id' => $baseId,
                 'id' => $leadId,
+                'claim_token' => $continueToken,
             ]);
+
+            if ($stmt->rowCount() !== 1) {
+                http_response_code(409);
+                exit('Este link já foi utilizado. Confira o e-mail ou solicite um novo acesso.');
+            }
 
             $project = ProjectProvisioner::createFreeProject($pdo, [
                 'name' => $siteName,
@@ -215,6 +210,7 @@ ob_start();
             <?php endif; ?>
 
             <form method="post" class="lead-form-inner">
+                <?= csrf_field() ?>
                 <input type="hidden" name="lead_id" value="<?= $leadId ?>">
                 <?php if ($continueToken !== ''): ?>
                     <input type="hidden" name="token" value="<?= htmlspecialchars($continueToken) ?>">

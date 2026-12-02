@@ -1,5 +1,5 @@
 <?php
-ini_set('display_errors', 1);
+
 error_reporting(E_ALL);
 
 require __DIR__ . '/../../../app/bootstrap/bootstrap.php';
@@ -388,10 +388,9 @@ ob_start();
                                                 </form>
                                             <?php endif; ?>
 
-                                            <a class="c-btn-secondary c-btn-protection <?= $isPublished ? 'is-unlock' : 'is-lock' ?>"
-                                               href="/app/actions/bases/toggle_protection.php?id=<?= $baseData['id'] ?>">
+                                            <form method="post" action="/app/actions/bases/toggle_protection.php" class="c-inline-form" style="display:inline; margin:0"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $baseData['id'] ?>"><button type="submit" class="c-btn-secondary c-btn-protection <?= $isPublished ? 'is-unlock' : 'is-lock' ?>">
                                                 <?= $isPublished ? 'Reabrir laboratorio' : 'Publicar' ?>
-                                            </a>
+                                            </button></form>
 
                                             <?php if (!$isLocked): ?>
 

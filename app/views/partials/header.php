@@ -67,9 +67,10 @@ $userName = $coreUser['name'] ?? 'Usuário';
                 Carteira
             </a>
 
-            <a href="/app/actions/auth/logout.php" class="c-header-action c-header-action--logout">
-                Sair
-            </a>
+            <form method="post" action="/app/actions/auth/logout.php" class="c-inline-form">
+                <?= csrf_field() ?>
+                <button type="submit" class="c-header-action c-header-action--logout">Sair</button>
+            </form>
 
         </div>
 

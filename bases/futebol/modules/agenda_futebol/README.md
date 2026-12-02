@@ -15,3 +15,10 @@ A Agenda usa faixas com identificação destacada da competição, data/local e 
 Criar partida oferece somente Amistoso, Treino e Campeonato, conforme o plano e a disponibilidade de treino. Cada opção aponta ao cadastro aberto do tipo: campeonato ativo mais recente (rascunho quando não há ativo), Amistoso/Treino permanentes quando disponíveis. Tipos antigos não são oferecidos para novos agendamentos.
 
 O filtro da Agenda usa os mesmos três tipos e permite consultar também competições encerradas. Finalizadas reúne resultados conferidos de todas as competições, ordenados do mais recente ao mais antigo, com placar e detalhes. Links recebidos com competition_id continuam filtrando uma competição específica.
+
+Treino agora usa criacao e encerramento explicitos: a Agenda seleciona o treino aberto mais recente e deixa de priorizar o cadastro antigo chamado Treino. Apos finalizar, crie um novo treino em Competicoes para voltar a agendar nessa categoria.
+
+
+## Finalizadas das competições abertas
+
+A aba Finalizadas mostra somente partidas de competições em rascunho ou ativas. Ao encerrar uma competição, seus resultados deixam a listagem, o contador e a paginação da Agenda e permanecem no histórico da competição. O link Ver histórico de competições respeita o tipo selecionado e o plano. Agendamentos, partidas ao vivo e conferências não são ocultados por este filtro. Nenhum dado é movido ou excluído.

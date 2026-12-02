@@ -113,7 +113,7 @@ if ($teamKey === 'time_2' && (int)($team['formations_count'] ?? 1) !== 2) {
     redirect(PROJECT_URL . '/admin/meu_time/index.php');
 }
 $resolved = teamResolveFormationRoster(teamLoadFormationRoster($pdo), $team);
-if (isset($resolved['assigned'][$playerId])) {
+if (isset($resolved['assigned'][$playerId]) && !isset($resolved['benched'][$playerId])) {
     $pdo->rollBack();
     flash('error', 'Jogador ja esta em campo. Retire-o antes de mudar de time.');
     redirect(PROJECT_URL . '/admin/meu_time/index.php');
@@ -207,7 +207,7 @@ foreach ($candidateSlots as [$candidateGroup, $candidateIndex]) {
 }
 
 if ($newSlotGroup === null || $newSlotIndex === null) {
-    if ($selectedSlot !== null) {
+    if ($selectedSlot !== null || isset($resolved['benched'][$playerId])) {
         $pdo->rollBack();
         flash('error', 'Vaga ocupada. Jogador continua disponivel.');
         redirect(PROJECT_URL . '/admin/meu_time/index.php');
@@ -224,7 +224,8 @@ $stmt = $pdo->prepare("
         slot_group = VALUES(slot_group),
         slot_index = VALUES(slot_index),
         team_key = VALUES(team_key),
-        field_position_code = VALUES(field_position_code)
+        field_position_code = VALUES(field_position_code),
+        selection_role = 'starter'
 ");
 $stmt->execute([$playerId, $role, $status, $newSlotGroup, $newSlotIndex, $teamKey, $fieldPositionCode]);
 if ($primaryPosition !== null) {

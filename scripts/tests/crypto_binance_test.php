@@ -12,12 +12,11 @@ if (($argv[1] ?? '') === '--cleanup') {
     $fixture = json_decode((string)file_get_contents($file), true, 64, JSON_THROW_ON_ERROR);
     $slug = $fixture['slug']; $database = $fixture['db_name'];
     cbAssert((bool)preg_match('/^cripto-check-[a-f0-9]{10}$/D', $slug) && $database === ProjectProvisioner::projectDatabaseName($slug), 'Alvo de limpeza invalido.');
+    $projectCredentials=ProjectDatabaseConfig::load($root.'/projects/'.$slug.'/app/config/database.php',$root.'/projects');
+    ProjectDatabaseService::fromConfig($config)->remove($database,$projectCredentials,is_file($root.'/projects/'.$slug.'/app/config/core_bridge.php')?CoreDatabaseRoles::privateConfig($root.'/projects/'.$slug.'/app/config/core_bridge.php'):null);
     $pdo->prepare('DELETE FROM project_access_tokens WHERE project_id=?')->execute([$fixture['project_id']]);
     $pdo->prepare('DELETE FROM project_logs WHERE project_id=?')->execute([$fixture['project_id']]);
     $pdo->prepare('DELETE FROM projects WHERE id=? AND slug=?')->execute([$fixture['project_id'], $slug]);
-    $db = $config['project_db'];
-    $server = new PDO('mysql:host='.$db['host'].';charset=utf8mb4', $db['user'], $db['pass'], [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-    $server->exec('DROP DATABASE `'.$database.'`');
     $folder = realpath($root . '/projects/' . $slug);
     cbAssert($folder !== false && str_starts_with($folder, realpath($root . '/projects') . DIRECTORY_SEPARATOR), 'Pasta fora do diretorio de testes.');
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $item) {

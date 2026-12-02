@@ -1,6 +1,7 @@
 <?php
 $classificationCompetition=classificationCompetition($pdo,$table);
-$championshipClassification=classificationIsChampionship($classificationCompetition);
+$table=classificationTrainingTable($table,$classificationCompetition);
+$championshipClassification=classificationIsChampionship($classificationCompetition)||classificationIsTraining($classificationCompetition);
 $availableFields = classificationFieldsForCompetition($classificationCompetition);
 $activeFields = classificationDecodeFields($table['active_fields'] ?? '[]');
 $columnValues=!empty($table['id'])?classificationPopulatedColumns($pdo,$table,$classificationCompetition):[];
@@ -40,7 +41,7 @@ try {
     <div class="c-page-header">
         <div>
             <h1 class="c-page-title"><?= htmlspecialchars($title) ?></h1>
-            <p class="c-page-subtitle">Escolha as colunas e a ordenação da classificação desta competição</p>
+            <p class="c-page-subtitle"><?= classificationIsChampionship($classificationCompetition)?'Escolha as colunas do desempenho do Meu Time':'Escolha as colunas e a ordenação da classificação desta competição' ?></p>
         </div>
 
         <a href="<?= !empty($table['competition_id'])?htmlspecialchars(classificationCompetitionHome((int)$table['competition_id'])):PROJECT_URL.'/admin/classificacao/index.php' ?>" class="c-btn-secondary">
@@ -54,6 +55,7 @@ try {
 
             <?= csrf_field(); ?>
             <input type="hidden" name="confirm_remove_columns" value="0">
+            <?php if($championshipClassification): ?><input type="hidden" name="active_fields[]" value="name"><?php endif; ?>
 
 
             <div class="c-card">
@@ -105,6 +107,7 @@ try {
 
             <div class="c-card">
                 <h3>Campos Ativos</h3>
+                <?php if(classificationIsTraining($classificationCompetition)): ?><p>Treino: cada linha representa um jogador. Pontos por resultado usam 3 por vitória e 1 por empate. Gols registrados e cartões vêm dos eventos individuais das partidas finalizadas. Gols da equipe nas participações são indicadores coletivos, distintos dos gols do jogador. Posição do jogador usa o cadastro atual.</p><?php endif; ?>
 
                 <div class="c-table-wrapper">
                     <table class="c-table">

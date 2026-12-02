@@ -161,6 +161,8 @@ function participantSave(PDO $pdo,int $id,array $input): int
     $optional=participantOptionalAccess();
     $name=participantInputText($input,'name');
     $nickname=participantInputText($input,'nickname');
+    $registration=array_key_exists('registration_number',$input)?participantInputText($input,'registration_number'):null;
+    if($registration!==null&&(mb_strlen($registration)>40||($registration!==''&&!preg_match('/^[\p{L}\p{N}._\/-]+$/uD',$registration))))throw new InvalidArgumentException('Matrícula inválida. Use até 40 letras, números, ponto, hífen, barra ou sublinhado.');
     $whatsapp=participantInputText($input,'whatsapp');
     $notes=participantInputText($input,'notes');
     $status=participantInputText($input,'status');
@@ -237,6 +239,10 @@ function participantSave(PDO $pdo,int $id,array $input): int
         } else {
             $pdo->prepare('INSERT INTO participants (user_id,name,nickname,whatsapp,birth_date,status,notes) VALUES (?,?,?,?,?,?,?)')->execute($params);
             $id=(int)$pdo->lastInsertId();
+        }
+        if($registration!==null){
+            if($registration==='')$pdo->prepare('DELETE FROM participant_identifiers WHERE participant_id=?')->execute([$id]);
+            else{try{$pdo->prepare('DELETE FROM participant_identifiers WHERE participant_id=?')->execute([$id]);$pdo->prepare('INSERT INTO participant_identifiers(participant_id,registration_number) VALUES(?,?)')->execute([$id,$registration]);}catch(PDOException $e){if((int)($e->errorInfo[1]??0)===1062)throw new InvalidArgumentException('Esta matrícula já está vinculada a outro cadastro.');throw $e;}}
         }
         $pdo->commit();
         return $id;

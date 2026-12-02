@@ -11,65 +11,7 @@ requireProjectAdmin();
 
 $title = 'Competicoes';
 
-function competitionEnsureDefaultFriendly(PDO $pdo): void
-{
-    try {
-        $stmt = $pdo->query("
-            SELECT id
-            FROM competitions
-            WHERE context = 'external'
-              AND type = 'friendly'
-              AND LOWER(name) = LOWER('Amistoso')
-            LIMIT 1
-        ");
-
-        if ($stmt && $stmt->fetchColumn()) {
-            return;
-        }
-
-        $stmt = $pdo->prepare("
-            INSERT INTO competitions (name, context, type, status, notes)
-            VALUES (?, 'external', 'friendly', 'active', ?)
-        ");
-        $stmt->execute([
-            'Amistoso',
-            'Competicao simples para partidas amistosas do plano gratis.',
-        ]);
-    } catch (Throwable $e) {
-        // A tela continua abrindo mesmo antes do schema ser sincronizado.
-    }
-}
-
-competitionEnsureDefaultFriendly($pdo);
-
-function competitionEnsureDefaultTraining(PDO $pdo): void
-{
-    try {
-        $stmt = $pdo->query("
-            SELECT id
-            FROM competitions
-            WHERE context = 'internal'
-              AND type = 'training'
-              AND LOWER(name) = LOWER('Treino')
-            LIMIT 1
-        ");
-
-        if ($stmt && $stmt->fetchColumn()) {
-            return;
-        }
-
-        $stmt = $pdo->prepare("
-            INSERT INTO competitions (name, context, type, status, notes)
-            VALUES (?, 'internal', 'training', 'active', ?)
-        ");
-        $stmt->execute([
-            'Treino',
-            'Competicao interna para dividir o elenco em dois times de treino.',
-        ]);
-    } catch (Throwable $e) {
-        // A tela continua abrindo mesmo antes do schema ser sincronizado.
-    }
-}
+// Amistosos are created explicitly; existing records are preserved.
 
 function competitionProjectPlanIsStart(PDO $pdo): bool
 {
@@ -150,9 +92,7 @@ $internalCompetitionsEnabled = competitionTrainingAvailable($pdo);
 $startFeaturesEnabled = competitionProjectPlanIsStart($pdo);
 if(competitionFreeFriendlyOnly()){$contextFilter='external';$typeFilter='friendly';$internalCompetitionsEnabled=false;}
 
-if ($internalCompetitionsEnabled && $startFeaturesEnabled) {
-    competitionEnsureDefaultTraining($pdo);
-}
+// Treino is created explicitly and may be closed into its history.
 
 if (!$internalCompetitionsEnabled && $contextFilter === 'internal') {
     $contextFilter = '';
@@ -242,8 +182,10 @@ try {
     $openCompetitionCount = 0;
 }
 $canCreateCompetition = $openCompetitionCount < $openCompetitionLimit;
-$friendlyCompetition = null;
+$friendlyCompetition = $pdo->query("SELECT * FROM competitions WHERE context='external' AND type='friendly' AND status IN ('draft','active') ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: null;
 $trainingCompetition = null;
+$trainingQuery=$pdo->query("SELECT * FROM competitions WHERE context='internal' AND type='training' AND status IN ('draft','active') ORDER BY id DESC LIMIT 1");
+$trainingCompetition=$trainingQuery->fetch(PDO::FETCH_ASSOC)?:null;
 $championshipCompetition = competitionFreeFriendlyOnly()?null:competitionEnsureOpenChampionship($pdo);
 
 foreach ($competitions as $competition) {
@@ -318,7 +260,7 @@ ob_start();
         <div>
             <h1 class="c-page-title">Competicoes</h1>
             <p class="c-page-subtitle"><?= competitionFreeFriendlyOnly()?'Partidas amistosas do Meu Time.':'Amistosos, treinos e campeonatos do seu time.' ?></p>
-        </div><?php if(!competitionFreeFriendlyOnly()): ?><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/history.php">Histórico de campeonatos</a><?php endif; ?>
+        </div><a class="c-btn-secondary" href="<?= PROJECT_URL ?>/admin/competicoes/history.php<?= competitionFreeFriendlyOnly()?'?type=friendly':'' ?>">Histórico</a>
     </div>
 
     <div class="c-page-content">
@@ -331,39 +273,41 @@ ob_start();
                     <div>
                         <div class="c-competition-card-head">
                             <span class="c-badge c-badge--success"><?= competitionFreeFriendlyOnly()?'Gratis':'Disponivel' ?></span>
-                            <span class="c-event-label">Evento padrão</span>
+                            <span class="c-event-label"><?= $friendlyCompetition?'Amistoso ativo':'Disponível' ?></span>
                         </div>
-                        <h3>Amistoso</h3>
-                        <p>Centraliza partidas rápidas, placar simples e histórico básico do time.</p>
+                        <h3>Amistoso</h3><?php if($friendlyCompetition): ?><p><?= htmlspecialchars($friendlyCompetition['name']) ?></p><?php endif; ?>
+                        <p>Crie um amistoso com nome, organize os jogos e finalize para guardar no histórico.</p>
                     </div>
 
+                    <?php if ($friendlyCompetition): ?>
                     <div class="c-event-stats">
                         <span><strong><?= $friendlyStats['total'] ?></strong> partidas</span>
                         <span><strong><?= $friendlyStats['scheduled'] ?></strong> agendadas</span>
                         <span><strong><?= $friendlyStats['finished'] ?></strong> finalizadas</span>
                     </div>
+                    <?php endif; ?>
 
                     <div class="c-competition-card-actions">
                         <?php if ($friendlyCompetition): ?>
                             <a class="c-btn-event" href="<?= PROJECT_URL ?>/admin/competicoes/view.php?id=<?= (int)$friendlyCompetition['id'] ?>">Entrar no Amistoso</a>
                         <?php else: ?>
-                            <span class="c-muted">Sincronize o schema para criar o Amistoso padrão.</span>
+                            <a class="c-btn-event" href="<?= PROJECT_URL ?>/admin/competicoes/create.php?type=friendly">Criar Amistoso</a>
                         <?php endif; ?>
                     </div>
                 </div>
             </div>
 
             <?php if ($internalCompetitionsEnabled): ?>
-            <div class="c-competition-card <?= $startFeaturesEnabled && $trainingCompetition ? 'c-competition-card--start-active' : 'c-competition-card--locked' ?>">
+            <div class="c-competition-card <?= $startFeaturesEnabled ? 'c-competition-card--start-active' : 'c-competition-card--locked' ?>">
                 <div class="c-competition-card-visual c-competition-card-visual--training" aria-hidden="true"></div>
                 <div class="c-competition-card-body">
                     <div>
                         <div class="c-competition-card-head">
                             <span class="c-badge c-badge--info">Start</span>
-                            <span class="c-event-label"><?= $startFeaturesEnabled && $trainingCompetition ? 'Evento interno' : 'Requer dois times' ?></span>
+                            <span class="c-event-label"><?= $trainingCompetition?'Treino ativo':($canCreateCompetition?'Disponível':'Limite atingido') ?></span>
                         </div>
                         <h3>Treino</h3>
-                        <p>Organize treinos com dois times do próprio elenco.</p>
+                        <p>Crie um treino, organize partidas com dois times e finalize para guardar no histórico.</p>
                     </div>
 
                     <?php if ($startFeaturesEnabled && $trainingCompetition): ?>
@@ -377,9 +321,12 @@ ob_start();
                     <div class="c-competition-card-actions">
                         <?php if ($startFeaturesEnabled && $trainingCompetition): ?>
                             <a class="c-btn-event c-btn-event--start" href="<?= PROJECT_URL ?>/admin/competicoes/view.php?id=<?= (int)$trainingCompetition['id'] ?>">Entrar no Treino</a>
+                        <?php elseif($startFeaturesEnabled&&$canCreateCompetition): ?>
+                            <a class="c-btn-event c-btn-event--start" href="<?= PROJECT_URL ?>/admin/competicoes/create.php?type=training">Criar Treino</a>
                         <?php else: ?>
-                            <span class="c-muted">Preparado para o Start</span>
+                            <span class="c-muted">Limite de competições abertas atingido.</span>
                         <?php endif; ?>
+
                     </div>
                 </div>
             </div>

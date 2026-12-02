@@ -45,6 +45,9 @@ function teamEnsureFormationsSchema(PDO $pdo): void
         $pdo->exec('ALTER TABLE team_profile ADD COLUMN formations_count TINYINT UNSIGNED NOT NULL DEFAULT 1');
     }
     $columns = $pdo->query('SHOW COLUMNS FROM team_roster')->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('selection_role', $columns, true)) {
+        $pdo->exec("ALTER TABLE team_roster ADD COLUMN selection_role ENUM('starter','reserve') NOT NULL DEFAULT 'starter'");
+    }
     if (!in_array('field_position_code', $columns, true)) {
         $pdo->exec('ALTER TABLE team_roster ADD COLUMN field_position_code VARCHAR(20) NULL AFTER slot_index');
     }
@@ -65,7 +68,7 @@ function teamSetFormationsCount(PDO $pdo, int $count): void
     try {
         $pdo->query('SELECT id FROM team_profile WHERE id = 1 FOR UPDATE')->fetchColumn();
         if ($count === 1) {
-            $pdo->exec("UPDATE team_roster SET status = 'inactive', slot_group = NULL, slot_index = NULL WHERE team_key = 'time_2'");
+            $pdo->exec("UPDATE team_roster SET status = 'inactive', selection_role = 'starter', slot_group = NULL, slot_index = NULL WHERE team_key = 'time_2'");
         }
         $stmt = $pdo->prepare('UPDATE team_profile SET formations_count = ? WHERE id = 1');
         $stmt->execute([$count]);

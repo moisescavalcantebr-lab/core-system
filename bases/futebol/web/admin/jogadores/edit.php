@@ -21,7 +21,7 @@ $stmt = $pdo->prepare("
 $stmt->execute([$id]);
 $player = $stmt->fetch(PDO::FETCH_ASSOC);
 
-if (!$player) {
+if (!$player || $player['status'] === 'archived') {
     http_response_code(404);
     exit('Jogador nao encontrado');
 }
