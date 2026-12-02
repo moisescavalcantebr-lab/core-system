@@ -1,0 +1,19 @@
+{
+    "name": "MEU EPI",
+    "slug": "meu-epi",
+    "description": "Base inicial do sistema (nao deletar)",
+    "allows_users": 1,
+    "max_admins": 1,
+    "status": 1,
+    "base_stage": "published",
+    "is_protected": 1,
+    "base_uid": "3907c311ee61e8f5071d466400783137",
+    "preparation_status": "ready",
+    "publication_status": "published",
+    "server_status": "published",
+    "schema": {
+        "path": "app/database/schema.sql",
+        "hash": "76ad6ac7f8d9a09376f683060d43c248",
+        "updated_at": "2026-12-02 18:54:03"
+    }
+}
