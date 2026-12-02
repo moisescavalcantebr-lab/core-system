@@ -36,6 +36,8 @@ class ProjectProvisioner
             throw new RuntimeException('Slug já existe.');
         }
 
+        // Serialize provisioning with retirement and recheck the operational state.
+        if(coreIsProduction())BaseLifecycleService::assertUpdatesAllowed($pdo,$baseId);
         $stmt = $pdo->prepare("SELECT * FROM bases WHERE id = :id AND status = 1 LIMIT 1");
         $stmt->execute(['id' => $baseId]);
         $base = $stmt->fetch(PDO::FETCH_ASSOC);

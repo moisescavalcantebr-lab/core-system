@@ -32,6 +32,8 @@ if (!$project || empty($project['path'])) {
     die('Projeto inválido.');
 }
 
+if(coreIsProduction()){try{BaseLifecycleService::assertUpdatesAllowed($pdo,(int)$project['base_id']);}catch(DomainException $e){flash('error',$e->getMessage());redirect('/web/admin/projects/view.php?id='.$projectId);}}
+
 $basePath = BASES_PATH . '/' . $project['base_slug'];
 $projectPath = ROOT_PATH . '/' . ltrim($project['path'], '/');
 $baseModulesPath = $basePath . '/modules';

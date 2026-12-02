@@ -49,6 +49,7 @@ docker/**/*.pid
 /docker/docker-compose.mail-center.prod.yml
 /_deploy/
 /_backups/
+/bases/.retired-*/
 
 # =========================
 # SISTEMA

@@ -69,6 +69,7 @@ $base = [
 ];
 
 try {
+    if(!BaseLifecycleService::acceptsRelease($pdo,$base,false))throw new DomainException('Identificador retirado ou em conflito. Reative a base de forma explícita antes de registrar.');
     $insert = $pdo->prepare('
         INSERT INTO bases (name, slug, description, allows_users, max_admins, status, base_stage, is_protected, created_at)
         VALUES (:name, :slug, :description, :allows_users, :max_admins, :status, :base_stage, :is_protected, NOW())
@@ -87,6 +88,7 @@ try {
 
     $baseId = (int)$pdo->lastInsertId();
     if ($baseId > 0) {
+        $pdo->prepare('UPDATE bases SET base_uid=? WHERE id=?')->execute([BaseLifecycleService::uid($base),$baseId]);
         base_ensure_plan_prices($pdo, $baseId);
     }
 

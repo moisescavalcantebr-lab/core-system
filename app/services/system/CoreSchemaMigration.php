@@ -15,6 +15,7 @@ final class CoreSchemaMigration
             '004_core_auditor' => $this->root . '/app/database/migrations/004_core_auditor.php',
             '005_project_credentials' => $this->root . '/app/database/migrations/005_project_credentials.php',
             '006_core_runtime_roles' => $this->root . '/app/database/migrations/006_core_runtime_roles.php',
+            '007_base_lifecycle' => $this->root . '/app/database/migrations/007_base_lifecycle.php',
         ];
     }
 
@@ -57,6 +58,9 @@ final class CoreSchemaMigration
         } elseif ($version === '006_core_runtime_roles') {
             $this->pdo->query('SELECT settings_json FROM base_module_prices LIMIT 0');
             CoreSchema::requireTables($this->pdo,['project_data_owners','project_data_bindings']);
+        } elseif ($version === '007_base_lifecycle') {
+            $this->pdo->query('SELECT base_uid,preparation_status,publication_status,server_status FROM bases LIMIT 0');
+            CoreSchema::requireTables($this->pdo,['core_base_publications','core_base_lifecycle_events']);
         }
     }
 

@@ -5,12 +5,16 @@
     "allows_users": 1,
     "max_admins": 1,
     "status": 1,
-    "base_stage": "laboratory",
+    "base_stage": "published",
     "is_protected": 0,
+    "base_uid": "435a1c099fe0f7c22717ddd1cfbd3b32",
+    "preparation_status": "testing",
+    "publication_status": "published",
+    "server_status": "published",
     "schema": {
         "path": "app/database/schema.sql",
         "hash": "fed6d462fb61ee7420d58559be9a916b",
-        "updated_at": "2026-12-01 21:17:48"
+        "updated_at": "2026-12-02 18:34:34"
     },
     "previous_slug": "meu-holerite"
 }

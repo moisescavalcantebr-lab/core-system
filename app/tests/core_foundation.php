@@ -28,7 +28,7 @@ try {
     $pdo=new PDO($dsn,$db['user'],$db['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
     $pdo->exec((string)file_get_contents($source.'/app/database/schema.sql'));
     $migration=new CoreSchemaMigration($pdo,$source);
-    foundationCheck(count(array_filter($migration->status(),static fn($s)=>$s==='pending'))===6,'Status de migração incorreto.');
+    foundationCheck(count(array_filter($migration->status(),static fn($s)=>$s==='pending'))===7,'Status de migração incorreto.');
     foundationCheck(!(bool)$pdo->query("SHOW TABLES LIKE 'core_schema_versions'")->fetchColumn(),'Verificação de migração criou tabela.');
     $plans=$pdo->query('SELECT * FROM plans ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
     $prices=$pdo->query('SELECT * FROM plan_prices ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);

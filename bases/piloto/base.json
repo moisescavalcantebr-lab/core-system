@@ -7,9 +7,13 @@
     "status": 1,
     "base_stage": "published",
     "is_protected": 1,
+    "base_uid": "dc25bf0ff4ac62a1a5641ad7a934cbab",
+    "preparation_status": "ready",
+    "publication_status": "published",
+    "server_status": "published",
     "schema": {
         "path": "app/database/schema.sql",
         "hash": "63af3671fef7c0db85197aa4033ee2d5",
-        "updated_at": "2026-12-02 04:36:41"
+        "updated_at": "2026-12-02 18:34:34"
     }
 }

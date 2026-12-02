@@ -38,6 +38,7 @@ $registered = $stmt->fetchAll(PDO::FETCH_ASSOC);
 if (coreIsProduction()) {
     $registered = array_values(array_filter($registered, static function (array $base): bool {
         return (string)($base['slug'] ?? '') === 'base'
+            || isset($base['server_status'])
             || base_is_published($base)
             || (int)($base['total_projects'] ?? 0) > 0
             || (int)($base['total_clones'] ?? 0) > 0;
@@ -81,7 +82,7 @@ $baseFolders = [];
 if (is_dir(BASES_PATH)) {
     $baseFolders = array_values(array_filter(
         scandir(BASES_PATH) ?: [],
-        fn($f) => $f !== '.' && $f !== '..' && is_dir(BASES_PATH . '/' . $f)
+        fn($f) => !str_starts_with($f,'.') && is_dir(BASES_PATH . '/' . $f)
     ));
 }
 
@@ -150,6 +151,7 @@ ob_start();
     </div>
 
     <div class="c-page-content">
+        <p><a class="c-btn-secondary" href="/web/admin/bases/retirements.php">Histórico de retiradas</a></p>
 
         <?php flash_show(); ?>
 
@@ -204,7 +206,7 @@ ob_start();
                         $baseData = $registeredMap[$folder] ?? null;
                         $hasFolder = isset($baseFolderMap[$folder]) && is_dir(BASES_PATH . '/' . $folder);
                         $baseStage = $isRegistered ? base_normalize_stage($baseData['base_stage'] ?? null, (int)($baseData['is_protected'] ?? 0)) : 'laboratory';
-                        $isPublished = $isRegistered && $baseStage === 'published';
+                        $isPublished = $isRegistered && base_is_published($baseData);
                         $isLocked = $isRegistered && base_is_locked($baseData);
                         $installedModulesCount = ($isRegistered && $hasFolder) ? baseInstalledModulesCount($folder) : 0;
                         $actionsPanelId = 'base-actions-' . preg_replace('/[^a-z0-9\-_]/', '-', strtolower((string)$folder));
@@ -238,7 +240,7 @@ ob_start();
                             <td>
                                 <?php if ($isRegistered && $hasFolder): ?>
                                     <span class="c-badge c-badge--success">
-                                        Pronta
+                                        <?= coreIsProduction()?'Instalada':(($baseData['preparation_status']??'testing')==='ready'?'Pronta':'Em teste') ?>
                                     </span>
                                 <?php elseif ($isRegistered): ?>
                                     <span class="c-badge c-badge--warning">
@@ -278,6 +280,7 @@ ob_start();
                                                 Arquivos ausentes em /bases/<?= htmlspecialchars($folder) ?>
                                             </span>
 
+                                            <?php if ($folder !== 'base'): ?><a class="c-btn-secondary" href="/web/admin/bases/lifecycle.php?id=<?= (int)$baseData['id'] ?>">Preparação e publicação</a><?php endif; ?>
                                             <?php if ($isPublished): ?>
                                                 <span class="c-badge c-badge--warning">
                                                     Exclusao bloqueada
@@ -332,6 +335,7 @@ ob_start();
                                                    href="/web/admin/bases/vitrine.php?id=<?= $baseData['id'] ?>">
                                                     Vitrine
                                                 </a>
+                                                <a class="c-btn-secondary" href="/web/admin/bases/lifecycle.php?id=<?= (int)$baseData['id'] ?>">Preparação e publicação</a>
 
                                             <?php endif; ?>
                                         </div>
@@ -348,7 +352,7 @@ ob_start();
                                                 Base oficial. Ajustes estruturais ficam no laboratorio e chegam pelo deploy.
                                             </span>
 
-                                            <?php if ($isRegistered && $hasFolder && (int)$baseData['total_projects'] > 0): ?>
+                                            <?php if ($isRegistered && $hasFolder && (int)$baseData['total_projects'] > 0 && !in_array($baseData['server_status']??'published',['discontinued','unpublished'],true)): ?>
                                                 <form method="post"
                                                       action="/app/actions/bases/sync_projects.php"
                                                       class="c-inline-form"
@@ -365,7 +369,7 @@ ob_start();
                                         <?php elseif ($folder !== 'base'): ?>
 
 
-                                            <?php if ((int)$baseData['total_projects'] > 0): ?>
+                                            <?php if ((int)$baseData['total_projects'] > 0 && !in_array($baseData['server_status']??'published',['discontinued','unpublished'],true)): ?>
                                                 <form method="post" action="/app/actions/bases/sync_projects.php" class="c-inline-form">
                                                     <?= csrf_field() ?>
                                                     <input type="hidden" name="base_id" value="<?= (int)$baseData['id'] ?>">
@@ -387,10 +391,6 @@ ob_start();
                                                     <button class="c-btn-sync" title="Sincroniza apenas módulos da base">Módulos</button>
                                                 </form>
                                             <?php endif; ?>
-
-                                            <form method="post" action="/app/actions/bases/toggle_protection.php" class="c-inline-form" style="display:inline; margin:0"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $baseData['id'] ?>"><button type="submit" class="c-btn-secondary c-btn-protection <?= $isPublished ? 'is-unlock' : 'is-lock' ?>">
-                                                <?= $isPublished ? 'Reabrir laboratorio' : 'Publicar' ?>
-                                            </button></form>
 
                                             <?php if (!$isLocked): ?>
 
@@ -423,7 +423,7 @@ ob_start();
                                                         Com clones
                                                     </span>
 
-                                                <?php else: ?>
+                                                <?php elseif(($baseData['publication_status']??'never')!=='published'): ?>
 
                                                     <a class="c-btn-danger c-btn-base-delete"
                                                        href="/app/actions/bases/delete.php?id=<?= $baseData['id'] ?>">
@@ -435,7 +435,7 @@ ob_start();
                                             <?php else: ?>
 
                                                 <span class="c-badge c-badge--warning">
-                                                    Publicada
+                                                    Pronta · protegida para edição
                                                 </span>
 
                                             <?php endif; ?>

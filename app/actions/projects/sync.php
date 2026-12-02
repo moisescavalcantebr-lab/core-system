@@ -28,6 +28,8 @@ if (!$project || empty($project['path']) || empty($project['base_slug'])) {
 }
 
 $baseSlug = trim((string)($project['base_slug'] ?? ''));
+if(coreIsProduction()){try{BaseLifecycleService::assertUpdatesAllowed($pdo,(int)$project['base_id']);}catch(DomainException $e){flash('error',$e->getMessage());redirect('/web/admin/projects/view.php?id='.$projectId);}}
+
 $basePath = BASES_PATH . '/' . $baseSlug;
 $projectPath = ROOT_PATH . '/' . ltrim($project['path'], '/');
 

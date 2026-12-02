@@ -223,7 +223,9 @@ try {
         throw new RuntimeException('A pasta de bases nao tem permissao de escrita: ' . BASES_PATH);
     }
 
+    $identityCheck=$pdo->prepare('SELECT state FROM core_base_publications WHERE slug=?');$identityCheck->execute([$newSlug]);if($identityCheck->fetchColumn()!==false)throw new RuntimeException('Este identificador possui histórico de publicação. Use um novo identificador.');
     copyRecursive($source, $destination);
+    $pdo->beginTransaction();
 
     $stmt = $pdo->prepare('
         INSERT INTO bases
@@ -242,6 +244,9 @@ try {
         'base_stage' => 'laboratory',
     ]);
 
+    $newId=(int)$pdo->lastInsertId();$pdo->prepare('UPDATE bases SET base_uid=? WHERE id=?')->execute([md5('core-base:'.$newSlug),$newId]);
+    $pdo->prepare("INSERT INTO core_base_publications(base_uid,slug,state,changed_at) VALUES(?,?,'never',UTC_TIMESTAMP())")->execute([md5('core-base:'.$newSlug),$newSlug]);
+
     $newBase = [
         'name' => $newName,
         'slug' => $newSlug,
@@ -253,11 +258,13 @@ try {
         'is_protected' => 0,
     ];
     base_write_manifest($newBase, $destination);
+    $pdo->commit();
 
     flash('success', 'Base clonada sem módulos. Adicione os módulos desejados na nova base.');
     header('Location: /web/admin/bases/index.php');
     exit;
 } catch (Throwable $e) {
+    if($pdo->inTransaction())$pdo->rollBack();
     if (is_dir($destination)) {
         removeDirectoryTree($destination);
     }

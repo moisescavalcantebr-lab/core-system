@@ -62,6 +62,7 @@ class ProjectInstaller
             return [];
         }
 
+        if(function_exists('coreIsProduction')&&coreIsProduction())BaseLifecycleService::assertUpdatesAllowed($pdo,(int)$project['base_id']);
         $projectPath = ROOT_PATH . '/' . ltrim((string)$project['path'], '/');
         $baseModulesPath = BASES_PATH . '/' . $project['base_slug'] . '/modules';
 

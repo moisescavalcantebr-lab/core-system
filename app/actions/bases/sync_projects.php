@@ -22,6 +22,8 @@ if ($baseId <= 0 || !in_array($mode, $allowedModes, true)) {
 $stmt = $pdo->prepare("SELECT * FROM bases WHERE id = ?");
 $stmt->execute([$baseId]);
 $base = $stmt->fetch(PDO::FETCH_ASSOC);
+if(coreIsProduction()){try{BaseLifecycleService::assertUpdatesAllowed($pdo,(int)$baseId);}catch(DomainException $e){flash('error',$e->getMessage());redirect('/web/admin/bases/index.php');}}
+
 
 if (!$base) {
     flash('error', 'Base nao encontrada.');

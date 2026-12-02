@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 // Explicit Core classes only. Project templates remain loaded by their installers.
 return [
+    'BaseLifecycleService' => 'services/bases/BaseLifecycleService.php',
     'AgentControlService' => 'services/agents/AgentControlService.php',
     'AgentPolicy' => 'services/agents/AgentPolicy.php',
     'CoreAuditCollector' => 'services/agents/CoreAuditCollector.php',

@@ -2,6 +2,7 @@
 
 require_once __DIR__.'/base_identity.php';
 require_once __DIR__.'/marketing_identity.php';
+require_once __DIR__.'/../services/bases/BaseLifecycleService.php';
 
 if (!function_exists('base_manifest_payload')) {
     function base_normalize_stage(?string $stage, int $isProtected = 0): string
@@ -22,6 +23,10 @@ if (!function_exists('base_manifest_payload')) {
         if ((string)($base['slug'] ?? '') === 'base') {
             return 'Matriz';
         }
+        if(isset($base['publication_status'])){
+            if(function_exists('coreIsProduction')&&coreIsProduction())return match($base['server_status']??'published'){'discontinued'=>'Descontinuada','unpublished'=>'Despublicada',default=>'Publicada'};
+            return match($base['publication_status']){'published'=>'Publicada','unpublished'=>'Despublicada',default=>'Nunca publicada'};
+        }
 
         return match (base_normalize_stage($base['base_stage'] ?? null, (int)($base['is_protected'] ?? 0))) {
             'published' => 'Publicada',
@@ -33,11 +38,13 @@ if (!function_exists('base_manifest_payload')) {
 
     function base_is_published(array $base): bool
     {
+        if(isset($base['server_status'])&&in_array($base['server_status'],['discontinued','unpublished'],true))return false;
         return base_normalize_stage($base['base_stage'] ?? null, (int)($base['is_protected'] ?? 0)) === 'published';
     }
 
     function base_is_locked(array $base): bool
     {
+        if(isset($base['preparation_status'])&&function_exists('coreIsProduction')&&!coreIsProduction())return $base['slug']==='base'||(int)($base['is_protected']??0)===1;
         return base_is_published($base) || (int)($base['is_protected'] ?? 0) === 1;
     }
 
@@ -57,12 +64,17 @@ if (!function_exists('base_manifest_payload')) {
             'status' => (int)($base['status'] ?? 1),
             'base_stage' => $stage,
             'is_protected' => $stage === 'published' ? 1 : $isProtected,
+            'base_uid' => BaseLifecycleService::uid($base),
+            'preparation_status' => $base['preparation_status']??($stage==='published'?'ready':'testing'),
+            'publication_status' => $base['publication_status']??($stage==='published'?'published':'never'),
+            'server_status' => $base['server_status']??'published',
             'schema' => [
                 'path' => 'app/database/schema.sql',
                 'hash' => $schemaHash,
                 'updated_at' => date('Y-m-d H:i:s'),
             ],
         ];
+        if(isset($base['preparation_status'])&&function_exists('coreIsProduction')&&!coreIsProduction())$payload['is_protected']=$isProtected;
         $existing = is_file($basePath.'/base.json') ? json_decode((string)file_get_contents($basePath.'/base.json'),true) : [];
         if (is_array($existing) && isset($existing['previous_slug']) && preg_match('/^[a-z0-9][a-z0-9-]*$/D',(string)$existing['previous_slug'])) {
             $payload['previous_slug'] = $existing['previous_slug'];
@@ -85,9 +97,8 @@ if (!function_exists('base_write_manifest')) {
             throw new RuntimeException('Nao foi possivel gerar o manifesto da base.');
         }
 
-        if (file_put_contents($basePath . '/base.json', $json . PHP_EOL) === false) {
-            throw new RuntimeException('Nao foi possivel salvar o manifesto da base.');
-        }
+        require_once __DIR__.'/../services/system/ProjectPrivateFile.php';
+        ProjectPrivateFile::replace($basePath.'/base.json',$json.PHP_EOL);
     }
 }
 
@@ -174,6 +185,7 @@ if (!function_exists('base_register_manifests')) {
 
         $renames = baseManifestRenames(BASES_PATH);
         foreach ($folders as $folder) {
+            if(str_starts_with($folder,'.'))continue;
             if (isset($renames[$folder])) continue;
             if ($folder === '.' || $folder === '..') {
                 continue;
@@ -190,6 +202,7 @@ if (!function_exists('base_register_manifests')) {
             if (!is_array($manifest)) {
                 continue;
             }
+            if($folder!=='base'&&!BaseLifecycleService::acceptsRelease($pdo,$manifest,function_exists('coreIsProduction')&&coreIsProduction()))continue;
 
             $slug = preg_replace('/[^a-z0-9\-]/', '', strtolower((string)($manifest['slug'] ?? $folder)));
             if ($slug === '') {
@@ -212,6 +225,11 @@ if (!function_exists('base_register_manifests')) {
             if ($stage === 'published') {
                 $isProtected = 1;
             }
+            $uid=BaseLifecycleService::uid($manifest);
+            $prior=$pdo->prepare('SELECT * FROM bases WHERE slug=?');$prior->execute([$slug]);$prior=$prior->fetch(PDO::FETCH_ASSOC);
+            $hasLifecycle=(bool)$pdo->query("SHOW COLUMNS FROM bases LIKE 'publication_status'")->fetch();
+            if($hasLifecycle&&$prior&&$prior['base_uid']&&$prior['base_uid']!==$uid)throw new RuntimeException('Identidade de base divergente.');
+            if($hasLifecycle&&$prior){$stage=$prior['base_stage'];$isProtected=(int)$prior['is_protected'];$status=(int)$prior['status'];}
 
             $stmt = $pdo->prepare("
                 INSERT INTO bases (name, slug, description, allows_users, max_admins, status, base_stage, is_protected)
@@ -235,6 +253,14 @@ if (!function_exists('base_register_manifests')) {
                 'base_stage' => $stage,
                 'is_protected' => $isProtected,
             ]);
+
+            if($hasLifecycle){
+                $preparation=$prior['preparation_status']??($manifest['preparation_status']??($stage==='published'?'ready':'testing'));
+                $publication=$prior['publication_status']??($manifest['publication_status']??($stage==='published'?'published':'never'));
+                $server=$prior['server_status']??'published';
+                $pdo->prepare('UPDATE bases SET base_uid=?,preparation_status=?,publication_status=?,server_status=? WHERE slug=?')->execute([$uid,$preparation,$publication,$server,$slug]);
+                $pdo->prepare('INSERT IGNORE INTO core_base_publications(base_uid,slug,state,changed_at) VALUES(?,?,?,UTC_TIMESTAMP())')->execute([$uid,$slug,$publication==='published'?'published':$publication]);
+            }
 
             $baseId = (int)$pdo->lastInsertId();
             if ($baseId <= 0) {

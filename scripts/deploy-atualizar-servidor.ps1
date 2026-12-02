@@ -260,7 +260,9 @@ if (Test-Path $StageBasesPath) {
                     }
                 }
 
-                $KeepBase = $StageValue -eq "published"
+                $Preparation = if($Manifest.preparation_status){[string]$Manifest.preparation_status}else{if($StageValue -eq 'published'){'ready'}else{'testing'}}
+                $Publication = if($Manifest.publication_status){[string]$Manifest.publication_status}else{if($StageValue -eq 'published'){'published'}else{'never'}}
+                $KeepBase = $StageValue -eq 'published' -and $Preparation -eq 'ready' -and $Publication -eq 'published' -and !$BaseDir.Name.StartsWith('.')
             } catch {
                 $KeepBase = $false
             }
@@ -571,8 +573,13 @@ if [ -d "$RemoteRelease/bases" ]; then
   rm -rf "$RemotePath/bases/base"
   find "$RemoteRelease/bases" -mindepth 1 -maxdepth 1 -type d | while read base_dir; do
     base_name=`$(basename "`$base_dir")
-    rm -rf "$RemotePath/bases/`$base_name"
-    cp -a "`$base_dir" "$RemotePath/bases/`$base_name"
+    if docker exec app_php php /tmp/workspace-release/app/console/base_release_policy.php --manifest="/tmp/workspace-release/bases/`$base_name/base.json"; then
+      rm -rf "$RemotePath/bases/`$base_name"
+      cp -a "`$base_dir" "$RemotePath/bases/`$base_name"
+    else
+      policy_code=`$?
+      if [ "`$policy_code" -ne 3 ]; then exit "`$policy_code"; fi
+    fi
   done
 fi
 if [ -d "$RemoteRelease/cron" ]; then
@@ -633,7 +640,7 @@ docker exec app_php sh -lc 'rm -rf /var/www/html/vendor && cp -a /tmp/workspace-
 docker exec app_php sh -lc 'rm -rf /tmp/workspace-preserve-public-uploads; if [ -d /var/www/html/web/assets/uploads ]; then mkdir -p /tmp/workspace-preserve-public-uploads && cp -a /var/www/html/web/assets/uploads /tmp/workspace-preserve-public-uploads/uploads; fi'
 docker exec app_php rm -rf /var/www/html/app /var/www/html/cron /var/www/html/docs /var/www/html/modules /var/www/html/scripts /var/www/html/web
 docker exec app_php sh -lc 'if [ -d /tmp/workspace-release/app ]; then cp -a /tmp/workspace-release/app /var/www/html/app; fi'
-docker exec app_php sh -lc 'if [ -d /tmp/workspace-release/bases ]; then mkdir -p /var/www/html/bases; rm -rf /var/www/html/bases/base; find /tmp/workspace-release/bases -mindepth 1 -maxdepth 1 -type d | while read base_dir; do base_name=`$(basename "`$base_dir"); rm -rf "/var/www/html/bases/`$base_name"; cp -a "`$base_dir" "/var/www/html/bases/`$base_name"; done; fi'
+docker exec app_php sh -lc 'if [ -d /tmp/workspace-release/bases ]; then mkdir -p /var/www/html/bases; rm -rf /var/www/html/bases/base; find /tmp/workspace-release/bases -mindepth 1 -maxdepth 1 -type d | while read base_dir; do base_name=`$(basename "`$base_dir"); if php /tmp/workspace-release/app/console/base_release_policy.php --manifest="/tmp/workspace-release/bases/`$base_name/base.json"; then rm -rf "/var/www/html/bases/`$base_name"; cp -a "`$base_dir" "/var/www/html/bases/`$base_name"; else policy_code=`$?; if [ "`$policy_code" -ne 3 ]; then exit "`$policy_code"; fi; fi; done; fi'
 docker exec app_php sh -lc 'if [ -d /tmp/workspace-release/cron ]; then cp -a /tmp/workspace-release/cron /var/www/html/cron; fi'
 docker exec app_php sh -lc 'if [ -d /tmp/workspace-release/docs ]; then cp -a /tmp/workspace-release/docs /var/www/html/docs; fi'
 docker exec app_php sh -lc 'if [ -d /tmp/workspace-release/modules ]; then cp -a /tmp/workspace-release/modules /var/www/html/modules; fi'
