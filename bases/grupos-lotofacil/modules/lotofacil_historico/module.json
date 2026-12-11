@@ -1,0 +1,35 @@
+{
+  "name": "lotofacil_historico",
+  "label": "Laboratório Lotofácil",
+  "description": "Histórico oficial, estatísticas, backtesting e cartelas virtuais.",
+  "version": "1.3.0",
+  "type": "project",
+  "kind": "main",
+  "status": "active",
+  "access_scope": "free",
+  "category": "Gestao",
+  "recommended_bases": ["grupos-lotofacil"],
+  "menu": {
+    "section": "Gestao",
+    "label": "Laboratório",
+    "url": "/admin/lotofacil-lab/index.php",
+    "key": "lotofacil_historico"
+  },
+  "database": {
+    "schema": "database/schema.sql",
+    "tables": [
+      "lot_official_results", "lot_lab_stat_runs", "lot_lab_stat_values", "lot_lab_backtest_runs",
+      "lot_lab_backtest_games", "lot_lab_virtual_batches", "lot_lab_virtual_games",
+      "lot_lab_virtual_checks", "lot_lab_cycle_preparations", "lot_lab_ticket_orders", "lot_lab_balance_notices",
+      "lot_lab_evolution_states", "lot_lab_evolution_events", "lot_lab_virtual_decisions"
+    ]
+  },
+  "copy": [
+    {"from": "app/lotofacil-lab", "to": "app/lotofacil-lab"},
+    {"from": "web/admin/lotofacil-lab", "to": "web/admin/lotofacil-lab"},
+    {"from": "web/admin/financeiro/ordens_cartelas.php", "to": "web/admin/financeiro/ordens_cartelas.php"},
+    {"from": "web/assets/css/admin/lotofacil-lab.css", "to": "web/assets/css/admin/lotofacil-lab.css"},
+    {"from": "web/assets/js/lotofacil-lab.js", "to": "web/assets/js/lotofacil-lab.js"}
+  ],
+  "data_policy": {"version": 1, "backup": true, "reset": false}
+}
